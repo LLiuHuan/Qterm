@@ -25,7 +25,16 @@ type Status struct {
 	KeychainAvailable bool           `json:"keychainAvailable"`
 	CustomConfigured  bool           `json:"customKeyConfigured"`
 	RecoveryAvailable bool           `json:"recoveryAvailable"`
-	Reason            string         `json:"reason"`
+
+	Portable bool   `json:"portable"`
+	Reason   string `json:"reason"`
+}
+
+type dekStore interface {
+	Load(ctx context.Context) ([]byte, error)
+	LoadOrCreate(ctx context.Context) ([]byte, error)
+	Replace(ctx context.Context, dek []byte) error
+	Delete(ctx context.Context) error
 }
 
 type Manager struct {
@@ -33,30 +42,56 @@ type Manager struct {
 
 	root        string
 	customStore *CustomKeyStore
-	keyring     *SystemKeyStore
-	keyringOK   bool
-	dek         []byte
-	status      Status
-	started     bool
+
+	keyring   dekStore
+	keyringOK bool
+
+	portable bool
+	dek      []byte
+	status   Status
+	started  bool
 }
 
 func NewManager(root string) (*Manager, error) {
-	if root == "" || !filepath.IsAbs(root) {
-		return nil, ErrInvalidPath
-	}
-	root = filepath.Clean(root)
-	securityDir := filepath.Join(root, "security")
-	customStore, err := NewCustomKeyStore(filepath.Join(securityDir, "custom-key.wrap"))
+	root, customStore, err := prepareRoot(root)
 	if err != nil {
 		return nil, err
 	}
 	accountDigest := sha256.Sum256([]byte(root))
 	account := "local-data-encryption-key-" + hex.EncodeToString(accountDigest[:8])
+
 	keyring, err := NewSystemKeyStore(DefaultKeyringService, account)
 	if err != nil {
 		return nil, err
 	}
 	return &Manager{root: root, customStore: customStore, keyring: keyring, keyringOK: true}, nil
+}
+
+func NewPortableManager(root string) (*Manager, error) {
+	root, customStore, err := prepareRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{
+		root:        root,
+		customStore: customStore,
+		keyring:     newPortableKeyStore(root),
+		keyringOK:   true,
+		portable:    true,
+	}, nil
+}
+
+func prepareRoot(root string) (string, *CustomKeyStore, error) {
+	if root == "" || !filepath.IsAbs(root) {
+		return "", nil, ErrInvalidPath
+	}
+	cleaned := filepath.Clean(root)
+	securityDir := filepath.Join(cleaned, "security")
+	customStore, err := NewCustomKeyStore(filepath.Join(securityDir, "custom-key.wrap"))
+	if err != nil {
+		return "", nil, err
+	}
+	return cleaned, customStore, nil
 }
 
 func NewManagerWithStores(root string, keyring *SystemKeyStore, customStore *CustomKeyStore) (*Manager, error) {
@@ -104,7 +139,7 @@ func (m *Manager) Start(ctx context.Context) error {
 
 			slog.Info("local data key created",
 				"event", "security.dek.created",
-				"backend", "system")
+				"backend", m.backendLabel())
 		}
 	case errors.Is(err, ErrKeyringUnavailable):
 
@@ -112,7 +147,7 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.status = m.statusLocked("keychainUnavailable", false)
 		slog.Warn("platform keychain unavailable",
 			"event", "security.keyring.unavailable",
-			"backend", "system",
+			"backend", m.backendLabel(),
 			"stage", "start",
 			"error", err)
 	default:
@@ -120,7 +155,7 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.status = m.statusLocked("keychainUnavailable", false)
 		slog.Warn("platform keychain read failed",
 			"event", "security.keyring.unavailable",
-			"backend", "system",
+			"backend", m.backendLabel(),
 			"stage", "start",
 			"error", err)
 	}
@@ -232,7 +267,7 @@ func (m *Manager) PersistSystemKey(ctx context.Context) error {
 
 		slog.Warn("platform keychain persist failed",
 			"event", "security.keyring.persist_failed",
-			"backend", "system",
+			"backend", m.backendLabel(),
 			"error", err)
 		return err
 	}
@@ -259,7 +294,7 @@ func (m *Manager) UnlockSystem(ctx context.Context) error {
 		m.mu.Unlock()
 		slog.Warn("platform keychain unlock failed",
 			"event", "security.keyring.unlock_failed",
-			"backend", "system",
+			"backend", m.backendLabel(),
 			"error", err)
 		return err
 	}
@@ -314,6 +349,7 @@ func (m *Manager) statusLocked(reason string, unlocked bool) Status {
 		KeychainAvailable: m.keyringOK,
 		CustomConfigured:  customConfigured,
 		RecoveryAvailable: true,
+		Portable:          m.portable,
 		Reason:            reason,
 	}
 }
@@ -387,6 +423,17 @@ func (m *Manager) ClearCustomKey(ctx context.Context) error {
 	m.status = m.statusLocked("", len(m.dek) == DEKSize)
 	m.mu.Unlock()
 	return nil
+}
+
+func (m *Manager) backendLabel() string {
+	if m != nil && m.portable {
+		return "portable-file"
+	}
+	return "system"
+}
+
+func (m *Manager) Portable() bool {
+	return m != nil && m.portable
 }
 
 func (m *Manager) Root() string {

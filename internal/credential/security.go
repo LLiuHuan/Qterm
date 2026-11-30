@@ -248,6 +248,7 @@ func securityStatusToCredentialStatus(status security.Status) CredentialVaultSta
 		KeychainAvailable:   status.KeychainAvailable,
 		CustomKeyConfigured: status.CustomConfigured,
 		RecoveryAvailable:   status.RecoveryAvailable,
+		Portable:            status.Portable,
 		AutoUnlockEnabled:   true,
 		PasswordConfigured:  status.CustomConfigured,
 	}

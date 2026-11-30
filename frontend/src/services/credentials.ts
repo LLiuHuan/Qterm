@@ -35,6 +35,8 @@ export interface CredentialVaultStatus {
   keychainAvailable?: boolean
   customKeyConfigured?: boolean
   recoveryAvailable?: boolean
+
+  portable?: boolean
 }
 
 export interface ChangeEncryptionKeyInput {

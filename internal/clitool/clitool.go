@@ -101,6 +101,15 @@ type Service struct {
 	homeDir            string
 	pathEnv            string
 	installDirOverride string
+
+	dataRoot string
+}
+
+func (s *Service) SetDataRoot(root string) {
+	if s == nil {
+		return
+	}
+	s.dataRoot = root
 }
 
 func NewService(prefs *preferences.Store) *Service {

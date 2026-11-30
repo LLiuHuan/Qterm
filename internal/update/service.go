@@ -30,6 +30,8 @@ type Options struct {
 
 	TempRoot string
 
+	Portable bool
+
 	Executable func() (string, error)
 
 	GOOS   string
@@ -113,7 +115,7 @@ func NewService(options Options) *Service {
 		goos:           goos,
 		goarch:         goarch,
 	}
-	service.status = Status{State: StateIdle, CurrentVersion: service.currentVersion}
+	service.status = Status{State: StateIdle, CurrentVersion: service.currentVersion, Portable: options.Portable}
 
 	if options.Executable == nil {
 		if path, err := executable(); err == nil && path != "" {

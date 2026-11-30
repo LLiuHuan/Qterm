@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"os"
 
 	"changeme/internal/errno"
 	"changeme/internal/model"
@@ -13,7 +12,7 @@ import (
 var errOTPNotReady = errno.New(errno.CodeInvalidArg, "otp.service_unavailable", "")
 
 func newOTPService(manager *security.Manager) *otp.Service {
-	return otp.NewService(os.UserConfigDir, manager.DataKey)
+	return otp.NewService(func() (string, error) { return manager.Root(), nil }, manager.DataKey)
 }
 
 func (s *Service) SaveOTPEntry(input model.OTPSaveInput) (model.OTPEntry, error) {

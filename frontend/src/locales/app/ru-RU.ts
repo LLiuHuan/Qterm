@@ -207,6 +207,8 @@ export const appRu: Record<string, string> = {
   'about.update.downloading': 'Загрузка {percent}%',
   'about.update.install': 'Перезапустить и установить',
   'about.update.installing': 'Установка…',
+  'about.update.portable':
+    'Портативная сборка не устанавливает обновления автоматически. Скачайте новый архив, распакуйте его поверх файлов программы — папка с данными останется на месте.',
   'about.update.restarting': 'Приложение перезапустится, чтобы завершить обновление.',
   'about.update.releaseNotes': 'Примечания к выпуску',
   'about.update.openPage': 'Открыть страницу выпуска',

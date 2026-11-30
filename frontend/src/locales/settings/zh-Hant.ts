@@ -621,6 +621,8 @@ export const settingsCoreZhHant: Record<string, string> = {
   'security.core.systemModeDescription':
     '首次啟動自動產生的隨機金鑰儲存在系統鑰匙串中。設定自訂加密金鑰後，已儲存的主機、憑據和同步設定會用新金鑰重新加密。',
   'security.core.keychainUnavailable': '系統鑰匙串目前無法使用，建議設定自訂加密金鑰或匯出恢復包。',
+  'security.core.portableKeyNotice':
+    '可攜版把資料加密金鑰保存在資料資料夾內（security/local-data.key），不再依賴系統鑰匙串：拷走整個資料夾即可繼續使用，但也意味著拿到該資料夾的人能解開裡面的憑證。請只在可信任的磁碟上存放。',
   'security.core.customKey': '自定義加密密鑰',
   'security.core.customKeyPlaceholder': '輸入自定義加密密鑰解鎖',
   'security.core.exportRecovery': '導出恢復包',

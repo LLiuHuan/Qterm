@@ -31,6 +31,8 @@ export interface UpdateStatus {
   percent: number
   messageKey?: string
   safeDetail?: string
+
+  portable?: boolean
 }
 
 export interface UpdateGateway {
@@ -93,6 +95,7 @@ export function normalizeStatus(value: unknown): UpdateStatus {
     percent: Math.min(100, Math.max(0, percent)),
     messageKey: toStringValue(source.messageKey) || undefined,
     safeDetail: toStringValue(source.safeDetail) || undefined,
+    portable: source.portable === true,
   }
 }
 

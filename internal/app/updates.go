@@ -14,9 +14,10 @@ const UpdateStatusEvent = "update:status"
 
 const updateRepository = "LLiuHuan/Qterm"
 
-func newUpdateService() *update.Service {
+func newUpdateService(portable bool) *update.Service {
 	return update.NewService(update.Options{
 		Repository: updateRepository,
+		Portable:   portable,
 		Emit: func(status update.Status) {
 			if app := application.Get(); app != nil {
 				app.Event.Emit(UpdateStatusEvent, status)
@@ -71,6 +72,10 @@ func (s *Service) UpdateDownload(ctx context.Context) error {
 func (s *Service) UpdateInstall(ctx context.Context) error {
 	if s == nil || s.updates == nil {
 		return publicError(updateUnavailable())
+	}
+
+	if s.portable {
+		return publicError(errno.New(errno.CodeUnsupported, "update.portable", ""))
 	}
 	err := s.updates.Install(ctx)
 	logUpdateFailure("update install failed", "update.install.failed", err)

@@ -46,7 +46,18 @@ func RemoteEditRoot() (string, error) {
 	if !filepath.IsAbs(cache) {
 		return "", errors.New("user cache directory is not absolute")
 	}
-	return filepath.Join(cache, filepath.FromSlash(cacheRootRelative)), nil
+	return RemoteEditRootUnder(cache)
+}
+
+func RemoteEditRootUnder(cacheRoot string) (string, error) {
+	trimmed := strings.TrimSpace(cacheRoot)
+	if trimmed == "" {
+		return "", errors.New("cache root is empty")
+	}
+	if !filepath.IsAbs(trimmed) {
+		return "", errors.New("cache root is not absolute")
+	}
+	return filepath.Join(filepath.Clean(trimmed), filepath.FromSlash(cacheRootRelative)), nil
 }
 
 func editDirectoryName(sessionID string, remotePath string) string {

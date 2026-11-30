@@ -82,7 +82,12 @@ func (s *Service) cliToolService() *clitool.Service {
 	if s == nil {
 		return clitool.NewService(nil)
 	}
-	return clitool.NewService(s.preferences)
+	service := clitool.NewService(s.preferences)
+
+	if s.portable {
+		service.SetDataRoot(s.dataRoot)
+	}
+	return service
 }
 
 func publicCLIToolError(err error) error {

@@ -296,6 +296,14 @@ function submitResetVault(): void {
         <small class="mt-1 block text-xs leading-5 text-qt-muted">{{ modeDescription }}</small>
 
         <small
+          v-if="props.status?.portable === true"
+          class="mt-1 block text-xs leading-5 text-qt-muted"
+          data-portable-key-notice
+        >
+          {{ t('security.core.portableKeyNotice') }}
+        </small>
+
+        <small
           v-if="props.status?.keychainAvailable === false"
           class="mt-1 block text-xs leading-5 text-qt-danger"
           data-keychain-unavailable

@@ -671,6 +671,8 @@ export const settingsCoreJa: Record<string, string> = {
     '初回起動時に自動生成されたランダムキーはシステムキーチェーンに保存されます。カスタム暗号化キーを設定すると、保存済みのホスト、認証情報、同期設定は新しいキーで再暗号化されます。',
   'security.core.keychainUnavailable':
     'システムキーチェーンが現在利用できません。カスタム暗号化キーを設定するか、復元パッケージをエクスポートしてください。',
+  'security.core.portableKeyNotice':
+    'ポータブル版ではデータ暗号化キーをシステムキーチェーンではなくデータフォルダー内（security/local-data.key）に保存します。フォルダーごとコピーすればそのまま使えますが、そのフォルダーを入手した人は中の認証情報を復号できます。信頼できるディスクにのみ保存してください。',
   'security.core.customKey': 'カスタム暗号化キー',
   'security.core.customKeyPlaceholder': 'カスタム暗号化キーを入力してロック解除',
   'security.core.exportRecovery': '復元パッケージをエクスポート',

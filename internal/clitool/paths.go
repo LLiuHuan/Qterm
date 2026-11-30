@@ -92,6 +92,9 @@ func (s *Service) installDir() string {
 	if s != nil && s.installDirOverride != "" {
 		return s.installDirOverride
 	}
+	if s != nil && s.dataRoot != "" {
+		return filepath.Join(s.dataRoot, "bin")
+	}
 	if runtime.GOOS == "windows" {
 		base := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
 		if base == "" {

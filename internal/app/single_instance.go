@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 
 	"changeme/internal/preferences"
@@ -16,8 +19,8 @@ const singleInstanceUniqueID = "com.qterm.app"
 
 var singleInstanceEnabled atomic.Bool
 
-func readSettingsBlob(configDir, dbName string) string {
-	path := filepath.Join(configDir, "Qterm", dbName)
+func readSettingsBlob(dataRoot, dbName string) string {
+	path := filepath.Join(dataRoot, dbName)
 	store, err := preferences.Open(context.Background(), path)
 	if err != nil {
 		slog.Warn("preference store is not readable before startup", "error", err)
@@ -33,9 +36,9 @@ func readSettingsBlob(configDir, dbName string) string {
 
 const settingsPreferenceKey = "qterm.settings.v1"
 
-func newSingleInstanceOptions(configDir string, focus func(), onArgs func([]string)) *application.SingleInstanceOptions {
+func newSingleInstanceOptions(dataRoot string, focus func(), onArgs func([]string)) *application.SingleInstanceOptions {
 	enabled := true
-	if raw := readSettingsBlob(configDir, "preferences.db"); raw != "" {
+	if raw := readSettingsBlob(dataRoot, "preferences.db"); raw != "" {
 		var settings struct {
 			SingleInstance *bool `json:"singleInstance"`
 		}
@@ -48,7 +51,7 @@ func newSingleInstanceOptions(configDir string, focus func(), onArgs func([]stri
 		return nil
 	}
 	return &application.SingleInstanceOptions{
-		UniqueID: singleInstanceUniqueID,
+		UniqueID: singleInstanceUniqueIDFor(dataRoot),
 
 		OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
 			if focus != nil {
@@ -62,6 +65,16 @@ func newSingleInstanceOptions(configDir string, focus func(), onArgs func([]stri
 
 		ExitCode: 0,
 	}
+}
+
+func singleInstanceUniqueIDFor(dataRoot string) string {
+	normalized := strings.ToLower(filepath.Clean(dataRoot))
+	if normalized == "" {
+		return singleInstanceUniqueID
+	}
+	digest := sha256.Sum256([]byte(normalized))
+
+	return singleInstanceUniqueID + "." + hex.EncodeToString(digest[:8])
 }
 
 func applySingleInstancePreference(enabled bool) {

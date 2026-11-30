@@ -689,6 +689,8 @@ export const settingsCoreFr: Record<string, string> = {
     'La clé aléatoire générée au premier lancement est stockée dans le trousseau du système. Après avoir défini une clé de chiffrement personnalisée, les hôtes, identifiants et configurations de synchronisation enregistrés sont rechiffrés avec celle-ci.',
   'security.core.keychainUnavailable':
     'Le trousseau du système est indisponible. Définissez une clé de chiffrement personnalisée ou exportez un paquet de récupération.',
+  'security.core.portableKeyNotice':
+    'La version portable conserve sa clé de chiffrement des données dans le dossier de données (security/local-data.key) plutôt que dans le trousseau du système. Copier le dossier entier suffit à continuer, mais quiconque obtient ce dossier peut déchiffrer les identifiants qu’il contient. Ne le stockez que sur des disques de confiance.',
   'security.core.customKey': 'Clé de chiffrement personnalisée',
   'security.core.customKeyPlaceholder': 'Saisissez la clé de chiffrement personnalisée pour déverrouiller',
   'security.core.exportRecovery': 'Exporter le paquet de récupération',

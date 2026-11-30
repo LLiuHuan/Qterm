@@ -51,6 +51,8 @@ type Status struct {
 
 	MessageKey string `json:"messageKey,omitempty"`
 
+	Portable bool `json:"portable"`
+
 	SafeDetail string `json:"safeDetail,omitempty"`
 }
 

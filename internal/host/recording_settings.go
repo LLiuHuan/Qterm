@@ -1,7 +1,6 @@
 package host
 
 import (
-	"path/filepath"
 	"strings"
 
 	"changeme/internal/errno"
@@ -50,5 +49,10 @@ func (s *HostService) recordingRootHeld() (string, error) {
 	if err != nil {
 		return "", errno.New(errno.CodeStoreFailed, "host.recording_path_failed", "")
 	}
-	return filepath.Join(base, "Qterm", "recordings"), nil
+
+	root, err := recordingsdir.DefaultUnder(base)
+	if err != nil {
+		return "", errno.New(errno.CodeStoreFailed, "host.recording_path_failed", "")
+	}
+	return root, nil
 }

@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 
 	qtermapp "changeme/internal/app"
+	"changeme/internal/datadir"
 )
 
 //go:embed all:frontend/dist
@@ -28,8 +29,13 @@ func main() {
 		}
 		return
 	}
-	err := qtermapp.Run(assets)
+
+	dataDirectory, _, err := datadir.ParseOverride(os.Args[1:])
 	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "qterm: %v\n", err)
+		os.Exit(2)
+	}
+	if err := qtermapp.Run(assets, dataDirectory); err != nil {
 		log.Fatal(err)
 	}
 	_, _ = fmt.Fprintln(os.Stderr, "qterm: 应用主循环已退出（Run 返回 nil）")

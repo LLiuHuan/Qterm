@@ -205,6 +205,8 @@ export const appJa: Record<string, string> = {
   'about.update.downloading': 'ダウンロード中 {percent}%',
   'about.update.install': '再起動してインストール',
   'about.update.installing': 'インストールしています…',
+  'about.update.portable':
+    'ポータブル版は自動更新に対応していません。新しいアーカイブをダウンロードし、解凍してプログラムのファイルを上書きしてください（データフォルダはそのまま残ります）。',
   'about.update.restarting': '更新を完了するためアプリを再起動します。',
   'about.update.releaseNotes': 'リリースノート',
   'about.update.openPage': 'リリースページを開く',

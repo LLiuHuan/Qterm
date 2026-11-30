@@ -224,6 +224,8 @@ type Manager struct {
 
 	debounce  time.Duration
 	stability time.Duration
+
+	cacheRootOverride string
 }
 
 func NewManager(sessions sessionSource) *Manager {
@@ -267,11 +269,30 @@ func (m *Manager) Start(ctx context.Context) error {
 	if m.sessions == nil {
 		return errno.New(errno.CodeStoreFailed, messageKeyServiceNotReady, "")
 	}
-	root, err := RemoteEditRoot()
+	root, err := m.resolveCacheRoot()
 	if err != nil {
 		return errno.Wrap(errno.CodeStoreFailed, messageKeyCacheUnavailable, err)
 	}
 	return m.startWithRoot(ctx, root)
+}
+
+func (m *Manager) resolveCacheRoot() (string, error) {
+	m.mu.RLock()
+	override := m.cacheRootOverride
+	m.mu.RUnlock()
+	if strings.TrimSpace(override) == "" {
+		return RemoteEditRoot()
+	}
+	return RemoteEditRootUnder(override)
+}
+
+func (m *Manager) SetCacheRoot(cacheRoot string) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.cacheRootOverride = cacheRoot
+	m.mu.Unlock()
 }
 
 func (m *Manager) startWithRoot(ctx context.Context, root string) error {

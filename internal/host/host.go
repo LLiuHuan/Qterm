@@ -63,6 +63,12 @@ func NewHostServiceWithSecurity(sec *security.Manager) *HostService {
 	return s
 }
 
+func NewHostServiceWithSecurityAndConfigDir(sec *security.Manager, configDir func() (string, error)) *HostService {
+	s := newHostService(configDir)
+	s.security = sec
+	return s
+}
+
 func NewHostServiceWithConfigDir(configDir func() (string, error)) *HostService {
 	return newHostService(configDir)
 }
@@ -74,7 +80,7 @@ func newHostService(configDir func() (string, error)) *HostService {
 func (s *HostService) Start(ctx context.Context) error {
 	dir, err := s.configDir()
 	if err != nil {
-		return fmt.Errorf("resolve user config directory: %w", err)
+		return fmt.Errorf("resolve data directory: %w", err)
 	}
 	var codec storage.EncryptedPayloadCodec
 	if s.security != nil {
@@ -96,7 +102,7 @@ func (s *HostService) Start(ctx context.Context) error {
 			return fmt.Errorf("initialize local qterm encryption: %w", keyErr)
 		}
 	}
-	store, err := storage.OpenWithCodec(ctx, filepath.Join(dir, "Qterm", "qterm.db"), codec)
+	store, err := storage.OpenWithCodec(ctx, filepath.Join(dir, "qterm.db"), codec)
 	if err != nil {
 		return fmt.Errorf("start host storage: %w", err)
 	}

@@ -65,7 +65,9 @@ const canCheck = computed(() => updateAvailable && !updateState.busy && !downloa
 const canDownload = computed(
   () => updateStatus.value.state === 'available' && Boolean(updateRelease.value?.asset.url) && !updateState.busy,
 )
-const canInstall = computed(() => updateStatus.value.state === 'ready' && !updateState.busy)
+
+const portable = computed(() => updateStatus.value.portable === true)
+const canInstall = computed(() => updateStatus.value.state === 'ready' && !updateState.busy && !portable.value)
 const updateError = computed(() =>
   updateState.errorKey ? describeUpdateError(updateState.errorKey, updateState.errorDetail, t) : '',
 )
@@ -294,6 +296,9 @@ async function downloadLog(): Promise<void> {
           </div>
         </ScrollArea>
       </details>
+      <p v-if="portable" class="mt-3 text-xs text-qt-muted" data-update-portable>
+        {{ t('about.update.portable') }}
+      </p>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
         <QtermButton v-if="updateRelease?.pageUrl" variant="outline" type="button" @click="openReleasePage">
           <ExternalLink :size="14" aria-hidden="true" />

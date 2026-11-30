@@ -211,6 +211,8 @@ export const appFr: Record<string, string> = {
   'about.update.downloading': 'Téléchargement {percent} %',
   'about.update.install': 'Redémarrer et installer',
   'about.update.installing': 'Installation…',
+  'about.update.portable':
+    'La version portable ne peut pas installer les mises à jour automatiquement. Téléchargez la nouvelle archive, puis extrayez-la par-dessus les fichiers du programme ; votre dossier de données reste en place.',
   'about.update.restarting': 'L’application va redémarrer pour terminer la mise à jour.',
   'about.update.releaseNotes': 'Notes de version',
   'about.update.openPage': 'Ouvrir la page de version',

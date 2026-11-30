@@ -658,6 +658,8 @@ export const settingsCoreKo: Record<string, string> = {
     '최초 실행할 때 자동으로 생성된 임의 키는 시스템 키체인에 저장됩니다. 사용자 지정 암호화 키를 설정하면 저장된 호스트, 자격 증명과 동기화 구성이 새 키로 다시 암호화됩니다.',
   'security.core.keychainUnavailable':
     '현재 시스템 키체인을 사용할 수 없습니다. 사용자 지정 암호화 키를 설정하거나 복구 패키지를 내보내세요.',
+  'security.core.portableKeyNotice':
+    '포터블 빌드는 데이터 암호화 키를 시스템 키체인이 아니라 데이터 폴더 안(security/local-data.key)에 보관합니다. 폴더 전체를 복사하면 그대로 사용할 수 있지만, 그 폴더를 얻은 사람은 안의 자격 증명을 복호화할 수 있습니다. 신뢰할 수 있는 디스크에만 보관하세요.',
   'security.core.customKey': '사용자 지정 암호화 키',
   'security.core.customKeyPlaceholder': '잠금을 해제하려면 사용자 지정 암호화 키를 입력하세요',
   'security.core.exportRecovery': '복구 패키지 내보내기',

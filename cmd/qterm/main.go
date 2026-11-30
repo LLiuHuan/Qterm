@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"changeme/internal/cliapi"
+	"changeme/internal/datadir"
 )
 
 const defaultTimeout = 130 * time.Second
@@ -89,10 +90,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 type globalOptions struct {
-	handshakePath string
-	json          bool
-	timeout       time.Duration
-	help          bool
+	handshakePath     string
+	json              bool
+	timeout           time.Duration
+	help              bool
+	handshakeExplicit bool
+
+	dataDirectory string
 }
 
 func parseGlobal(args []string) (globalOptions, string, []string, error) {
@@ -119,9 +123,11 @@ func parseGlobal(args []string) (globalOptions, string, []string, error) {
 				return options, "", nil, errors.New("--handshake requires a path")
 			}
 			options.handshakePath = args[index+1]
+			options.handshakeExplicit = true
 			index += 2
 		case strings.HasPrefix(arg, "--handshake="):
 			options.handshakePath = strings.TrimPrefix(arg, "--handshake=")
+			options.handshakeExplicit = true
 			index++
 		case arg == "--timeout":
 			if index+1 >= len(args) {
@@ -133,6 +139,15 @@ func parseGlobal(args []string) (globalOptions, string, []string, error) {
 			}
 			options.timeout = parsed
 			index += 2
+		case arg == "--data-dir":
+			if index+1 >= len(args) {
+				return options, "", nil, errors.New("--data-dir requires a path")
+			}
+			options.dataDirectory = args[index+1]
+			index += 2
+		case strings.HasPrefix(arg, "--data-dir="):
+			options.dataDirectory = strings.TrimPrefix(arg, "--data-dir=")
+			index++
 		case strings.HasPrefix(arg, "--timeout="):
 			parsed, parseErr := time.ParseDuration(strings.TrimPrefix(arg, "--timeout="))
 			if parseErr != nil || parsed <= 0 {
@@ -142,6 +157,13 @@ func parseGlobal(args []string) (globalOptions, string, []string, error) {
 			index++
 		default:
 			return options, "", nil, fmt.Errorf("unknown global flag %q", arg)
+		}
+	}
+
+	if options.dataDirectory != "" && !options.handshakeExplicit {
+		options.handshakePath, err = dataDirHandshakePath(options.dataDirectory)
+		if err != nil {
+			return options, "", nil, err
 		}
 	}
 	if options.handshakePath == "" {
@@ -154,11 +176,27 @@ func parseGlobal(args []string) (globalOptions, string, []string, error) {
 }
 
 func defaultHandshakePath() (string, error) {
-	directory, err := os.UserConfigDir()
+	return resolveHandshakePath("")
+}
+
+func dataDirHandshakePath(directory string) (string, error) {
+	return resolveHandshakePath(directory)
+}
+
+func resolveHandshakePath(override string) (string, error) {
+	executablePath, err := os.Executable()
 	if err != nil {
-		return "", fmt.Errorf("resolve user config dir: %w", err)
+		return "", fmt.Errorf("resolve executable path: %w", err)
 	}
-	return filepath.Join(directory, "Qterm", "cli.json"), nil
+	resolution, err := datadir.Resolve(datadir.Options{
+		Override:       override,
+		Environment:    datadir.EnvironmentOverride(),
+		ExecutablePath: executablePath,
+	})
+	if err != nil {
+		return "", fmt.Errorf("resolve data directory: %w", err)
+	}
+	return filepath.Join(resolution.Root, "cli.json"), nil
 }
 
 func printUsage(w io.Writer) {

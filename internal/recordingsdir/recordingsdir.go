@@ -5,17 +5,27 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"changeme/internal/datadir"
 )
 
 func Default() (string, error) {
-	base, err := os.UserConfigDir()
+	base, err := datadir.DefaultRoot()
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(base) == "" {
-		return "", errors.New("user config directory is empty")
+	return DefaultUnder(base)
+}
+
+func DefaultUnder(root string) (string, error) {
+	trimmed := strings.TrimSpace(root)
+	if trimmed == "" {
+		return "", errors.New("data directory is empty")
 	}
-	return filepath.Join(base, "Qterm", "recordings"), nil
+	if !filepath.IsAbs(trimmed) {
+		return "", errors.New("data directory must be absolute")
+	}
+	return filepath.Join(filepath.Clean(trimmed), "recordings"), nil
 }
 
 func Effective(configured string) (string, error) {

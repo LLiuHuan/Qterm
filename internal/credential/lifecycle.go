@@ -30,7 +30,8 @@ func (s *CredentialService) Start(ctx context.Context) error {
 	if s.started {
 		return errors.New("credential service is already started")
 	}
-	root := filepath.Join(dir, "Qterm")
+
+	root := dir
 	s.vaultPath = filepath.Join(root, "vault.db")
 	s.passwordKeyPath = filepath.Join(root, "security", "master-key.wrap")
 	s.autoKeyPath = filepath.Join(root, "security", "auto-unlock.key")
@@ -294,6 +295,7 @@ func (s *CredentialService) installVaultLocked(
 		status.KeychainAvailable = securityStatus.KeychainAvailable
 		status.CustomKeyConfigured = securityStatus.CustomConfigured
 		status.RecoveryAvailable = securityStatus.RecoveryAvailable
+		status.Portable = securityStatus.Portable
 	}
 	s.status = status
 

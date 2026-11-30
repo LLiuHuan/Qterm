@@ -23,6 +23,7 @@ import (
 	"changeme/internal/applock"
 	"changeme/internal/biometric"
 	"changeme/internal/credential"
+	"changeme/internal/datadir"
 	"changeme/internal/diagnostics"
 	"changeme/internal/fonts"
 	"changeme/internal/host"
@@ -45,7 +46,7 @@ func reportWailsError(err error) {
 	slog.Error("wails error", "error", err)
 }
 
-func Run(assets embed.FS) error {
+func Run(assets embed.FS, dataDirectory string) error {
 
 	recoverFromFailedUpdate()
 
@@ -62,29 +63,49 @@ func Run(assets embed.FS) error {
 	if _, _, err := image.Decode(bytes.NewReader(icon)); err != nil {
 		return fmt.Errorf("嵌入的应用图标无法解析（%s）：%w", iconPath, err)
 	}
-	configDir, err := os.UserConfigDir()
+	executablePath, err := os.Executable()
 	if err != nil {
-		return err
+		return fmt.Errorf("定位可执行文件失败：%w", err)
 	}
-	securityManager, err := security.NewManager(filepath.Join(configDir, "Qterm"))
+
+	resolution, err := datadir.Resolve(datadir.Options{
+		Override:       dataDirectory,
+		Environment:    datadir.EnvironmentOverride(),
+		ExecutablePath: executablePath,
+	})
+	if err != nil {
+		return fmt.Errorf("解析数据目录失败：%w", err)
+	}
+	dataRoot := resolution.Root
+	if err := os.MkdirAll(dataRoot, 0o700); err != nil {
+		return fmt.Errorf("创建数据目录失败：%w", err)
+	}
+
+	var securityManager *security.Manager
+	if resolution.Portable {
+		securityManager, err = security.NewPortableManager(dataRoot)
+	} else {
+		securityManager, err = security.NewManager(dataRoot)
+	}
 	if err != nil {
 		return err
 	}
 
 	appLockManager, err := applock.New(
-		filepath.Join(configDir, "Qterm"),
+		dataRoot,
 		applock.WithBiometricAvailability(biometric.Available),
 	)
 	if err != nil {
 		return err
 	}
-	diagnosticsManager, err := diagnostics.NewManager(filepath.Join(configDir, "Qterm"))
+	diagnosticsManager, err := diagnostics.NewManager(dataRoot)
 	if err != nil {
 		return err
 	}
 	diagnosticsManager.Install()
-	hostService := host.NewHostServiceWithSecurity(securityManager)
-	credentialService := credential.NewCredentialServiceWithSecurity(securityManager)
+	dataRootFunc := datadir.RootFunc(dataRoot)
+	hostService := host.NewHostServiceWithSecurityAndConfigDir(securityManager, dataRootFunc)
+	credentialService := credential.NewCredentialServiceWithSecurityAndConfigDir(securityManager, dataRootFunc)
 
 	proxyService := proxy.NewService(hostService.WithStore)
 	tokens := terminal.NewTokenStore()
@@ -98,10 +119,15 @@ func Run(assets embed.FS) error {
 		&credentialServiceSource{service: credentialService},
 		tokens,
 	)
+	sessionService.SetConfigDir(dataRootFunc)
 	sftpService := sftp.NewService()
 
 	remoteEditManager := remoteedit.NewManager(&sessionManagerSource{service: sessionService})
 	remoteEditManager.SetEditorPathSource(func() string { return sftpService.Settings().EditorPath })
+
+	if resolution.Portable {
+		remoteEditManager.SetCacheRoot(dataRoot)
+	}
 
 	previewService := preview.NewService(&sessionManagerSource{service: sessionService})
 	service := NewService(
@@ -123,10 +149,16 @@ func Run(assets embed.FS) error {
 	)
 
 	service.adhoc = adhocRegistry
+	service.SetDataRoot(dataRoot, resolution.Portable)
 
-	singleInstance := newSingleInstanceOptions(configDir, func() { service.focusWorkspaceWindow() }, func(args []string) {
+	singleInstance := newSingleInstanceOptions(dataRoot, func() { service.focusWorkspaceWindow() }, func(args []string) {
 		service.acceptLaunchIntents(parseLaunchIntentArgs(args))
 	})
+
+	var webviewUserDataPath string
+	if resolution.Portable {
+		webviewUserDataPath = filepath.Join(dataRoot, "webview")
+	}
 
 	app := application.New(application.Options{
 		Name:         "Qterm",
@@ -142,6 +174,7 @@ func Run(assets embed.FS) error {
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 
 		SingleInstance: singleInstance,
+		Windows:        application.WindowsOptions{WebviewUserDataPath: webviewUserDataPath},
 
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})

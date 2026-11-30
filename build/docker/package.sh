@@ -130,8 +130,13 @@ package_darwin() {
     chmod 0755 "${app}/Contents/Resources/bin/qterm-cli"
 
 
+    # 便携标记：与 .app 并列的空文件，Go 侧 datadir 看到它就
+    # 把数据根定成「解压出来的文件夹/Qterm」，进而删掉文件夹即删干净数据。
+    # 必须放在 .app 外面：塞进包里会破坏签名，也会让换版本覆盖 .app 时连数据一起丢。
+    : > "${dir}/portable"
+
     log "打包 darwin/${arch} 待签名中间 zip（不可直接发布）"
-    ( cd "${dir}" && zip -qry "${OUT}/qterm-darwin-${arch}.zip" "${APP_NAME}.app" )
+    ( cd "${dir}" && zip -qry "${OUT}/qterm-darwin-${arch}.zip" "${APP_NAME}.app" "portable" )
   done
 }
 
@@ -180,7 +185,9 @@ package_windows() {
     rm -f build/windows/nsis/qterm-cli.exe
 
     log "打包 windows/${arch} 便携 zip"
-    local zip_files=("${APP_NAME}.exe" "qterm-cli.exe")
+    # 便携标记见 darwin 分支的说明：空文件，只用于让程序把数据写进解压文件夹。
+    : > "${dir}/portable"
+    local zip_files=("${APP_NAME}.exe" "qterm-cli.exe" "portable")
     if [ "${helper_ok}" = "1" ]; then
       zip_files+=("qterm-freerdp-helper.exe")
     fi
@@ -271,9 +278,11 @@ package_linux() {
   log "打包 linux/${arch} 便携 tar.gz"
   # 便携包把 helper 放在主程序同目录：Go 侧 helperBinaryPath 的最后一条查找规则就是
   # "可执行文件同目录"，不依赖 PATH 或安装目录。命令行客户端同理。
-  tar_files=("${APP_NAME}" "qterm-cli")
+  tar_files=("${APP_NAME}" "qterm-cli" "portable")
   cp bin/qterm-cli "${dir}/qterm-cli"
   chmod 0755 "${dir}/qterm-cli"
+  # 便携标记：空文件，程序看到它就把数据写进解压目录下的 Qterm/。
+  : > "${dir}/portable"
   if [ -f "${RDP_HELPER_DIR}/qterm-freerdp-helper" ]; then
     cp "${RDP_HELPER_DIR}/qterm-freerdp-helper" "${dir}/qterm-freerdp-helper"
     chmod 0755 "${dir}/qterm-freerdp-helper"

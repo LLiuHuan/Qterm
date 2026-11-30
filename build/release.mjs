@@ -18,11 +18,15 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { normalizeVersion, stampVersion } from "./stamp-version.mjs";
+
 export const APP_NAME = "qterm";
 
 export const CLI_NAME = "qterm-cli";
 
 export const RDP_HELPER_NAME = "qterm-freerdp-helper";
+
+export const PORTABLE_MARKER_NAME = "portable";
 export const RELEASES_DIRECTORY = join("bin", "releases");
 export const RDP_HELPER_DIRECTORY = join(
   "tools",
@@ -34,6 +38,8 @@ export const RDP_HELPER_DIRECTORY = join(
 const SCRIPT_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT_DIRECTORY = resolve(SCRIPT_DIRECTORY, "..");
 export const DEFAULT_CROSS_IMAGE_PREFIX = "qterm-wails-cross";
+
+export const RELEASE_VERSION_ENVIRONMENT = "RELEASE_VERSION";
 
 export const TARGETS = Object.freeze(
   ["darwin", "linux", "windows"].flatMap((platform) =>
@@ -193,6 +199,71 @@ export function runCommand(command, args = [], options = {}) {
       rejectCommand(new CommandError(command, args, code ?? signal, stderr));
     });
   });
+}
+
+function readConfigVersion(rootDirectory) {
+  const content = readFileSync(
+    join(rootDirectory, "build", "config.yml"),
+    "utf8",
+  );
+  const match = content.match(/^\s{2}version:\s*"([^"]+)"/m);
+  if (!match)
+    throw new Error(
+      `无法从 build/config.yml 读取 version（root=${rootDirectory}）`,
+    );
+  return match[1];
+}
+
+export async function resolveReleaseVersion({
+  rootDirectory = DEFAULT_ROOT_DIRECTORY,
+  tag,
+  environment = process.env,
+  run = runCommand,
+} = {}) {
+  const root = resolve(rootDirectory);
+  let resolvedTag = tag;
+  let tagError;
+  if (resolvedTag === undefined) {
+    try {
+      const result = await run(
+        "git",
+        ["describe", "--tags", "--abbrev=0", "--match", "v*"],
+        {
+          cwd: root,
+          forwardOutput: false,
+        },
+      );
+      const value = (result.stdout ?? "").trim();
+      if (value) resolvedTag = value;
+    } catch (error) {
+      tagError = error;
+    }
+  }
+
+  const candidates = [
+    [environment?.[RELEASE_VERSION_ENVIRONMENT], RELEASE_VERSION_ENVIRONMENT],
+    [resolvedTag, "git tag"],
+    [readConfigVersion(root), "build/config.yml"],
+  ];
+  const found = candidates.find(
+    ([value]) =>
+      value !== undefined && value !== null && String(value).trim() !== "",
+  );
+  if (!found)
+    throw new Error(
+      `无法确定版本号：请设置 ${RELEASE_VERSION_ENVIRONMENT} 或打一个 v* tag${tagError ? `（git: ${tagError.message}）` : ""}`,
+    );
+
+  const [raw, source] = found;
+  const version = normalizeVersion(raw);
+  const result = stampVersion({ root, version, check: true });
+  if (result.mismatched.length > 0) {
+    throw new Error(
+      `版本号不一致：本次发版版本为 ${version}（来源：${source}），但以下文件的版本不是它：${result.mismatched.join(", ")}。` +
+        `先运行 \`node build/stamp-version.mjs ${version}\` 盖章，再重跑 release:all。`,
+    );
+  }
+  return { version, source };
 }
 
 function isTruthy(value) {
@@ -434,10 +505,12 @@ function assertExistingFile(file, description) {
 }
 
 function archiveFileList(target) {
-  if (target.platform === "darwin") return [`${APP_NAME}.app`];
+  if (target.platform === "darwin")
+    return [`${APP_NAME}.app`, PORTABLE_MARKER_NAME];
   const cli = target.platform === "windows" ? `${CLI_NAME}.exe` : CLI_NAME;
   const files = [target.binaryName, cli];
   if (target.rdpHelper) files.push(rdpHelperFileName(target.platform));
+  files.push(PORTABLE_MARKER_NAME);
   return files;
 }
 
@@ -495,12 +568,29 @@ function assertArchiveContainsHelper(target, entries) {
   );
 }
 
+function stagePortableMarker(target) {
+  const markerPath = join(target.targetDirectory, PORTABLE_MARKER_NAME);
+  if (!existsSync(markerPath)) {
+    writeFileSync(markerPath, "", { encoding: "utf8", flag: "wx" });
+  }
+  target.portableMarkerPath = markerPath;
+}
+
+function assertArchiveContainsPortableMarker(target, entries) {
+  if (entries.has(PORTABLE_MARKER_NAME)) return;
+  const listed = [...entries].sort().join(", ") || "empty archive";
+  throw new Error(
+    `${target.archiveName} is missing the ${PORTABLE_MARKER_NAME} marker (archive contains: ${listed})`,
+  );
+}
+
 async function archiveTarget(target, run) {
   assertExistingFile(
     target.outputPath,
     `${target.platform}/${target.arch} build output`,
   );
   stageRdpHelper(target);
+  stagePortableMarker(target);
   if (target.platform === "darwin") {
     await run("codesign", [
       "--verify",
@@ -517,7 +607,9 @@ async function archiveTarget(target, run) {
     target.archivePath,
     `${target.platform}/${target.arch} archive`,
   );
-  assertArchiveContainsHelper(target, await listArchiveEntries(target, run));
+  const entries = await listArchiveEntries(target, run);
+  assertArchiveContainsHelper(target, entries);
+  assertArchiveContainsPortableMarker(target, entries);
 }
 
 function sha256(file) {
@@ -538,6 +630,7 @@ function printDryRun(plan, logger) {
   logger(
     "[release] DRY_RUN=true; no preflight, build, archive, lock, or filesystem writes will run.",
   );
+  logger(`[release] version: ${plan.version ?? "(not resolved in dry run)"} `);
   logger("[release] preflight:");
   for (const [command, args] of REQUIRED_COMMANDS)
     logger(`  ${commandTextForDisplay(command, args)}`);
@@ -606,6 +699,9 @@ export async function runRelease({
   run = runCommand,
   preflight = runPreflight,
   logger = console.log,
+  tag,
+  version: explicitVersion,
+  environment = process.env,
 } = {}) {
   const root = resolve(rootDirectory);
   const plannedRunDirectory = join(root, RELEASES_DIRECTORY, "planned-run");
@@ -633,6 +729,28 @@ export async function runRelease({
   let lockPath;
   try {
     const tools = await preflight({ platform, run, signal: controller.signal });
+
+    let version;
+    let source;
+    if (explicitVersion !== undefined) {
+      version = normalizeVersion(explicitVersion);
+      source = "argument";
+      const check = stampVersion({ root, version, check: true });
+      if (check.mismatched.length > 0) {
+        throw new Error(
+          `版本号不一致：本次发版版本为 ${version}（来源：${source}），但以下文件的版本不是它：${check.mismatched.join(", ")}。` +
+            `先运行 \`node build/stamp-version.mjs ${version}\` 盖章，再重跑 release:all。`,
+        );
+      }
+    } else {
+      ({ version, source } = await resolveReleaseVersion({
+        rootDirectory: root,
+        run,
+        tag,
+        environment,
+      }));
+    }
+    logger(`[release] version ${version} (source: ${source})`);
     const releasesDirectory = join(root, RELEASES_DIRECTORY);
     ensureDirectoryIsWritable(releasesDirectory);
     mkdirSync(releasesDirectory, { recursive: true });
@@ -649,6 +767,7 @@ export async function runRelease({
           ),
         ),
       });
+      plan.version = version;
       logger(`[release] output directory: ${plan.runDirectory}`);
 
       for (const [command, args] of plan.dockerCommands) {

@@ -1,13 +1,14 @@
 package credential
 
 import (
+	"context"
+	"sync"
+
+	"changeme/internal/datadir"
 	"changeme/internal/errno"
 	"changeme/internal/model"
 	"changeme/internal/security"
 	"changeme/internal/vault"
-	"context"
-	"os"
-	"sync"
 )
 
 const (
@@ -58,6 +59,8 @@ type CredentialVaultStatus struct {
 	KeychainAvailable   bool                    `json:"keychainAvailable,omitempty"`
 	CustomKeyConfigured bool                    `json:"customKeyConfigured,omitempty"`
 	RecoveryAvailable   bool                    `json:"recoveryAvailable,omitempty"`
+
+	Portable bool `json:"portable,omitempty"`
 }
 
 type ChangeEncryptionKeyInput struct {
@@ -164,7 +167,7 @@ func rwMutexLink(value any) *sync.RWMutex {
 
 func NewCredentialService() *CredentialService {
 	return newCredentialService(
-		os.UserConfigDir,
+		datadir.DefaultRootFunc(),
 		func(path string, password []byte) (closableMasterKeyStore, error) {
 			return vault.NewPasswordKeyStore(path, password)
 		},
@@ -176,7 +179,21 @@ func NewCredentialService() *CredentialService {
 
 func NewCredentialServiceWithSecurity(sec *security.Manager) *CredentialService {
 	s := newCredentialService(
-		os.UserConfigDir,
+		datadir.DefaultRootFunc(),
+		func(path string, password []byte) (closableMasterKeyStore, error) {
+			return vault.NewPasswordKeyStore(path, password)
+		},
+		func(path string, key []byte) (closableMasterKeyStore, error) {
+			return vault.NewAutoUnlockStore(path, key)
+		},
+	)
+	s.security = sec
+	return s
+}
+
+func NewCredentialServiceWithSecurityAndConfigDir(sec *security.Manager, configDir func() (string, error)) *CredentialService {
+	s := newCredentialService(
+		configDir,
 		func(path string, password []byte) (closableMasterKeyStore, error) {
 			return vault.NewPasswordKeyStore(path, password)
 		},

@@ -621,6 +621,8 @@ export const settingsCoreZh: Record<string, string> = {
   'security.core.systemModeDescription':
     '首次启动自动生成的随机密钥保存在系统钥匙串中。设置自定义加密密钥后，已保存的主机、凭据和同步配置会用新密钥重新加密。',
   'security.core.keychainUnavailable': '系统钥匙串当前不可用，建议设置自定义加密密钥或导出恢复包。',
+  'security.core.portableKeyNotice':
+    '便携版把数据加密密钥保存在数据文件夹内（security/local-data.key），不再依赖系统钥匙串：拷走整个文件夹即可继续使用，但也意味着拿到该文件夹的人能解开里面的凭据。请只在可信的磁盘上存放。',
   'security.core.customKey': '自定义加密密钥',
   'security.core.customKeyPlaceholder': '输入自定义加密密钥解锁',
   'security.core.exportRecovery': '导出恢复包',

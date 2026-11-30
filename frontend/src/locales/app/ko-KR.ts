@@ -198,6 +198,8 @@ export const appKo: Record<string, string> = {
   'about.update.downloading': '다운로드 중 {percent}%',
   'about.update.install': '재시작 후 설치',
   'about.update.installing': '설치하는 중…',
+  'about.update.portable':
+    '포터블 버전은 자동 업데이트를 지원하지 않습니다. 새 압축 파일을 내려받아 압축을 풀고 프로그램 파일을 덮어쓰세요(데이터 폴더는 그대로 유지됩니다).',
   'about.update.restarting': '업데이트를 마치기 위해 앱을 다시 시작합니다.',
   'about.update.releaseNotes': '릴리스 노트',
   'about.update.openPage': '릴리스 페이지 열기',

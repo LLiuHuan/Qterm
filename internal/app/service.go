@@ -81,7 +81,11 @@ type Service struct {
 	appLock     *applock.Manager
 	diagnostics *diagnostics.Manager
 
-	updates     *update.Service
+	updates *update.Service
+
+	dataRoot string
+
+	portable    bool
 	preferences *preferences.Store
 
 	cliServer *cliapi.Server
@@ -155,6 +159,18 @@ type Service struct {
 	started     bool
 }
 
+func (s *Service) SetDataRoot(root string, portable bool) {
+	if s == nil {
+		return
+	}
+	s.dataRoot = root
+	s.portable = portable
+}
+
+func (s *Service) Portable() bool {
+	return s != nil && s.portable
+}
+
 func NewService(
 	hostService *host.HostService,
 	credentialService *credential.CredentialService,
@@ -223,7 +239,7 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	}
 	s.preferences = preferenceStore
 
-	s.updates = newUpdateService()
+	s.updates = newUpdateService(s.portable)
 
 	s.setupAgentAudit()
 	s.agentDebug = newAgentDebugLog(filepath.Join(s.security.Root(), "logs", agentDebugFileName))

@@ -673,6 +673,8 @@ export const settingsCoreEn: Record<string, string> = {
     'The random key generated on first launch is stored in the system keychain. After you set a custom encryption key, saved hosts, credentials, and sync configuration are re-encrypted with it.',
   'security.core.keychainUnavailable':
     'The system keychain is currently unavailable. Set a custom encryption key or export a recovery package.',
+  'security.core.portableKeyNotice':
+    'The portable build keeps its data encryption key inside the data folder (security/local-data.key) instead of the system keychain. Copying the whole folder is enough to keep working, but anyone who obtains that folder can decrypt the credentials inside. Store it only on trusted disks.',
   'security.core.customKey': 'Custom encryption key',
   'security.core.customKeyPlaceholder': 'Enter the custom encryption key to unlock',
   'security.core.exportRecovery': 'Export recovery package',

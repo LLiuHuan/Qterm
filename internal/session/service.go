@@ -1,11 +1,6 @@
 package session
 
 import (
-	"changeme/internal/errno"
-	"changeme/internal/model"
-	"changeme/internal/recordingsdir"
-	sshclient "changeme/internal/tunnel"
-	"changeme/internal/x11"
 	"context"
 	"errors"
 	"io/fs"
@@ -15,6 +10,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"changeme/internal/datadir"
+	"changeme/internal/errno"
+	"changeme/internal/model"
+	"changeme/internal/recordingsdir"
+	sshclient "changeme/internal/tunnel"
+	"changeme/internal/x11"
 )
 
 type StreamTokens interface {
@@ -73,7 +75,7 @@ type TestConnectionInput struct {
 
 func NewService(hosts SessionHostSource, credentials SessionCredentialSource, tokens StreamTokens) *Service {
 	return &Service{
-		configDir:   os.UserConfigDir,
+		configDir:   datadir.DefaultRootFunc(),
 		userHomeDir: os.UserHomeDir,
 		hosts:       hosts,
 		credentials: credentials,
@@ -241,6 +243,15 @@ func (s *Service) SetRecordingDirectory(directory string) error {
 	return nil
 }
 
+func (s *Service) SetConfigDir(configDir func() (string, error)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.configDir = configDir
+}
+
 func (s *Service) RecordingDirectory() (string, error) {
 	if s == nil {
 		return "", ErrServiceNotReady
@@ -263,7 +274,12 @@ func (s *Service) RecordingDirectory() (string, error) {
 	if err != nil {
 		return "", errno.New(errno.CodeStoreFailed, "recording.config_failed", "")
 	}
-	return filepath.Join(base, "Qterm", "recordings"), nil
+	root, err := recordingsdir.DefaultUnder(base)
+	if err != nil {
+
+		return "", errno.New(errno.CodeStoreFailed, "recording.config_failed", "")
+	}
+	return root, nil
 }
 
 func (s *Service) SetDirectoryFollowMode(mode string) {
