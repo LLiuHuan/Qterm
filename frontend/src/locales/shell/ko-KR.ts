@@ -2013,4 +2013,17 @@ export const shellUiKo: Record<string, string> = {
   'shell.otp.codeError': '코드를 가져오지 못했습니다. 비밀 키 또는 자격 증명 저장소를 확인하세요.',
   'shell.otp.removeFailed': 'OTP 항목을 삭제하지 못해 유지되었습니다.',
   'shell.otp.removed': '일회용 비밀번호를 삭제했습니다',
+  'legacydata.title': '이전 버전 데이터를 찾았습니다',
+  'legacydata.description':
+    '이 포터블 빌드가 처음 실행되었고, 시스템 폴더에 이전 버전 데이터가 남아 있습니다. 처리 방법을 선택하세요.',
+  'legacydata.stagedDescription':
+    '지난번 마이그레이션은 복사되었지만 적용되지 않았습니다(재시작 전에 앱이 종료됨). 앱을 다시 시작하면 완료됩니다.',
+  'legacydata.legacyRoot': '이전 위치',
+  'legacydata.dataRoot': '현재 위치',
+  'legacydata.size': '복사할 크기',
+  'legacydata.recordingsNotice': '세션 녹화는 용량이 커서 복사되지 않으며 이전 폴더에 남습니다.',
+  'legacydata.import': '현재 폴더로 복사',
+  'legacydata.adopt': '이전 폴더 계속 사용',
+  'legacydata.skip': '나중에',
+  'legacydata.error.unknown': '마이그레이션에 실패했습니다. 로그를 확인한 뒤 다시 시도하세요.',
 }

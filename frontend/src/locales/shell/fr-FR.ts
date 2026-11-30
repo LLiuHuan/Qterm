@@ -2085,4 +2085,18 @@ export const shellUiFr: Record<string, string> = {
   'shell.otp.codeError': 'Impossible d’obtenir le code. Vérifiez la clé ou le stockage des identifiants.',
   'shell.otp.removeFailed': 'Suppression impossible. L’entrée OTP a été conservée.',
   'shell.otp.removed': 'Code à usage unique supprimé',
+  'legacydata.title': 'Données d’une version précédente détectées',
+  'legacydata.description':
+    'Cette version portable démarre pour la première fois et le dossier système contient encore les données de la version précédente. Choisissez comment les traiter.',
+  'legacydata.stagedDescription':
+    'La migration précédente a été copiée mais pas appliquée (l’application a été fermée avant le redémarrage). Redémarrez l’application pour terminer.',
+  'legacydata.legacyRoot': 'Ancien emplacement',
+  'legacydata.dataRoot': 'Emplacement actuel',
+  'legacydata.size': 'À copier',
+  'legacydata.recordingsNotice':
+    'Les enregistrements de session sont volumineux et ne sont pas copiés ; ils restent dans l’ancien dossier.',
+  'legacydata.import': 'Copier dans ce dossier',
+  'legacydata.adopt': 'Continuer avec l’ancien dossier',
+  'legacydata.skip': 'Plus tard',
+  'legacydata.error.unknown': 'La migration a échoué. Consultez les journaux puis réessayez.',
 }

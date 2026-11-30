@@ -27,6 +27,7 @@ import (
 	"changeme/internal/diagnostics"
 	"changeme/internal/fonts"
 	"changeme/internal/host"
+	"changeme/internal/legacydata"
 	"changeme/internal/preview"
 	"changeme/internal/proxy"
 	"changeme/internal/remoteedit"
@@ -79,6 +80,14 @@ func Run(assets embed.FS, dataDirectory string) error {
 	dataRoot := resolution.Root
 	if err := os.MkdirAll(dataRoot, 0o700); err != nil {
 		return fmt.Errorf("创建数据目录失败：%w", err)
+	}
+
+	if resolution.Portable {
+		if record, applyErr := legacydata.ApplyPending(legacydata.Options{DataRoot: dataRoot}); applyErr != nil {
+			slog.Warn("legacy migration apply failed", "error", applyErr)
+		} else if record != nil {
+			slog.Info("legacy migration applied", "files", record.Files, "source", record.Source)
+		}
 	}
 
 	var securityManager *security.Manager
@@ -150,6 +159,7 @@ func Run(assets embed.FS, dataDirectory string) error {
 
 	service.adhoc = adhocRegistry
 	service.SetDataRoot(dataRoot, resolution.Portable)
+	service.SetPortableOrigin(resolution.MarkerPath, resolution.Redirected)
 
 	singleInstance := newSingleInstanceOptions(dataRoot, func() { service.focusWorkspaceWindow() }, func(args []string) {
 		service.acceptLaunchIntents(parseLaunchIntentArgs(args))

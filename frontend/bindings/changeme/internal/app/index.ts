@@ -16,6 +16,7 @@ export type {
   HostImportSourceInfo,
   ImportHostsInput,
   ImportHostsResult,
+  LegacyDataSnapshot,
   OpenSerialSessionInput,
   RecordingSettings,
   RemoteHistory,

@@ -685,6 +685,22 @@ export function KnownHostsPath(): $CancellablePromise<string> {
   return $Call.ByID(2598525091)
 }
 
+export function LegacyDataAdopt(): $CancellablePromise<$models.LegacyDataSnapshot> {
+  return $Call.ByID(2484276217)
+}
+
+export function LegacyDataImport(): $CancellablePromise<$models.LegacyDataSnapshot> {
+  return $Call.ByID(1708026764)
+}
+
+export function LegacyDataSkip(): $CancellablePromise<$models.LegacyDataSnapshot> {
+  return $Call.ByID(4216504298)
+}
+
+export function LegacyDataState(): $CancellablePromise<$models.LegacyDataSnapshot> {
+  return $Call.ByID(598120974)
+}
+
 export function ListAIModels(input: $models.AIModelListInput): $CancellablePromise<string[] | null> {
   return $Call.ByID(479945634, input)
 }
@@ -922,6 +938,10 @@ export function PauseSFTPTransfer(id: string): $CancellablePromise<model$0.SFTPT
 
 export function PickHostImportPath(source: string): $CancellablePromise<string> {
   return $Call.ByID(2211582407, source)
+}
+
+export function Portable(): $CancellablePromise<boolean> {
+  return $Call.ByID(366586969)
 }
 
 export function PrepareSessionHandover(id: string): $CancellablePromise<void> {
@@ -1421,6 +1441,10 @@ export function SetCloseToTray(enabled: boolean): $CancellablePromise<void> {
   return $Call.ByID(980049083, enabled)
 }
 
+export function SetDataRoot(root: string, portable: boolean): $CancellablePromise<void> {
+  return $Call.ByID(1293269730, root, portable)
+}
+
 export function SetDebugLogMode(mode: string): $CancellablePromise<void> {
   return $Call.ByID(1237502714, mode)
 }
@@ -1431,6 +1455,10 @@ export function SetDockerPanelEnabled(hostID: string, enabled: boolean): $Cancel
 
 export function SetGlobalShortcut(accelerator: string): $CancellablePromise<void> {
   return $Call.ByID(1431592239, accelerator)
+}
+
+export function SetPortableOrigin(markerPath: string, redirected: boolean): $CancellablePromise<void> {
+  return $Call.ByID(2269802643, markerPath, redirected)
 }
 
 export function SetPreference(key: string, value: string): $CancellablePromise<void> {

@@ -1935,4 +1935,16 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.otp.codeError': '驗證碼取得失敗，請檢查密鑰或憑據儲存狀態',
   'shell.otp.removeFailed': '刪除驗證碼失敗，項目仍然保留',
   'shell.otp.removed': '已刪除該動態口令',
+  'legacydata.title': '發現舊版本資料',
+  'legacydata.description': '這份可攜版第一次啟動，而系統目錄裡還留著上一版的資料。請選擇怎麼處理這些資料。',
+  'legacydata.stagedDescription':
+    '上次的移轉已經複製完成，但還沒落位（應用在重新啟動前被關掉了）。重新啟動應用即可完成。',
+  'legacydata.legacyRoot': '舊資料位置',
+  'legacydata.dataRoot': '目前資料位置',
+  'legacydata.size': '需要複製',
+  'legacydata.recordingsNotice': '工作階段錄影體積很大，不會被複製，仍留在舊目錄裡。',
+  'legacydata.import': '複製到目前資料夾',
+  'legacydata.adopt': '繼續使用舊目錄',
+  'legacydata.skip': '先不用舊資料',
+  'legacydata.error.unknown': '移轉失敗，請查看日誌後再試。',
 }

@@ -47,5 +47,7 @@ export interface Status {
 
   messageKey?: string
 
+  portable: boolean
+
   safeDetail?: string
 }

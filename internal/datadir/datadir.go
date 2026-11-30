@@ -31,6 +31,12 @@ var (
 	ErrPortableCollidesWithProgram = errors.New("portable data directory would replace the program file itself")
 
 	ErrPortableOutsideProgram = errors.New("portable data directory escapes the program directory")
+
+	ErrPortableMarkerRedirect = errors.New("portable marker points at a missing data directory")
+
+	ErrPortableMarkerInvalid = errors.New("portable marker content is invalid")
+
+	ErrInvalidMarkerPath = errors.New("portable marker path is empty")
 )
 
 type Kind string
@@ -55,6 +61,8 @@ type Resolution struct {
 	ExecutableDirectory string
 
 	MarkerPath string
+
+	Redirected bool
 }
 
 func DefaultRoot() (string, error) {
@@ -165,6 +173,27 @@ func Resolve(options Options) (Resolution, error) {
 		}, nil
 
 	case markerFound:
+
+		if target, redirectErr := ReadMarkerTarget(markerPath); redirectErr != nil {
+			return Resolution{}, redirectErr
+		} else if target != "" {
+			root, err := normalizeRoot(target, home, evalSymlinks)
+			if err != nil {
+				return Resolution{}, err
+			}
+
+			if _, statErr := stat(root); statErr != nil {
+				return Resolution{}, fmt.Errorf("%w：%s（标记文件 %s）", ErrPortableMarkerRedirect, root, markerPath)
+			}
+			return Resolution{
+				Root:                root,
+				Kind:                KindPortable,
+				Portable:            true,
+				ExecutableDirectory: executableDirectory,
+				MarkerPath:          markerPath,
+				Redirected:          true,
+			}, nil
+		}
 		candidate := filepath.Join(portableBase, PortableDirectoryName)
 
 		if collidesWithProgram(executablePath, candidate) {
@@ -232,6 +261,49 @@ func ParseOverride(args []string) (override string, remaining []string, err erro
 
 func EnvironmentOverride() string {
 	return os.Getenv(DataDirectoryEnvironment)
+}
+
+func ReadMarkerTarget(markerPath string) (string, error) {
+	content, err := os.ReadFile(markerPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("read portable marker %s: %w", markerPath, err)
+	}
+	trimmed := strings.TrimSpace(string(content))
+	if trimmed == "" {
+		return "", nil
+	}
+
+	line := strings.TrimSpace(strings.SplitN(trimmed, "\n", 2)[0])
+	if strings.HasPrefix(line, "#") {
+		return "", nil
+	}
+	if !filepath.IsAbs(line) {
+		return "", fmt.Errorf("%w：%q 不是绝对路径（标记文件 %s 应留空，或只写一行绝对路径）", ErrPortableMarkerInvalid, line, markerPath)
+	}
+	return filepath.Clean(line), nil
+}
+
+func WriteMarkerTarget(markerPath, root string) error {
+	if strings.TrimSpace(markerPath) == "" {
+		return ErrInvalidMarkerPath
+	}
+	cleaned := strings.TrimSpace(root)
+	if cleaned == "" {
+		return os.WriteFile(markerPath, nil, 0o644)
+	}
+	if !filepath.IsAbs(cleaned) {
+		return fmt.Errorf("%w: %s", ErrNotAbsolute, cleaned)
+	}
+	if resolved, err := filepath.EvalSymlinks(filepath.Clean(cleaned)); err == nil {
+		cleaned = resolved
+	}
+	if err := os.WriteFile(markerPath, []byte(filepath.Clean(cleaned)+"\n"), 0o644); err != nil {
+		return fmt.Errorf("write portable marker %s: %w", markerPath, err)
+	}
+	return nil
 }
 
 func markerPathIf(found bool, path string) string {

@@ -52,15 +52,26 @@ type Manager struct {
 	started  bool
 }
 
+func KeyringAccountFor(root string) string {
+	digest := sha256.Sum256([]byte(filepath.Clean(root)))
+	return "local-data-encryption-key-" + hex.EncodeToString(digest[:8])
+}
+
+func ReadLegacyDataKey(ctx context.Context, root string) ([]byte, error) {
+	store, err := NewSystemKeyStore(DefaultKeyringService, KeyringAccountFor(root))
+	if err != nil {
+		return nil, err
+	}
+	return store.Load(ctx)
+}
+
 func NewManager(root string) (*Manager, error) {
 	root, customStore, err := prepareRoot(root)
 	if err != nil {
 		return nil, err
 	}
-	accountDigest := sha256.Sum256([]byte(root))
-	account := "local-data-encryption-key-" + hex.EncodeToString(accountDigest[:8])
 
-	keyring, err := NewSystemKeyStore(DefaultKeyringService, account)
+	keyring, err := NewSystemKeyStore(DefaultKeyringService, KeyringAccountFor(root))
 	if err != nil {
 		return nil, err
 	}

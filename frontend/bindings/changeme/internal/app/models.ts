@@ -117,6 +117,23 @@ export interface ImportHostsResult {
   failed: number
 }
 
+export interface LegacyDataSnapshot {
+  available: boolean
+
+  pending: boolean
+
+  staged: boolean
+
+  dataRoot: string
+  legacyRoot: string
+
+  totalSize: number
+
+  mode: string
+
+  redirected: boolean
+}
+
 export interface OpenSerialSessionInput {
   device: string
 

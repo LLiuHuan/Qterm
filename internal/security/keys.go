@@ -3,6 +3,7 @@ package security
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -83,6 +84,13 @@ func DeriveKeys(dek []byte) (DerivedKeys, error) {
 
 func validDEK(dek []byte) bool {
 	return len(dek) == DEKSize
+}
+
+func EncodeDataKey(dek []byte) ([]byte, error) {
+	if !validDEK(dek) {
+		return nil, ErrInvalidDEK
+	}
+	return []byte(base64.RawStdEncoding.EncodeToString(dek) + "\n"), nil
 }
 
 func validateCustomKey(key []byte) error {

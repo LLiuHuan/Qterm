@@ -2035,4 +2035,17 @@ export const shellUiEn: Record<string, string> = {
   'shell.otp.codeError': 'Could not get the code. Check the secret or credential storage.',
   'shell.otp.removeFailed': 'Could not delete the OTP entry. It was kept.',
   'shell.otp.removed': 'Passcode deleted',
+  'legacydata.title': 'Previous version data found',
+  'legacydata.description':
+    'This portable build started for the first time, and the system folder still holds data from the previous version. Choose how to handle it.',
+  'legacydata.stagedDescription':
+    'The last migration was copied but never applied (the app was closed before it restarted). Restart the app to finish.',
+  'legacydata.legacyRoot': 'Previous location',
+  'legacydata.dataRoot': 'Current location',
+  'legacydata.size': 'To copy',
+  'legacydata.recordingsNotice': 'Session recordings are large and are not copied; they stay in the previous folder.',
+  'legacydata.import': 'Copy into this folder',
+  'legacydata.adopt': 'Keep using the old folder',
+  'legacydata.skip': 'Not now',
+  'legacydata.error.unknown': 'Migration failed. Check the logs and try again.',
 }

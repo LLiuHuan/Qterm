@@ -9,6 +9,7 @@ import (
 
 	qtermapp "changeme/internal/app"
 	"changeme/internal/datadir"
+	"changeme/internal/legacydata"
 )
 
 //go:embed all:frontend/dist
@@ -30,7 +31,16 @@ func main() {
 		return
 	}
 
-	dataDirectory, _, err := datadir.ParseOverride(os.Args[1:])
+	arguments, _ := legacydata.ParseRelaunch(os.Args[1:])
+	if handled, err := legacydata.RunHelper(arguments); handled {
+		if err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "qterm: 迁移助手失败：%v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	dataDirectory, _, err := datadir.ParseOverride(arguments)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "qterm: %v\n", err)
 		os.Exit(2)

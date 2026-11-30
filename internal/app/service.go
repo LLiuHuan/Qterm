@@ -85,7 +85,11 @@ type Service struct {
 
 	dataRoot string
 
-	portable    bool
+	portable bool
+
+	markerPath string
+
+	redirected  bool
 	preferences *preferences.Store
 
 	cliServer *cliapi.Server
@@ -165,6 +169,14 @@ func (s *Service) SetDataRoot(root string, portable bool) {
 	}
 	s.dataRoot = root
 	s.portable = portable
+}
+
+func (s *Service) SetPortableOrigin(markerPath string, redirected bool) {
+	if s == nil {
+		return
+	}
+	s.markerPath = markerPath
+	s.redirected = redirected
 }
 
 func (s *Service) Portable() bool {

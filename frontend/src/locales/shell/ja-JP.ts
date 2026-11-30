@@ -2045,4 +2045,17 @@ export const shellUiJa: Record<string, string> = {
   'shell.otp.codeError': 'コードを取得できません。シークレットや認証情報ストレージを確認してください。',
   'shell.otp.removeFailed': '削除できませんでした。項目は保持されています。',
   'shell.otp.removed': 'ワンタイムパスワードを削除しました',
+  'legacydata.title': '旧バージョンのデータが見つかりました',
+  'legacydata.description':
+    'このポータブル版は初回起動で、システムフォルダーには前のバージョンのデータが残っています。どう扱うか選んでください。',
+  'legacydata.stagedDescription':
+    '前回の移行はコピー済みですが反映されていません（再起動前にアプリが終了しました）。アプリを再起動すると完了します。',
+  'legacydata.legacyRoot': '以前の場所',
+  'legacydata.dataRoot': '現在の場所',
+  'legacydata.size': 'コピーする量',
+  'legacydata.recordingsNotice': 'セッション録画は容量が大きいためコピーされず、以前のフォルダーに残ります。',
+  'legacydata.import': 'このフォルダーにコピー',
+  'legacydata.adopt': '以前のフォルダーを使い続ける',
+  'legacydata.skip': '後で',
+  'legacydata.error.unknown': '移行に失敗しました。ログを確認して再試行してください。',
 }

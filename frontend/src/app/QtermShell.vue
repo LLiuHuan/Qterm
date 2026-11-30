@@ -73,8 +73,10 @@ import {
   type LaunchIntent,
   type ParsedLaunchTarget,
 } from '../services/launchIntent'
+import { legacyData, type LegacyDataStatus } from '../services/legacyData'
 import QuickConnectDialog from '../components/dialogs/QuickConnectDialog.vue'
 import LaunchIntentDialog from '../components/dialogs/LaunchIntentDialog.vue'
+import LegacyDataMigrationDialog from '../components/dialogs/LegacyDataMigrationDialog.vue'
 import RemoteAuthDialog from '../components/dialogs/RemoteAuthDialog.vue'
 import { stashHostCredential, dropHostCredential } from '../features/remotedesktop/pendingHostCredential'
 import AiChatDialog from '../components/dialogs/AiChatDialog.vue'
@@ -1197,6 +1199,34 @@ function presentNextLaunchIntent(): void {
   launchIntentErrorKey.value = next.errorKey
   launchIntentDialogOpen.value = true
 }
+
+const legacyDataStatus = ref<LegacyDataStatus | null>(null)
+const legacyDataDialogOpen = ref(false)
+
+async function refreshLegacyData(): Promise<void> {
+  if (!isMainWindow) return
+  try {
+    const status = await legacyData.status()
+    legacyDataStatus.value = status
+    legacyDataDialogOpen.value = status.available && status.pending
+  } catch {
+    legacyDataStatus.value = null
+    legacyDataDialogOpen.value = false
+  }
+}
+
+function handleLegacyDataUpdated(status: LegacyDataStatus): void {
+  legacyDataStatus.value = status
+  legacyDataDialogOpen.value = status.available && status.pending
+}
+
+function closeLegacyDataDialog(): void {
+  legacyDataDialogOpen.value = false
+}
+
+onMounted(() => {
+  void refreshLegacyData()
+})
 
 function closeLaunchIntentDialog(): void {
   launchIntentDialogOpen.value = false
@@ -3025,6 +3055,24 @@ onBeforeUnmount(() => {
       :error="rdpCredentialError"
       @submit="submitDesktopCredential"
       @cancel="cancelDesktopCredential"
+    />
+
+    <LegacyDataMigrationDialog
+      :open="legacyDataDialogOpen"
+      :status="
+        legacyDataStatus ?? {
+          available: false,
+          pending: false,
+          staged: false,
+          dataRoot: '',
+          legacyRoot: '',
+          totalSize: 0,
+          mode: '',
+          redirected: false,
+        }
+      "
+      @close="closeLegacyDataDialog"
+      @updated="handleLegacyDataUpdated"
     />
 
     <LaunchIntentDialog
