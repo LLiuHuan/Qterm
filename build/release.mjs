@@ -568,6 +568,19 @@ function assertArchiveContainsHelper(target, entries) {
   );
 }
 
+function assertArchiveContainsCli(target, entries) {
+  const cliName = target.platform === "windows" ? `${CLI_NAME}.exe` : CLI_NAME;
+  const expected =
+    target.platform === "darwin"
+      ? `${APP_NAME}.app/Contents/Resources/bin/${cliName}`
+      : cliName;
+  if (entries.has(expected)) return;
+  const listed = [...entries].sort().join(", ") || "empty archive";
+  throw new Error(
+    `${target.archiveName} is missing ${expected} (archive contains: ${listed})`,
+  );
+}
+
 function stagePortableMarker(target) {
   const markerPath = join(target.targetDirectory, PORTABLE_MARKER_NAME);
   if (!existsSync(markerPath)) {
@@ -609,6 +622,7 @@ async function archiveTarget(target, run) {
   );
   const entries = await listArchiveEntries(target, run);
   assertArchiveContainsHelper(target, entries);
+  assertArchiveContainsCli(target, entries);
   assertArchiveContainsPortableMarker(target, entries);
 }
 
