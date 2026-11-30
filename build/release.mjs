@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  existsSync,
+  chmodSync,
   closeSync,
+  copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +21,8 @@ import { fileURLToPath } from "node:url";
 export const APP_NAME = "qterm";
 
 export const CLI_NAME = "qterm-cli";
+
+export const RDP_HELPER_NAME = "qterm-freerdp-helper";
 export const RELEASES_DIRECTORY = join("bin", "releases");
 export const RDP_HELPER_DIRECTORY = join(
   "tools",
@@ -79,6 +83,11 @@ const REQUIRED_COMMANDS = Object.freeze([
     "zip",
     ["-v"],
     "zip is required to create macOS and Windows portable archives. Install zip and retry.",
+  ],
+  [
+    "unzip",
+    ["-v"],
+    "unzip is required to verify that portable archives actually contain the RDP helper. Install unzip and retry.",
   ],
 ]);
 
@@ -271,15 +280,20 @@ function expectedLipoArchitecture(arch) {
   return arch === "amd64" ? "x86_64" : arch;
 }
 
-function helperFiles(rootDirectory, arch) {
-  const directory = join(rootDirectory, RDP_HELPER_DIRECTORY);
+export function rdpHelperFileName(platform) {
+  return platform === "windows" ? `${RDP_HELPER_NAME}.exe` : RDP_HELPER_NAME;
+}
 
-  const perArchDirectory = join(directory, `darwin-${arch}`);
-  const perArchHelper = join(perArchDirectory, "qterm-freerdp-helper");
+function helperFiles(rootDirectory, platform, arch) {
+  const directory = join(rootDirectory, RDP_HELPER_DIRECTORY);
+  const name = rdpHelperFileName(platform);
+
+  const perArchDirectory = join(directory, `${platform}-${arch}`);
+  const perArchHelper = join(perArchDirectory, name);
   if (existsSync(perArchHelper)) {
     return { directory: perArchDirectory, helper: perArchHelper };
   }
-  return { directory, helper: join(directory, "qterm-freerdp-helper") };
+  return { directory, helper: join(directory, name) };
 }
 
 const SYSTEM_DEPENDENCY_PREFIXES = ["/System/", "/usr/lib/"];
@@ -300,18 +314,35 @@ function parseExternalDependencies(listing) {
 
 export async function inspectRdpHelper({
   arch,
+  platform = "darwin",
   rootDirectory = DEFAULT_ROOT_DIRECTORY,
   lipoCommand = "lipo",
   otoolCommand = "otool",
   run = runCommand,
   signal,
 } = {}) {
-  const files = helperFiles(resolve(rootDirectory), arch);
+  const files = helperFiles(resolve(rootDirectory), platform, arch);
   if (!existsSync(files.helper)) {
     return {
       include: false,
       reason: `helper is absent at ${files.helper}`,
       files: [],
+    };
+  }
+
+  if (platform !== "darwin") {
+    const size = statSync(files.helper).size;
+    if (size === 0) {
+      return {
+        include: false,
+        reason: `${files.helper} is empty`,
+        files: [files.helper],
+      };
+    }
+    return {
+      include: true,
+      reason: `${files.helper} found (${size} bytes); architecture and linking were verified when the helper was built on ${platform}`,
+      files: [files.helper],
     };
   }
 
@@ -405,7 +436,9 @@ function assertExistingFile(file, description) {
 function archiveFileList(target) {
   if (target.platform === "darwin") return [`${APP_NAME}.app`];
   const cli = target.platform === "windows" ? `${CLI_NAME}.exe` : CLI_NAME;
-  return [target.binaryName, cli];
+  const files = [target.binaryName, cli];
+  if (target.rdpHelper) files.push(rdpHelperFileName(target.platform));
+  return files;
 }
 
 function archiveArgumentsFor(target) {
@@ -413,11 +446,61 @@ function archiveArgumentsFor(target) {
   return [flag, target.archivePath, ...archiveFileList(target)];
 }
 
+function stageRdpHelper(target) {
+  if (target.platform === "darwin") return;
+  const source = target.rdpHelper?.files?.[0];
+  if (!source) return;
+  const destination = join(
+    target.targetDirectory,
+    rdpHelperFileName(target.platform),
+  );
+  if (resolve(source) === resolve(destination)) return;
+  copyFileSync(source, destination);
+  if (target.platform !== "windows") chmodSync(destination, 0o755);
+  target.archivedHelperPath = destination;
+}
+
+async function listArchiveEntries(target, run) {
+  const command = target.platform === "linux" ? "tar" : "unzip";
+  const args =
+    target.platform === "linux"
+      ? ["-tzf", target.archivePath]
+      : ["-Z1", target.archivePath];
+  const result = await run(command, args, { forwardOutput: false });
+  return new Set(
+    (result.stdout ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+}
+
+function assertArchiveContainsHelper(target, entries) {
+  if (target.platform === "darwin") {
+    if (!target.rdpHelper) return;
+    const expected = `${APP_NAME}.app/Contents/Resources/helpers/${rdpHelperFileName("darwin")}`;
+    if (entries.has(expected)) return;
+    const listed = [...entries].sort().join(", ") || "empty archive";
+    throw new Error(
+      `${target.archiveName} is missing ${expected} (archive contains: ${listed})`,
+    );
+  }
+
+  if (!target.rdpHelper) return;
+  const expected = rdpHelperFileName(target.platform);
+  if (entries.has(expected)) return;
+  const listed = [...entries].sort().join(", ") || "empty archive";
+  throw new Error(
+    `${target.archiveName} is missing ${expected} (archive contains: ${listed})`,
+  );
+}
+
 async function archiveTarget(target, run) {
   assertExistingFile(
     target.outputPath,
     `${target.platform}/${target.arch} build output`,
   );
+  stageRdpHelper(target);
   if (target.platform === "darwin") {
     await run("codesign", [
       "--verify",
@@ -434,6 +517,7 @@ async function archiveTarget(target, run) {
     target.archivePath,
     `${target.platform}/${target.arch} archive`,
   );
+  assertArchiveContainsHelper(target, await listArchiveEntries(target, run));
 }
 
 function sha256(file) {
@@ -465,6 +549,11 @@ function printDryRun(plan, logger) {
     logger(
       `  ${commandTextForDisplay(target.platform === "linux" ? "tar" : "zip", archiveArguments)}`,
     );
+    if (target.platform !== "darwin") {
+      logger(
+        `    (+ ${rdpHelperFileName(target.platform)} when ${RDP_HELPER_DIRECTORY}/${target.platform}-${target.arch}/${rdpHelperFileName(target.platform)} exists)`,
+      );
+    }
   }
   logger(`  write ${plan.checksumPath}`);
   logger(`[release] planned output directory: ${plan.runDirectory}`);
@@ -569,21 +658,21 @@ export async function runRelease({
 
       for (const target of plan.targets) {
         const vars = target.buildCommand[1].slice(2);
+
+        const helper = await inspectRdpHelper({
+          arch: target.arch,
+          platform: target.platform,
+          lipoCommand: tools?.lipoCommand ?? "lipo",
+          rootDirectory: root,
+          run,
+          signal: controller.signal,
+        });
+        target.rdpHelper = helper.include ? helper : undefined;
+        const label = `${target.platform}/${target.arch}`;
+        logger(
+          `[release] ${label}: ${helper.include ? "" : "omitting RDP helper: "}${helper.reason}`,
+        );
         if (target.platform === "darwin") {
-          const helper = await inspectRdpHelper({
-            arch: target.arch,
-            lipoCommand: tools?.lipoCommand ?? "lipo",
-            rootDirectory: root,
-            run,
-            signal: controller.signal,
-          });
-          if (!helper.include) {
-            logger(
-              `[release] darwin/${target.arch}: omitting RDP helper: ${helper.reason}`,
-            );
-          } else {
-            logger(`[release] darwin/${target.arch}: ${helper.reason}`);
-          }
           vars.push(`SKIP_RDP_HELPER=${helper.include ? "false" : "true"}`);
           if (helper.include) {
             vars.push(`RDP_HELPER_SRC=${relative(root, helper.files[0])}`);
