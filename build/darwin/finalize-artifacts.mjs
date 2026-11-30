@@ -15,7 +15,12 @@ import { signApp } from "./sign-app.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ARCHITECTURES = ["amd64", "arm64"];
 
-export function validateArchiveEntries(output) {
+export const PORTABLE_MARKER_NAME = "portable";
+
+export function validateArchiveEntries(
+  output,
+  { requirePortable = true } = {},
+) {
   const entries = output.split(/\r?\n/).filter(Boolean);
   if (!entries.length) throw new Error("macOS ZIP 为空");
   const seen = new Set();
@@ -26,11 +31,13 @@ export function validateArchiveEntries(output) {
       (parts[1] === "qterm.app" ||
         parts[1] === "._qterm.app" ||
         entry === "__MACOSX/");
+
+    const portableMarker = entry === PORTABLE_MARKER_NAME;
     if (
       entry.includes("\\") ||
       parts.includes("..") ||
       parts.includes(".") ||
-      (parts[0] !== "qterm.app" && !metadata)
+      (parts[0] !== "qterm.app" && !metadata && !portableMarker)
     ) {
       throw new Error(`macOS ZIP 含非预期路径：${entry}`);
     }
@@ -39,6 +46,9 @@ export function validateArchiveEntries(output) {
   }
   if (!seen.has("qterm.app/Contents/MacOS/qterm"))
     throw new Error("macOS ZIP 缺少主程序");
+
+  if (requirePortable && !seen.has(PORTABLE_MARKER_NAME))
+    throw new Error(`macOS ZIP 缺少 ${PORTABLE_MARKER_NAME} 便携标记`);
 }
 
 function requireFile(file) {
@@ -141,6 +151,8 @@ export async function finalizeDarwinArtifacts(
       signedZip,
     ]);
     requireFile(signedZip);
+
+    await run("zip", ["-q", signedZip, PORTABLE_MARKER_NAME], { cwd: stage });
     await verifyArchive(signedZip, join(work, `${arch}-verify`), run);
     prepared.push({ source: signedZip, target: join(directory, archiveName) });
 

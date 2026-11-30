@@ -36,6 +36,88 @@ export function run(command, args, options = {}) {
   });
 }
 
+export function capture(command, args, options = {}) {
+  return new Promise((resolveCapture, rejectCapture) => {
+    const child = spawn(command, args, {
+      cwd: options.cwd ?? ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", rejectCapture);
+    child.on("close", (code) => {
+      if (code === 0) resolveCapture(stdout);
+      else
+        rejectCapture(
+          new Error(
+            `命令失败（${code}）：${command} ${args.join(" ")} ${stderr.trim()}`,
+          ),
+        );
+    });
+  });
+}
+
+export const PORTABLE_ARCHIVE_REQUIREMENTS = {
+  darwin: (arch) => [
+    "qterm.app/Contents/MacOS/qterm",
+    "qterm.app/Contents/Resources/bin/qterm-cli",
+    "portable",
+  ],
+  windows: (arch) => ["qterm.exe", "qterm-cli.exe", "portable"],
+  linux: (arch) => ["qterm", "qterm-cli", "portable"],
+};
+
+export async function listArchiveMembers(archivePath, run = capture) {
+  const output = archivePath.endsWith(".zip")
+    ? await run("unzip", ["-Z1", archivePath])
+    : await run("tar", ["-tzf", archivePath]);
+  return new Set(
+    output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+}
+
+export async function assertPortableArchives(
+  directory,
+  options,
+  run = capture,
+  architecture = process.arch,
+) {
+  const targets = options.targets.split(",");
+  const architectures = [];
+  if (targets.includes("darwin"))
+    architectures.push(["darwin", "amd64"], ["darwin", "arm64"]);
+  if (targets.includes("windows"))
+    architectures.push(["windows", "amd64"], ["windows", "arm64"]);
+  if (targets.includes("linux")) {
+    architectures.push([
+      "linux",
+      architecture === "x64" ? "amd64" : architecture,
+    ]);
+  }
+  for (const [platform, arch] of architectures) {
+    const archiveName = `qterm-${platform}-${arch}.${platform === "linux" ? "tar.gz" : "zip"}`;
+    const archivePath = join(directory, archiveName);
+    if (!existsSync(archivePath)) throw new Error(`便携包缺失：${archiveName}`);
+    const members = await listArchiveMembers(archivePath, run);
+    for (const required of PORTABLE_ARCHIVE_REQUIREMENTS[platform](arch)) {
+      if (!members.has(required))
+        throw new Error(
+          `${archiveName} 缺少 ${required}（归档成员：${[...members].sort().join(", ") || "空"}）`,
+        );
+    }
+  }
+  return true;
+}
+
 function readVersion() {
   const config = readFileSync(join(ROOT, "build", "config.yml"), "utf8");
   const matched = /^\s{2}version:\s*"([^"]+)"/m.exec(config);
@@ -290,6 +372,8 @@ async function main() {
     });
   }
   const names = validateArtifacts(outDirectory, options);
+
+  await assertPortableArchives(outDirectory, options, capture);
   const checksumPath = writeChecksums(outDirectory, names);
   console.log(`[release-docker] 产物 ${names.length} 个：`);
   for (const name of names.sort()) console.log(`  ${name}`);
