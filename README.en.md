@@ -136,7 +136,7 @@ brew install --cask lliuhuan/tap/qterm
 Homebrew selects the arm64 or amd64 package for your Mac automatically. After installation, open Qterm from Applications or run:
 
 ```sh
-open /Applications/qterm.app
+open /Applications/Qterm.app
 ```
 
 Upgrade to a newer version:
@@ -147,15 +147,15 @@ brew upgrade --cask lliuhuan/tap/qterm
 ```
 
 - The current macOS package uses an ad-hoc signature and is not notarized by Apple. If macOS blocks the first launch, allow Qterm in System Settings → Privacy & Security.
-- If Qterm was installed manually, Homebrew may report that the app already exists. Quit Qterm, move the existing `/Applications/qterm.app` to another directory with Finder if you want to keep it, then install; you do not need to delete Qterm user data.
+- If Qterm was installed manually, Homebrew may report that the app already exists. Quit Qterm, move the existing `/Applications/Qterm.app` to another directory with Finder if you want to keep it, then install; you do not need to delete Qterm user data.
 
 **Manual installation**
 
 1. Download `qterm-darwin-arm64.dmg` for Apple Silicon or `qterm-darwin-amd64.dmg` for Intel.
-2. Open the DMG and drag `qterm.app` to Applications.
+2. Open the DMG and drag `Qterm.app` to Applications.
 3. Launch it from Applications; follow the first-launch security instructions above if prompted.
 
-You can also download the ZIP for the same architecture, extract it, and move `qterm.app` to Applications. To upgrade manually, quit Qterm and replace the old app with the new one.
+You can also download the ZIP for the same architecture, extract it, and move `Qterm.app` to Applications. To upgrade manually, quit Qterm and replace the old app with the new one.
 
 ### Windows
 

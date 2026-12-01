@@ -136,7 +136,7 @@ brew install --cask lliuhuan/tap/qterm
 Homebrew は Mac のプロセッサに応じて Apple Silicon（arm64）または Intel（amd64）版を自動選択します。インストール後は「アプリケーション」から Qterm を開くか、次を実行します。
 
 ```sh
-open /Applications/qterm.app
+open /Applications/Qterm.app
 ```
 
 新しいバージョンへの更新：
@@ -147,15 +147,15 @@ brew upgrade --cask lliuhuan/tap/qterm
 ```
 
 - 現在の macOS 版は ad-hoc 署名を使用し、Apple の公証は受けていません。初回起動がブロックされた場合は「システム設定 → プライバシーとセキュリティ」で起動を許可してください。
-- 手動インストール済みの場合、Homebrew がアプリの存在を通知することがあります。アプリを終了し、Finder で既存の `/Applications/qterm.app` を別のフォルダに移して保管してからインストールしてください。Qterm のユーザーデータを削除する必要はありません。
+- 手動インストール済みの場合、Homebrew がアプリの存在を通知することがあります。アプリを終了し、Finder で既存の `/Applications/Qterm.app` を別のフォルダに移して保管してからインストールしてください。Qterm のユーザーデータを削除する必要はありません。
 
 **手動インストール**
 
 1. `qterm-darwin-arm64.dmg`（Apple Silicon）または `qterm-darwin-amd64.dmg`（Intel）をダウンロードします。
-2. DMG をダブルクリックして開き、`qterm.app` を「アプリケーション」にドラッグします。
+2. DMG をダブルクリックして開き、`Qterm.app` を「アプリケーション」にドラッグします。
 3. 「アプリケーション」から起動します。初回起動時のセキュリティ通知は上記の手順で対応してください。
 
-同じアーキテクチャの `.zip` をダウンロードし、展開した `qterm.app` を「アプリケーション」に移すこともできます。手動で更新する場合は Qterm を終了してから、新しいアプリで古いアプリを置き換えてください。
+同じアーキテクチャの `.zip` をダウンロードし、展開した `Qterm.app` を「アプリケーション」に移すこともできます。手動で更新する場合は Qterm を終了してから、新しいアプリで古いアプリを置き換えてください。
 
 ### Windows
 

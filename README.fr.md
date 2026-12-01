@@ -136,7 +136,7 @@ brew install --cask lliuhuan/tap/qterm
 Homebrew choisit automatiquement le paquet arm64 ou amd64 correspondant à votre Mac. Après l’installation, ouvrez Qterm depuis Applications ou exécutez :
 
 ```sh
-open /Applications/qterm.app
+open /Applications/Qterm.app
 ```
 
 Pour mettre à niveau :
@@ -147,15 +147,15 @@ brew upgrade --cask lliuhuan/tap/qterm
 ```
 
 - Le paquet macOS actuel utilise une signature ad hoc et n’est pas notarisé par Apple. Si macOS bloque le premier lancement, autorisez Qterm dans Réglages Système → Confidentialité et sécurité.
-- Si Qterm a été installé manuellement, Homebrew peut signaler que l’application existe déjà. Quittez Qterm, déplacez l’ancien `/Applications/qterm.app` dans un autre dossier avec le Finder si vous souhaitez le conserver, puis installez la nouvelle version ; il n’est pas nécessaire de supprimer les données utilisateur de Qterm.
+- Si Qterm a été installé manuellement, Homebrew peut signaler que l’application existe déjà. Quittez Qterm, déplacez l’ancien `/Applications/Qterm.app` dans un autre dossier avec le Finder si vous souhaitez le conserver, puis installez la nouvelle version ; il n’est pas nécessaire de supprimer les données utilisateur de Qterm.
 
 **Installation manuelle**
 
 1. Téléchargez `qterm-darwin-arm64.dmg` pour Apple Silicon ou `qterm-darwin-amd64.dmg` pour Intel.
-2. Ouvrez le DMG et faites glisser `qterm.app` vers Applications.
+2. Ouvrez le DMG et faites glisser `Qterm.app` vers Applications.
 3. Lancez l’application depuis Applications ; suivez les indications de sécurité du premier lancement ci-dessus si nécessaire.
 
-Vous pouvez aussi télécharger le ZIP correspondant, l’extraire et déplacer `qterm.app` dans Applications. Pour une mise à niveau manuelle, quittez Qterm et remplacez l’ancienne application par la nouvelle.
+Vous pouvez aussi télécharger le ZIP correspondant, l’extraire et déplacer `Qterm.app` dans Applications. Pour une mise à niveau manuelle, quittez Qterm et remplacez l’ancienne application par la nouvelle.
 
 ### Windows
 
