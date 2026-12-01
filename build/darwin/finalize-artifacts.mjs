@@ -9,11 +9,13 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCommand } from "../release.mjs";
+import { BUNDLE_NAME, runCommand } from "../release.mjs";
 import { signApp } from "./sign-app.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ARCHITECTURES = ["amd64", "arm64"];
+
+const BUNDLE_DIRECTORY = `${BUNDLE_NAME}.app`;
 
 export const PORTABLE_MARKER_NAME = "portable";
 
@@ -28,8 +30,8 @@ export function validateArchiveEntries(
     const parts = entry.split("/");
     const metadata =
       parts[0] === "__MACOSX" &&
-      (parts[1] === "qterm.app" ||
-        parts[1] === "._qterm.app" ||
+      (parts[1] === BUNDLE_DIRECTORY ||
+        parts[1] === `._${BUNDLE_DIRECTORY}` ||
         entry === "__MACOSX/");
 
     const portableMarker = entry === PORTABLE_MARKER_NAME;
@@ -37,14 +39,14 @@ export function validateArchiveEntries(
       entry.includes("\\") ||
       parts.includes("..") ||
       parts.includes(".") ||
-      (parts[0] !== "qterm.app" && !metadata && !portableMarker)
+      (parts[0] !== BUNDLE_DIRECTORY && !metadata && !portableMarker)
     ) {
       throw new Error(`macOS ZIP 含非预期路径：${entry}`);
     }
     if (seen.has(entry)) throw new Error(`macOS ZIP 含重复路径：${entry}`);
     seen.add(entry);
   }
-  if (!seen.has("qterm.app/Contents/MacOS/qterm"))
+  if (!seen.has(`${BUNDLE_DIRECTORY}/Contents/MacOS/qterm`))
     throw new Error("macOS ZIP 缺少主程序");
 
   if (requirePortable && !seen.has(PORTABLE_MARKER_NAME))
@@ -68,7 +70,7 @@ export async function verifyArchive(archive, destination, run = runCommand) {
   validateArchiveEntries(listing.stdout);
   mkdirSync(destination, { recursive: true });
   await run("ditto", ["-x", "-k", archive, destination]);
-  const app = join(destination, "qterm.app");
+  const app = join(destination, BUNDLE_DIRECTORY);
   await run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", app]);
   return app;
 }
@@ -90,7 +92,7 @@ export async function verifyDiskImage(dmg, mountpoint, run = runCommand) {
       "--deep",
       "--strict",
       "--verbose=2",
-      join(mountpoint, "qterm.app"),
+      join(mountpoint, BUNDLE_DIRECTORY),
     ]);
   } finally {
     await run("hdiutil", ["detach", mountpoint]);
@@ -131,7 +133,7 @@ export async function finalizeDarwinArtifacts(
     const stage = join(work, arch);
     mkdirSync(stage);
     await run("ditto", ["-x", "-k", source, stage]);
-    const app = join(stage, "qterm.app");
+    const app = join(stage, BUNDLE_DIRECTORY);
     await run("lipo", [
       join(app, "Contents/MacOS/qterm"),
       "-verify_arch",
@@ -165,7 +167,7 @@ export async function finalizeDarwinArtifacts(
           "--format",
           "dmg",
           "--name",
-          "qterm",
+          BUNDLE_NAME,
           "--out",
           stage,
           "--background",
@@ -181,7 +183,7 @@ export async function finalizeDarwinArtifacts(
         ],
         { cwd: rootDirectory },
       );
-      const dmg = join(stage, "qterm.dmg");
+      const dmg = join(stage, `${BUNDLE_NAME}.dmg`);
       requireFile(dmg);
       await run("codesign", [
         "--force",

@@ -17,6 +17,10 @@
 set -euo pipefail
 
 APP_NAME=${APP_NAME:-qterm}
+# macOS 的 .app / .dmg 目录名用产品显示名（Finder 里看到的就是它），包内可执行文件
+# 仍是 APP_NAME=qterm：Go 侧的 CLI 查找与更新器回滚都按可执行文件名推导。
+# 名字不能只与 APP_NAME 差大小写——APFS 默认大小写不敏感，qterm/Qterm 会是同一路径。
+BUNDLE_NAME=${BUNDLE_NAME:-Qterm}
 TARGETS=${TARGETS:-darwin,windows,linux}
 OUT=${OUT:-/app/bin/artifacts}
 HOST_ARCH=${HOST_ARCH:-$(go env GOARCH)}
@@ -106,7 +110,7 @@ package_darwin() {
     dir=$(mktemp -d "/tmp/qterm-darwin-${arch}.XXXXXX")
     go_build darwin "${arch}" "zcc-darwin-${arch}" "${dir}/${APP_NAME}"
 
-    app="${dir}/${APP_NAME}.app"
+    app="${dir}/${BUNDLE_NAME}.app"
     mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
     cp build/darwin/icons.icns "${app}/Contents/Resources/"
     cp "${dir}/${APP_NAME}" "${app}/Contents/MacOS/"
@@ -136,7 +140,7 @@ package_darwin() {
     : > "${dir}/portable"
 
     log "打包 darwin/${arch} 待签名中间 zip（不可直接发布）"
-    ( cd "${dir}" && zip -qry "${OUT}/qterm-darwin-${arch}.zip" "${APP_NAME}.app" "portable" )
+    ( cd "${dir}" && zip -qry "${OUT}/qterm-darwin-${arch}.zip" "${BUNDLE_NAME}.app" "portable" )
   done
 }
 

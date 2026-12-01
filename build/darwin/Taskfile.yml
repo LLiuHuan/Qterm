@@ -6,6 +6,11 @@ includes:
 vars:
   # Docker image for cross-compilation (used when building on non-macOS)
   CROSS_IMAGE: wails-cross
+  # macOS 的 .app / .dmg 用产品显示名（Finder 里看到的就是它）；包内可执行文件仍是
+  # APP_NAME=「qterm」，因为 Go 侧的 CLI 查找、更新器回滚都按可执行文件名推导。
+  # 只允许改大小写以外的差异：APFS 默认大小写不敏感，qterm/Qterm 互为同一路径会让
+  # 更新器的 .app.old 备份回滚、以及 datadir 的同名检测都失去意义。
+  BUNDLE_NAME: '{{.BUNDLE_NAME | default "Qterm"}}'
 
 tasks:
   build:
@@ -123,6 +128,8 @@ tasks:
       - task: build
     cmds:
       - task: create:app:bundle
+        vars:
+          BUNDLE_DIR: '{{.BUNDLE_DIR | default (printf "%s/%s.app" .BIN_DIR .BUNDLE_NAME)}}'
 
   package:universal:
     summary: Packages darwin universal binary (arm64 + amd64)
@@ -130,6 +137,8 @@ tasks:
       - task: build:universal
     cmds:
       - task: create:app:bundle
+        vars:
+          BUNDLE_DIR: '{{.BUNDLE_DIR | default (printf "%s/%s.app" .BIN_DIR .BUNDLE_NAME)}}'
 
   package:dmg:
     summary: Packages the application into a styled `.dmg`
@@ -137,23 +146,28 @@ tasks:
       - task: package
     cmds:
       - task: create:dmg
+        vars:
+          BUNDLE_DIR: '{{.BUNDLE_DIR | default (printf "%s/%s.app" .BIN_DIR .BUNDLE_NAME)}}'
 
   create:dmg:
     summary: Creates a configurable `.dmg` from the `.app` bundle
     platforms: [darwin]
+    # --name 同时决定「去 --out 目录里找哪个 .app」和「产出的 dmg 叫什么」，
+    # 所以必须与 BUNDLE_NAME 一致；BUNDLE_DIR 由 package 决定，两者不能各拼一份路径。
     cmds:
-      - node build/darwin/sign-app.mjs "{{.BIN_DIR}}/{{.APP_NAME}}.app"
+      - node build/darwin/sign-app.mjs "{{.BUNDLE_DIR}}"
       - >-
-        wails3 tool package --format dmg --name "{{.APP_NAME}}" --out "{{.BIN_DIR}}"
+        wails3 tool package --format dmg --name "{{.BUNDLE_NAME}}" --out "{{.BIN_DIR}}"
         --background "{{.DMG_BACKGROUND}}"
         --volume-icon "{{.DMG_VOLUME_ICON}}"
         --file-icon "{{.DMG_FILE_ICON}}"
         --window-width "{{.DMG_WINDOW_WIDTH}}"
         --window-height "{{.DMG_WINDOW_HEIGHT}}"
         {{if .DMG_FILES}}--files "{{.DMG_FILES}}"{{end}}
-      - codesign --force --sign - --timestamp=none "{{.BIN_DIR}}/{{.APP_NAME}}.dmg"
-      - codesign --verify --strict --verbose=2 "{{.BIN_DIR}}/{{.APP_NAME}}.dmg"
+      - codesign --force --sign - --timestamp=none "{{.BIN_DIR}}/{{.BUNDLE_NAME}}.dmg"
+      - codesign --verify --strict --verbose=2 "{{.BIN_DIR}}/{{.BUNDLE_NAME}}.dmg"
     vars:
+      BUNDLE_DIR: '{{.BUNDLE_DIR | default (printf "%s/%s.app" .BIN_DIR .BUNDLE_NAME)}}'
       DMG_BACKGROUND: '{{.DMG_BACKGROUND | default "build/darwin/dmg-background.png"}}'
       DMG_VOLUME_ICON: '{{.DMG_VOLUME_ICON | default "build/darwin/icons.icns"}}'
       DMG_FILE_ICON: '{{.DMG_FILE_ICON | default "build/darwin/dmg-file-icon.icns"}}'
@@ -164,21 +178,25 @@ tasks:
 
   create:app:bundle:
     summary: Creates an `.app` bundle
+    # bundle 目录名由上层任务传入：release:all 的六个目标各自往独立目录里产出，
+    # 不能让并行的 darwin-amd64 / darwin-arm64 抢同一个 Qterm.app。
+    vars:
+      BUNDLE_DIR: '{{.BUNDLE_DIR | default (printf "%s/%s.app" .BIN_DIR .BUNDLE_NAME)}}'
     cmds:
-      - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/MacOS"
-      - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Resources"
+      - mkdir -p "{{.BUNDLE_DIR}}/Contents/MacOS"
+      - mkdir -p "{{.BUNDLE_DIR}}/Contents/Resources"
       # 只使用用户确认的 M2 生成的 ICNS，清除旧目录中的 Icon Composer 资源，避免覆盖。
-      - rm -f "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Resources/Assets.car"
-      - cp build/darwin/icons.icns "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Resources"
-      - cp "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/MacOS"
-      - cp build/darwin/Info.plist "{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents"
+      - rm -f "{{.BUNDLE_DIR}}/Contents/Resources/Assets.car"
+      - cp build/darwin/icons.icns "{{.BUNDLE_DIR}}/Contents/Resources"
+      - cp "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.BUNDLE_DIR}}/Contents/MacOS"
+      - cp build/darwin/Info.plist "{{.BUNDLE_DIR}}/Contents"
       # 命令行客户端随包分发到 Contents/Resources/bin/：Go 侧按该目录找二进制，
       # 设置页的「安装到 PATH」只是给它建一个符号链接。没构建过时跳过，
       # 避免只做界面开发的人被迫先跑一次完整构建。
       - |
         CLI_SRC="{{.BIN_DIR}}/qterm-cli"
         if [ -f "$CLI_SRC" ]; then
-          DEST="{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Resources/bin"
+          DEST="{{.BUNDLE_DIR}}/Contents/Resources/bin"
           mkdir -p "$DEST"
           cp "$CLI_SRC" "$DEST/"
         else
@@ -192,7 +210,7 @@ tasks:
         if [ "{{.SKIP_RDP_HELPER}}" = "true" ]; then
           echo "跳过 RDP helper 随包分发（SKIP_RDP_HELPER=true）"
         elif [ -f "$HELPER_SRC" ]; then
-          DEST="{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents/Resources/helpers"
+          DEST="{{.BUNDLE_DIR}}/Contents/Resources/helpers"
           mkdir -p "$DEST"
           cp "$HELPER_SRC" "$DEST/"
           # helper 静态链接 FreeRDP（见 tools/rdp-helper-poc/README.md）：
@@ -206,7 +224,7 @@ tasks:
     summary: Ad-hoc signs the app bundle (macOS only)
     internal: true
     cmds:
-      - node build/darwin/sign-app.mjs "{{.BIN_DIR}}/{{.APP_NAME}}.app"
+      - node build/darwin/sign-app.mjs "{{.BIN_DIR}}/{{.BUNDLE_NAME}}.app"
 
   codesign:skip:
     summary: Refuses unsigned cross-compiled app distribution
@@ -250,7 +268,7 @@ tasks:
     deps:
       - task: package
     cmds:
-      - wails3 tool sign --input "{{.BIN_DIR}}/{{.APP_NAME}}.app" {{.CLI_ARGS}}
+      - wails3 tool sign --input "{{.BIN_DIR}}/{{.BUNDLE_NAME}}.app" {{.CLI_ARGS}}
 
   sign:notarize:
     summary: Signs and notarizes the application bundle
@@ -264,4 +282,4 @@ tasks:
     deps:
       - task: package
     cmds:
-      - wails3 tool sign --input "{{.BIN_DIR}}/{{.APP_NAME}}.app" --notarize {{.CLI_ARGS}}
+      - wails3 tool sign --input "{{.BIN_DIR}}/{{.BUNDLE_NAME}}.app" --notarize {{.CLI_ARGS}}

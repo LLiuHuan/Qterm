@@ -22,6 +22,8 @@ import { normalizeVersion, stampVersion } from "./stamp-version.mjs";
 
 export const APP_NAME = "qterm";
 
+export const BUNDLE_NAME = "Qterm";
+
 export const CLI_NAME = "qterm-cli";
 
 export const RDP_HELPER_NAME = "qterm-freerdp-helper";
@@ -506,7 +508,7 @@ function assertExistingFile(file, description) {
 
 function archiveFileList(target) {
   if (target.platform === "darwin")
-    return [`${APP_NAME}.app`, PORTABLE_MARKER_NAME];
+    return [`${BUNDLE_NAME}.app`, PORTABLE_MARKER_NAME];
   const cli = target.platform === "windows" ? `${CLI_NAME}.exe` : CLI_NAME;
   const files = [target.binaryName, cli];
   if (target.rdpHelper) files.push(rdpHelperFileName(target.platform));
@@ -551,7 +553,7 @@ async function listArchiveEntries(target, run) {
 function assertArchiveContainsHelper(target, entries) {
   if (target.platform === "darwin") {
     if (!target.rdpHelper) return;
-    const expected = `${APP_NAME}.app/Contents/Resources/helpers/${rdpHelperFileName("darwin")}`;
+    const expected = `${BUNDLE_NAME}.app/Contents/Resources/helpers/${rdpHelperFileName("darwin")}`;
     if (entries.has(expected)) return;
     const listed = [...entries].sort().join(", ") || "empty archive";
     throw new Error(
@@ -572,7 +574,7 @@ function assertArchiveContainsCli(target, entries) {
   const cliName = target.platform === "windows" ? `${CLI_NAME}.exe` : CLI_NAME;
   const expected =
     target.platform === "darwin"
-      ? `${APP_NAME}.app/Contents/Resources/bin/${cliName}`
+      ? `${BUNDLE_NAME}.app/Contents/Resources/bin/${cliName}`
       : cliName;
   if (entries.has(expected)) return;
   const listed = [...entries].sort().join(", ") || "empty archive";
@@ -610,7 +612,7 @@ async function archiveTarget(target, run) {
       "--deep",
       "--strict",
       "--verbose=2",
-      join(target.targetDirectory, `${APP_NAME}.app`),
+      join(target.targetDirectory, `${BUNDLE_NAME}.app`),
     ]);
   }
   const archiveArguments = archiveArgumentsFor(target);

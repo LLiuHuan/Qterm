@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { BUNDLE_NAME } from "./release.mjs";
 import { finalizeDarwinArtifacts } from "./darwin/finalize-artifacts.mjs";
 import { createHash } from "node:crypto";
 import {
@@ -65,8 +66,8 @@ export function capture(command, args, options = {}) {
 
 export const PORTABLE_ARCHIVE_REQUIREMENTS = {
   darwin: (arch) => [
-    "qterm.app/Contents/MacOS/qterm",
-    "qterm.app/Contents/Resources/bin/qterm-cli",
+    `${BUNDLE_NAME}.app/Contents/MacOS/qterm`,
+    `${BUNDLE_NAME}.app/Contents/Resources/bin/qterm-cli`,
     "portable",
   ],
   windows: (arch) => ["qterm.exe", "qterm-cli.exe", "portable"],
@@ -274,6 +275,8 @@ async function main() {
     `TARGETS=${options.targets}`,
     "-e",
     `APP_NAME=qterm`,
+    "-e",
+    `BUNDLE_NAME=${BUNDLE_NAME}`,
     ...(options.targets.split(",").includes("darwin")
       ? ["-e", "DEFER_DARWIN_SIGNING=1"]
       : []),

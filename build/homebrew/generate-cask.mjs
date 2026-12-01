@@ -12,6 +12,8 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const BUNDLE_NAME = "Qterm";
+
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const ARCHITECTURES = Object.freeze({
   arm64: Object.freeze({ asset: "qterm-darwin-arm64.zip", cask: "arm" }),
@@ -137,7 +139,7 @@ export function renderCask({ repository, tag, checksums }) {
     "",
     "  depends_on macos: :monterey",
     "",
-    '  app "qterm.app"',
+    `  app "${BUNDLE_NAME}.app"`,
     "",
     "  caveats do",
     "    <<~EOS",
