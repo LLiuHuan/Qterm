@@ -3,9 +3,8 @@ import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
 import { useForwardPropsEmits } from 'reka-ui'
-import { X } from '@lucide/vue'
 import { DialogClose, DialogContent } from '../../ui/dialog'
-import QtermButton from '../button/QtermButton.vue'
+import QtermDialogClose from './QtermDialogClose.vue'
 import { useI18n } from '../../../locales'
 
 defineOptions({ inheritAttrs: false })
@@ -48,15 +47,7 @@ const sizes = {
   >
     <slot />
     <DialogClose v-if="showCloseButton" as-child>
-      <QtermButton
-        class="absolute top-2 right-2 hover:border-qt-border"
-        variant="ghost"
-        size="icon-sm"
-        type="button"
-        :aria-label="t('shell.app.close')"
-      >
-        <X :size="16" aria-hidden="true" />
-      </QtermButton>
+      <QtermDialogClose class="absolute top-2 right-2" :label="t('shell.app.close')" />
     </DialogClose>
   </DialogContent>
 </template>

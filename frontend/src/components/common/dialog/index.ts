@@ -1,4 +1,5 @@
 export { default as QtermDialog } from './QtermDialog.vue'
+export { default as QtermDialogClose } from './QtermDialogClose.vue'
 export { default as QtermDialogContent } from './QtermDialogContent.vue'
 export { default as QtermDialogHeader } from './QtermDialogHeader.vue'
 export { default as QtermDialogFooter } from './QtermDialogFooter.vue'

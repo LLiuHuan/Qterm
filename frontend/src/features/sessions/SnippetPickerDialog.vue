@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { QtermInput } from '../../components/common'
 import { computed, watch, ref } from 'vue'
-import { FileText, Folder, Search, X } from '@lucide/vue'
+import { FileText, Folder, Search } from '@lucide/vue'
 import {
   QtermDialog,
+  QtermDialogClose,
   QtermDialogContent,
   QtermDialogDescription,
   QtermDialogTitle,
 } from '../../components/common/dialog'
 import { ScrollArea } from '../../components/common/control-primitives'
+import { Separator } from '../../components/ui/separator'
 import { createSnippetGateway, type Snippet } from '../../services/snippets'
 import type { GroupRecord } from '@/services/hosts.ts'
 import { useI18n } from '@/locales'
@@ -68,17 +70,16 @@ watch(
 <template>
   <QtermDialog :open="props.open" @update:open="emit('update:open', $event)">
     <QtermDialogContent class="snippet-picker-dialog" :close-on-escape="true">
-      <button
-        type="button"
+      <QtermDialogClose
         class="snippet-picker-close"
-        :aria-label="t('shell.snippetPicker.close')"
+        :label="t('shell.snippetPicker.close')"
         @click="emit('update:open', false)"
-      >
-        <X :size="15" />
-      </button>
+      />
       <header class="snippet-picker-header">
         <QtermDialogTitle class="text-base">{{ t('shell.snippetPicker.title') }}</QtermDialogTitle>
         <QtermDialogDescription class="text-xs">{{ t('shell.snippetPicker.description') }}</QtermDialogDescription>
+
+        <Separator class="dialog-header-separator" />
       </header>
       <div class="snippet-picker-search">
         <Search :size="15" aria-hidden="true" /><QtermInput
@@ -132,9 +133,18 @@ watch(
   box-shadow: 0 18px 56px rgb(24 24 27 / 24%);
 }
 .snippet-picker-header {
+  position: relative;
   display: grid;
   gap: 5px;
   padding-right: 32px;
+  padding-bottom: 10px;
+}
+
+.snippet-picker-header :deep(.dialog-header-separator) {
+  right: -18px;
+  left: -18px;
+
+  width: auto;
 }
 .snippet-picker-header h2 {
   color: var(--qt-text);
@@ -144,32 +154,11 @@ watch(
   margin: 0;
   color: var(--qt-muted);
 }
+
 .snippet-picker-close {
   position: absolute;
   top: 10px;
   right: 10px;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1px solid var(--qt-border);
-  border-radius: 5px;
-  color: var(--qt-muted);
-  background: transparent;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease,
-    background-color 150ms ease,
-    transform 150ms ease;
-}
-.snippet-picker-close:hover {
-  border-color: color-mix(in srgb, var(--qt-accent) 38%, var(--qt-border));
-  color: var(--qt-text);
-  background: var(--qt-hover);
-  transform: rotate(90deg);
-}
-.snippet-picker-close:active {
-  transform: rotate(90deg) scale(0.9);
 }
 .snippet-picker-search {
   display: flex;
