@@ -200,14 +200,20 @@ watch(
 .snippet-picker-list {
   height: var(--qt-snippet-picker-list-height-even, 420px);
 }
-.snippet-picker-list-content {
-  padding: 2px 12px 8px 2px;
+
+:global(.snippet-picker-dialog [data-slot='scroll-area-scrollbar'][data-orientation='vertical']) {
+  right: -19px !important;
 }
+.snippet-picker-list-content {
+  padding: 2px 0 8px;
+}
+
 .snippet-picker-section h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 6px 2px;
+  margin: 6px 0;
+  padding-left: 11px;
   color: var(--qt-muted);
   font-weight: 500;
 }
@@ -217,7 +223,7 @@ watch(
   width: 100%;
   gap: 5px;
   margin: 0 0 7px;
-  padding: 9px 12px;
+  padding: 9px 10px;
   border: 0;
   border-radius: 5px;
   text-align: left;

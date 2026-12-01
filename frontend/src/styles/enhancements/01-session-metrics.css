@@ -115,6 +115,13 @@
 .is-sidebar-collapsed .app-body.has-split-workspace {
   grid-template-columns: 0 minmax(0, 1fr);
 }
+
+.app-body.has-split-workspace.has-tool-rail {
+  grid-template-columns: var(--qt-sidebar-effective-width) minmax(0, 1fr) 2.625rem;
+}
+.is-sidebar-collapsed .app-body.has-split-workspace.has-tool-rail {
+  grid-template-columns: 0 minmax(0, 1fr) 2.625rem;
+}
 .session-tabs {
   overflow-x: auto;
   scrollbar-width: none;
