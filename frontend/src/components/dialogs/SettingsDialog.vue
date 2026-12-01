@@ -18,11 +18,15 @@ import {
   AppWindow,
   PlayCircle,
   Route,
-  X,
 } from '@lucide/vue'
 import { ScrollArea } from '../common/control-primitives'
-import { QtermButton } from '../common'
-import { QtermDialog, QtermDialogContent, QtermDialogDescription, QtermDialogTitle } from '../common/dialog'
+import {
+  QtermDialog,
+  QtermDialogClose,
+  QtermDialogContent,
+  QtermDialogDescription,
+  QtermDialogTitle,
+} from '../common/dialog'
 import AppearanceSettingsPanel from '../../features/settings/AppearanceSettingsPanel.vue'
 import TerminalSettingsPanel from '../../features/settings/TerminalSettingsPanel.vue'
 import SnippetsSettingsPanel from '../../features/settings/SnippetsSettingsPanel.vue'
@@ -630,18 +634,13 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
               }}</QtermDialogDescription>
             </div>
 
-            <QtermButton
+            <QtermDialogClose
               v-if="!props.page"
-              variant="ghost"
-              size="icon-sm"
-              class="flex-none hover:border-qt-border"
-              type="button"
-              :aria-label="t('settings.close')"
+              class="flex-none"
+              :label="t('settings.close')"
               :disabled="props.locked || props.working"
               @click="close"
-            >
-              <X :size="16" aria-hidden="true" />
-            </QtermButton>
+            />
           </header>
 
           <ScrollArea
