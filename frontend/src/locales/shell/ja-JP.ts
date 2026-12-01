@@ -73,6 +73,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.snippetPicker.title': 'クイックコマンドを選択',
   'shell.snippetPicker.description': '選択すると、現在の分割ペインのすべてのターミナルにすぐに送信されます。',
   'shell.snippetPicker.search': 'クイックコマンドの名前または内容を検索',
+  'shell.snippetPicker.clear': '検索を消去',
   'shell.snippetPicker.loading': 'クイックコマンドを読み込み中…',
   'shell.snippetPicker.error': 'クイックコマンドを読み込めませんでした。しばらくしてから再試行してください。',
   'shell.snippetPicker.empty': '一致するクイックコマンドはありません',

@@ -74,6 +74,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.snippetPicker.description':
     'После выбора команда сразу отправляется во все терминалы текущей разделённой панели.',
   'shell.snippetPicker.search': 'Поиск по названию или содержимому быстрой команды',
+  'shell.snippetPicker.clear': 'Очистить поиск',
   'shell.snippetPicker.loading': 'Чтение быстрых команд…',
   'shell.snippetPicker.error': 'Не удалось прочитать быстрые команды. Повторите попытку позже.',
   'shell.snippetPicker.empty': 'Нет подходящих быстрых команд',

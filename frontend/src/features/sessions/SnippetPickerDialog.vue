@@ -1,16 +1,9 @@
 <script setup lang="ts">
-import { QtermInput } from '../../components/common'
 import { computed, watch, ref } from 'vue'
-import { FileText, Folder, Search } from '@lucide/vue'
-import {
-  QtermDialog,
-  QtermDialogClose,
-  QtermDialogContent,
-  QtermDialogDescription,
-  QtermDialogTitle,
-} from '../../components/common/dialog'
+import { FileText, Folder } from '@lucide/vue'
+import { QtermSearchToolbar } from '../../components/common'
+import { QtermDialog, QtermDialogContent, QtermDialogHeader } from '../../components/common/dialog'
 import { ScrollArea } from '../../components/common/control-primitives'
-import { Separator } from '../../components/ui/separator'
 import { createSnippetGateway, type Snippet } from '../../services/snippets'
 import type { GroupRecord } from '@/services/hosts.ts'
 import { useI18n } from '@/locales'
@@ -69,140 +62,75 @@ watch(
 
 <template>
   <QtermDialog :open="props.open" @update:open="emit('update:open', $event)">
-    <QtermDialogContent class="snippet-picker-dialog" :close-on-escape="true">
-      <QtermDialogClose
-        class="snippet-picker-close"
-        :label="t('shell.snippetPicker.close')"
-        @click="emit('update:open', false)"
+    <QtermDialogContent v-if="props.open" size="3xl" class="snippet-picker-dialog" :close-on-escape="true">
+      <QtermDialogHeader
+        :title="t('shell.snippetPicker.title')"
+        :description="t('shell.snippetPicker.description')"
+        @close="emit('update:open', false)"
       />
-      <header class="snippet-picker-header">
-        <QtermDialogTitle class="text-base">{{ t('shell.snippetPicker.title') }}</QtermDialogTitle>
-        <QtermDialogDescription class="text-xs">{{ t('shell.snippetPicker.description') }}</QtermDialogDescription>
-
-        <Separator class="dialog-header-separator" />
-      </header>
-      <div class="snippet-picker-search">
-        <Search :size="15" aria-hidden="true" /><QtermInput
+      <div class="dialog-body snippet-picker-body">
+        <QtermSearchToolbar
           v-model="query"
-          data-qterm-composite-input
-          :aria-label="t('shell.snippetPicker.search')"
-          class="text-xs"
           :placeholder="t('shell.snippetPicker.search')"
+          :search-aria-label="t('shell.snippetPicker.search')"
+          :clear-aria-label="t('shell.snippetPicker.clear')"
         />
-      </div>
-      <ScrollArea class="snippet-picker-list">
-        <div class="snippet-picker-list-content">
-          <p v-if="loading" class="snippet-picker-empty text-xs">{{ t('shell.snippetPicker.loading') }}</p>
-          <p v-else-if="error" class="snippet-picker-empty text-xs">{{ error }}</p>
-          <p v-else-if="!sections.length" class="snippet-picker-empty text-xs">{{ t('shell.snippetPicker.empty') }}</p>
-          <section
-            v-for="section in sections"
-            v-else
-            :key="section.id || '__ungrouped__'"
-            class="snippet-picker-section"
-          >
-            <h3 class="text-xs"><Folder :size="14" aria-hidden="true" />{{ section.name }}</h3>
-            <button
-              v-for="snippet in section.items"
-              :key="snippet.id"
-              type="button"
-              class="snippet-picker-item"
-              @click="select(snippet.content)"
+
+        <ScrollArea class="snippet-picker-list -mx-[7px]" type="hover">
+          <div class="snippet-picker-list-content">
+            <p v-if="loading" class="snippet-picker-empty text-xs">{{ t('shell.snippetPicker.loading') }}</p>
+            <p v-else-if="error" class="snippet-picker-empty text-xs">{{ error }}</p>
+            <p v-else-if="!sections.length" class="snippet-picker-empty text-xs">
+              {{ t('shell.snippetPicker.empty') }}
+            </p>
+            <section
+              v-for="section in sections"
+              v-else
+              :key="section.id || '__ungrouped__'"
+              class="snippet-picker-section"
             >
-              <strong class="text-xs"><FileText :size="14" aria-hidden="true" />{{ snippet.name }}</strong>
-              <code class="text-xs">{{ snippet.content }}</code>
-            </button>
-          </section>
-        </div>
-      </ScrollArea>
+              <h3 class="text-xs"><Folder :size="14" aria-hidden="true" />{{ section.name }}</h3>
+              <button
+                v-for="snippet in section.items"
+                :key="snippet.id"
+                type="button"
+                class="snippet-picker-item"
+                @click="select(snippet.content)"
+              >
+                <strong class="text-xs"><FileText :size="14" aria-hidden="true" />{{ snippet.name }}</strong>
+                <code class="text-xs">{{ snippet.content }}</code>
+              </button>
+            </section>
+          </div>
+        </ScrollArea>
+      </div>
     </QtermDialogContent>
   </QtermDialog>
 </template>
 
 <style scoped>
-:global(.snippet-picker-dialog[data-slot='dialog-content']) {
-  width: min(960px, calc(100vw - 32px)) !important;
-  max-height: var(--qt-snippet-picker-height-even, 640px);
-  max-width: min(960px, calc(100vw - 32px)) !important;
-  gap: 8px;
-  padding: 18px;
-  color: var(--qt-text);
-
-  background: color-mix(in srgb, var(--qt-panel) 94%, transparent);
-  border: 1px solid var(--qt-border);
-  box-shadow: 0 18px 56px rgb(24 24 27 / 24%);
-}
-.snippet-picker-header {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  padding-right: 32px;
-  padding-bottom: 10px;
-}
-
-.snippet-picker-header :deep(.dialog-header-separator) {
-  right: -18px;
-  left: -18px;
-
-  width: auto;
-}
-.snippet-picker-header h2 {
-  color: var(--qt-text);
-  font-weight: 600;
-}
-.snippet-picker-header p {
-  margin: 0;
-  color: var(--qt-muted);
-}
-
-.snippet-picker-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-}
-.snippet-picker-search {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  height: 32px;
-  margin: 0.75rem 0 0.25rem;
-  padding: 0 10px;
-  border: 1px solid var(--qt-border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--qt-panel) 24%, transparent);
-}
-.snippet-picker-search:focus-within {
-  border-color: var(--qt-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qt-focus) 16%, transparent);
-}
-.snippet-picker-search :deep([data-slot='input']),
-.snippet-picker-search :deep([data-slot='input']:focus),
-.snippet-picker-search :deep([data-slot='input']:focus-visible) {
-  height: 30px;
-  padding-left: 6px !important;
-  border: 0 !important;
-  outline: 0 !important;
-  line-height: 1.4;
-  background: transparent !important;
-  box-shadow: none !important;
-}
 .snippet-picker-list {
   height: var(--qt-snippet-picker-list-height-even, 420px);
 }
-
-:global(.snippet-picker-dialog [data-slot='scroll-area-scrollbar'][data-orientation='vertical']) {
-  right: -19px !important;
+.snippet-picker-body {
+  overflow: hidden;
 }
 .snippet-picker-list-content {
-  padding: 2px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 1px 7px 2px;
 }
-
+.snippet-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .snippet-picker-section h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 6px 0;
-  padding-left: 11px;
+  margin: 2px 0 0;
   color: var(--qt-muted);
   font-weight: 500;
 }
@@ -211,13 +139,11 @@ watch(
   box-sizing: border-box;
   width: 100%;
   gap: 5px;
-  margin: 0 0 7px;
   padding: 9px 10px;
-  border: 0;
-  border-radius: 5px;
-  text-align: left;
   border: 1px solid color-mix(in srgb, var(--qt-border) 72%, transparent);
+  border-radius: 5px;
   color: var(--qt-text);
+  text-align: left;
   background: color-mix(in srgb, var(--qt-panel) 48%, transparent);
 }
 .snippet-picker-item:hover,

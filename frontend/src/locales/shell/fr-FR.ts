@@ -75,6 +75,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.snippetPicker.title': 'Choisir un extrait de commande',
   'shell.snippetPicker.description': 'L’extrait est envoyé immédiatement à chaque terminal du volet actif.',
   'shell.snippetPicker.search': 'Rechercher un extrait de commande par nom ou contenu',
+  'shell.snippetPicker.clear': 'Effacer la recherche',
   'shell.snippetPicker.loading': 'Lecture des extraits…',
   'shell.snippetPicker.error': 'Impossible de lire les extraits de commande. Réessayez plus tard.',
   'shell.snippetPicker.empty': 'Aucun extrait correspondant',

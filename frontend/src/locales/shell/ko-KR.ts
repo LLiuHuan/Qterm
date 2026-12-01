@@ -73,6 +73,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.snippetPicker.title': '빠른 명령 선택',
   'shell.snippetPicker.description': '선택하면 현재 분할 창의 모든 터미널로 즉시 전송됩니다.',
   'shell.snippetPicker.search': '빠른 명령 이름 또는 내용 검색',
+  'shell.snippetPicker.clear': '검색 비우기',
   'shell.snippetPicker.loading': '빠른 명령을 읽는 중…',
   'shell.snippetPicker.error': '빠른 명령을 읽지 못했습니다. 잠시 후 다시 시도하세요.',
   'shell.snippetPicker.empty': '일치하는 빠른 명령이 없습니다',

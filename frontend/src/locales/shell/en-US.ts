@@ -75,6 +75,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.snippetPicker.title': 'Select a snippet',
   'shell.snippetPicker.description': 'The command is sent immediately to every terminal in the current split.',
   'shell.snippetPicker.search': 'Search snippets by name or content',
+  'shell.snippetPicker.clear': 'Clear search',
   'shell.snippetPicker.loading': 'Reading snippets…',
   'shell.snippetPicker.error': 'Could not read snippets. Try again later.',
   'shell.snippetPicker.empty': 'No matching snippets',

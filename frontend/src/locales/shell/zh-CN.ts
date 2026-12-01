@@ -70,6 +70,7 @@ export const shellUiZh: Record<string, string> = {
   'shell.snippetPicker.title': '选择快捷命令',
   'shell.snippetPicker.description': '选择后会立即发送到当前分屏的全部终端。',
   'shell.snippetPicker.search': '搜索快捷命令名称或内容',
+  'shell.snippetPicker.clear': '清空搜索',
   'shell.snippetPicker.loading': '正在读取快捷命令…',
   'shell.snippetPicker.error': '读取快捷命令失败，请稍后重试。',
   'shell.snippetPicker.empty': '没有匹配的快捷命令',
