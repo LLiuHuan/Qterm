@@ -10,6 +10,8 @@ import (
 	"changeme/internal/errno"
 	"changeme/internal/legacydata"
 	"changeme/internal/security"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const LegacyDataSnapshotEvent = "legacyData:status"
@@ -63,6 +65,14 @@ func (s *Service) LegacyDataState() LegacyDataSnapshot {
 	return s.legacyDataStatus()
 }
 
+func (s *Service) legacyDataEmit() {
+	app := application.Get()
+	if app == nil {
+		return
+	}
+	app.Event.Emit(LegacyDataSnapshotEvent, s.legacyDataStatus())
+}
+
 func legacyDataUnavailable() error {
 	return errno.New(errno.CodeUnsupported, "legacydata.portableOnly", "")
 }
@@ -76,15 +86,17 @@ func (s *Service) LegacyDataImport(ctx context.Context) (LegacyDataSnapshot, err
 		return s.legacyDataStatus(), legacyDataError(err)
 	}
 
-	if err := legacydata.SpawnHelper(s.dataRoot); err != nil {
+	if err := legacydata.SpawnHelper(s.dataRoot, os.Args[1:]); err != nil {
 		return s.legacyDataStatus(), errno.Wrap(errno.CodeStoreFailed, "legacydata.importFailed", err)
 	}
 	slog.Info("legacydata: staged, restarting to apply", "data_root", s.dataRoot)
 	if s.tray != nil {
 
 		s.tray.quitNow()
+		return s.legacyDataStatus(), nil
 	}
-	return s.legacyDataStatus(), nil
+
+	return s.legacyDataStatus(), errno.New(errno.CodeUnsupported, "legacydata.restartUnavailable", "")
 }
 
 func (s *Service) LegacyDataAdopt(_ context.Context) (LegacyDataSnapshot, error) {
@@ -94,6 +106,7 @@ func (s *Service) LegacyDataAdopt(_ context.Context) (LegacyDataSnapshot, error)
 	if err := legacydata.Adopt(s.legacyDataOptions()); err != nil {
 		return s.legacyDataStatus(), legacyDataError(err)
 	}
+	s.legacyDataEmit()
 	return s.legacyDataStatus(), nil
 }
 
@@ -104,6 +117,7 @@ func (s *Service) LegacyDataSkip(_ context.Context) (LegacyDataSnapshot, error) 
 	if err := legacydata.Skip(s.legacyDataOptions()); err != nil {
 		return s.legacyDataStatus(), legacyDataError(err)
 	}
+	s.legacyDataEmit()
 	return s.legacyDataStatus(), nil
 }
 

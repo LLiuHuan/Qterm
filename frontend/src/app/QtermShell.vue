@@ -1224,8 +1224,19 @@ function closeLegacyDataDialog(): void {
   legacyDataDialogOpen.value = false
 }
 
+let stopLegacyDataPush: (() => void) | null = null
+
 onMounted(() => {
   void refreshLegacyData()
+  stopLegacyDataPush = legacyData.subscribe((status) => {
+    legacyDataStatus.value = status
+    legacyDataDialogOpen.value = status.available && status.pending
+  })
+})
+
+onBeforeUnmount(() => {
+  stopLegacyDataPush?.()
+  stopLegacyDataPush = null
 })
 
 function closeLaunchIntentDialog(): void {

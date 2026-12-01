@@ -4580,6 +4580,15 @@ export const errorMessages = {
     ru: 'Не удалось скопировать старые данные. Проверьте журналы и повторите попытку.',
     fr: 'La copie des anciennes données a échoué. Consultez les journaux puis réessayez.',
   },
+  'legacydata.restartUnavailable': {
+    zh: '当前窗口无法自行重启应用：请从主窗口进入后重试，或手动关闭并重新打开。',
+    zhHant: '目前視窗無法自行重新啟動應用程式：請從主視窗進入後重試，或手動關閉並重新開啟。',
+    en: 'This window cannot restart the app on its own. Try again from the main window, or quit and reopen manually.',
+    ko: '이 창에서는 앱을 자체적으로 다시 시작할 수 없습니다. 기본 창에서 다시 시도하거나 앱을 직접 종료한 뒤 다시 여세요.',
+    ja: 'このウィンドウからはアプリを再起動できません。メインウィンドウから再試行するか、アプリを終了して開き直してください。',
+    ru: 'Это окно не может перезапустить приложение само. Повторите попытку из главного окна или закройте и откройте приложение вручную.',
+    fr: "Cette fenêtre ne peut pas redémarrer l'application toute seule. Réessayez depuis la fenêtre principale, ou quittez et rouvrez manuellement.",
+  },
   'update.portable': {
     zh: '便携版不支持自动安装更新：请下载新版本压缩包，解压后覆盖程序文件。',
     zhHant: '可攜版不支援自動安裝更新：請下載新版本壓縮檔，解壓後覆蓋程式檔案。',

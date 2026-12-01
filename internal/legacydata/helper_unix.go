@@ -45,7 +45,12 @@ func launchDetached(args []string) error {
 		return err
 	}
 	if bundle := darwinBundleFromExecutable(executable); bundle != "" {
-		command := exec.Command("open", bundle)
+		arguments := []string{bundle}
+		if len(args) > 0 {
+			arguments = append(arguments, "--args")
+			arguments = append(arguments, args...)
+		}
+		command := exec.Command("open", arguments...)
 		if err := command.Start(); err != nil {
 			return fmt.Errorf("open %s: %w", bundle, err)
 		}

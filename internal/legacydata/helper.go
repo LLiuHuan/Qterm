@@ -14,9 +14,11 @@ const HelperFlag = "--legacy-migration-apply"
 
 const helperPIDFlagPrefix = "--legacy-migration-wait-pid="
 
+const helperPassthroughFlag = "--legacy-migration-passthrough"
+
 const helperExitTimeout = 30 * time.Second
 
-func SpawnHelper(dataRoot string) error {
+func SpawnHelper(dataRoot string, passThrough []string) error {
 	executable, err := ExecutablePath()
 	if err != nil {
 		return err
@@ -24,11 +26,19 @@ func SpawnHelper(dataRoot string) error {
 	if dataRoot == "" {
 		return errors.New("legacy migration helper requires a data root")
 	}
-	command := exec.Command(
-		executable,
-		HelperFlag+"="+dataRoot,
-		helperPIDFlagPrefix+strconv.Itoa(os.Getpid()),
-	)
+	arguments := []string{
+		HelperFlag + "=" + dataRoot,
+		helperPIDFlagPrefix + strconv.Itoa(os.Getpid()),
+	}
+
+	arguments = append(arguments, helperPassthroughFlag)
+	for _, arg := range passThrough {
+		if arg == "" || arg == helperPassthroughFlag {
+			continue
+		}
+		arguments = append(arguments, arg)
+	}
+	command := exec.Command(executable, arguments...)
 	command.SysProcAttr = detachSysProcAttr()
 
 	command.Stdin = nil
@@ -44,12 +54,18 @@ type HelperRequest struct {
 	DataRoot string
 
 	WaitPID int
+
+	Passthrough []string
 }
 
 func ParseHelper(args []string) (HelperRequest, bool) {
 	request := HelperRequest{}
 	found := false
-	for _, arg := range args {
+	for index, arg := range args {
+		if arg == helperPassthroughFlag {
+			request.Passthrough = append(request.Passthrough, args[index+1:]...)
+			break
+		}
 		switch {
 		case strings.HasPrefix(arg, HelperFlag+"="):
 			request.DataRoot = strings.TrimPrefix(arg, HelperFlag+"=")
@@ -79,12 +95,24 @@ func RunHelper(args []string) (handled bool, err error) {
 		return true, fmt.Errorf("迁移落位失败：%w", err)
 	}
 
-	if err := launchDetached(ExecutableUserArgs()); err != nil {
+	if err := launchDetached(RelaunchArguments(request.Passthrough)); err != nil {
 		return true, fmt.Errorf("迁移完成后重新启动失败：%w", err)
 	}
 	return true, nil
 }
 
 func ExecutableUserArgs() []string {
-	return []string{Relaunch}
+	return RelaunchArguments(nil)
+}
+
+func RelaunchArguments(passthrough []string) []string {
+	arguments := make([]string, 0, len(passthrough)+1)
+	arguments = append(arguments, Relaunch)
+	for _, arg := range passthrough {
+		if arg == Relaunch {
+			continue
+		}
+		arguments = append(arguments, arg)
+	}
+	return arguments
 }

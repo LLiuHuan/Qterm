@@ -31,8 +31,7 @@ func main() {
 		return
 	}
 
-	arguments, _ := legacydata.ParseRelaunch(os.Args[1:])
-	if handled, err := legacydata.RunHelper(arguments); handled {
+	if handled, err := legacydata.RunHelper(os.Args[1:]); handled {
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "qterm: 迁移助手失败：%v\n", err)
 			os.Exit(1)
@@ -40,6 +39,7 @@ func main() {
 		return
 	}
 
+	arguments, _ := legacydata.ParseRelaunch(os.Args[1:])
 	dataDirectory, _, err := datadir.ParseOverride(arguments)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "qterm: %v\n", err)
