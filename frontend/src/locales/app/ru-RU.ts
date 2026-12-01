@@ -216,6 +216,18 @@ export const appRu: Record<string, string> = {
   'about.update.bell.title': 'Новая версия v{version} готова',
   'about.update.bell.dismiss': 'Отмена',
   'about.update.bell.emptyNotes': 'В этом выпуске нет описания изменений.',
+  'about.dataDirectory.title': 'Каталог данных',
+  'about.dataDirectory.description': 'Здесь хранятся все локальные данные текущего запуска.',
+  'about.dataDirectory.portable':
+    'Портативный режим: данные лежат в папке рядом с программой, поэтому достаточно скопировать эту папку, чтобы перенести их на другой компьютер.',
+  'about.dataDirectory.adopted':
+    'Сейчас используется исходный системный каталог данных, записанный в портативном маркере. Данные находятся не рядом с программой, поэтому удаление папки программы их не удалит.',
+  'about.dataDirectory.reveal': 'Открыть папку',
+  'about.dataDirectory.copy': 'Копировать путь',
+  'about.dataDirectory.copySuccess': 'Путь к каталогу данных скопирован.',
+  'about.dataDirectory.keyFile': 'Файл ключа',
+  'about.dataDirectory.keyFileKeychain': 'Системная связка ключей (без отдельного файла)',
+  'about.dataDirectory.entries': 'Содержимое',
   'about.debug.title': 'Журнал отладки',
   'about.debug.description':
     'По умолчанию записываются предупреждения и ошибки. Чтобы собрать все уровни, на время разбора проблемы локально включите «Отладку».',

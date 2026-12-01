@@ -220,6 +220,18 @@ export const appFr: Record<string, string> = {
   'about.update.bell.title': 'La version v{version} est prête',
   'about.update.bell.dismiss': 'Annuler',
   'about.update.bell.emptyNotes': "Cette version n'a pas de notes de version.",
+  'about.dataDirectory.title': 'Répertoire de données',
+  'about.dataDirectory.description': 'Emplacement de toutes les données locales de cette session.',
+  'about.dataDirectory.portable':
+    'Mode portable : les données sont stockées dans le dossier à côté du programme ; copier ce dossier suffit pour changer de machine.',
+  'about.dataDirectory.adopted':
+    'Cette session utilise le répertoire de données système d’origine, enregistré dans le marqueur portable. Les données ne sont pas à côté du programme : supprimer le dossier du programme ne les supprime pas.',
+  'about.dataDirectory.reveal': 'Ouvrir le dossier',
+  'about.dataDirectory.copy': 'Copier le chemin',
+  'about.dataDirectory.copySuccess': 'Chemin du répertoire de données copié.',
+  'about.dataDirectory.keyFile': 'Fichier de clé',
+  'about.dataDirectory.keyFileKeychain': 'Trousseau système (aucun fichier séparé)',
+  'about.dataDirectory.entries': 'Contenu',
   'about.debug.title': 'Journaux de débogage',
   'about.debug.description':
     'Les avertissements et les erreurs sont enregistrés par défaut. Passez à « Débogage » en local pendant un diagnostic pour capturer tous les niveaux.',

@@ -210,6 +210,18 @@ export const appEn: Record<string, string> = {
   'about.update.bell.title': 'Version v{version} is ready',
   'about.update.bell.dismiss': 'Cancel',
   'about.update.bell.emptyNotes': 'This release has no release notes.',
+  'about.dataDirectory.title': 'Data directory',
+  'about.dataDirectory.description': 'Where all local data for this run lives.',
+  'about.dataDirectory.portable':
+    'Portable mode: data is stored in the folder next to the program, so copying that folder moves everything to another machine.',
+  'about.dataDirectory.adopted':
+    'This run uses the original system data directory recorded in the portable marker. The data is not next to the program, so deleting the program folder will not remove it.',
+  'about.dataDirectory.reveal': 'Open folder',
+  'about.dataDirectory.copy': 'Copy path',
+  'about.dataDirectory.copySuccess': 'Data directory path copied.',
+  'about.dataDirectory.keyFile': 'Key file',
+  'about.dataDirectory.keyFileKeychain': 'System keychain (no separate file)',
+  'about.dataDirectory.entries': 'Contents',
   'about.debug.title': 'Debug logging',
   'about.debug.description':
     'Warnings and errors are recorded by default. Switch to Debug locally while troubleshooting to capture every level.',

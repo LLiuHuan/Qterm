@@ -207,6 +207,18 @@ export const appKo: Record<string, string> = {
   'about.update.bell.title': '새 버전 v{version} 준비 완료',
   'about.update.bell.dismiss': '취소',
   'about.update.bell.emptyNotes': '이번 릴리스에는 업데이트 내용이 없습니다.',
+  'about.dataDirectory.title': '데이터 디렉터리',
+  'about.dataDirectory.description': '이번 실행의 모든 로컬 데이터가 저장되는 위치입니다.',
+  'about.dataDirectory.portable':
+    '포터블 모드: 데이터가 프로그램 옆 폴더에 저장되므로 폴더째 복사하면 다른 기기에서 그대로 쓸 수 있습니다.',
+  'about.dataDirectory.adopted':
+    '원래의 시스템 데이터 디렉터리(포터블 표시 파일에 기록된 위치)를 계속 사용 중입니다. 데이터가 프로그램 옆에 있지 않으므로 프로그램 폴더를 지워도 데이터는 남습니다.',
+  'about.dataDirectory.reveal': '폴더 열기',
+  'about.dataDirectory.copy': '경로 복사',
+  'about.dataDirectory.copySuccess': '데이터 디렉터리 경로를 복사했습니다.',
+  'about.dataDirectory.keyFile': '키 파일',
+  'about.dataDirectory.keyFileKeychain': '시스템 키체인(별도 파일 없음)',
+  'about.dataDirectory.entries': '내용',
   'about.debug.title': '디버그 로그',
   'about.debug.description':
     '기본적으로 경고와 오류를 기록합니다. 문제를 살필 때는 로컬에서 디버그 수준으로 바꿔 모든 수준을 기록하세요.',

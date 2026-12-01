@@ -12,6 +12,8 @@ export type {
   AIProviderPreviewInput,
   AIUsage,
   AdHocSessionInput,
+  DataDirectoryEntry,
+  DataDirectoryInfo,
   DebugLogStatus,
   HostImportSourceInfo,
   ImportHostsInput,

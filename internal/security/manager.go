@@ -454,6 +454,17 @@ func (m *Manager) Root() string {
 	return m.root
 }
 
+func (m *Manager) KeyPath() string {
+	if m == nil {
+		return ""
+	}
+	store, ok := m.keyring.(*portableKeyStore)
+	if !ok || store == nil {
+		return ""
+	}
+	return store.Path()
+}
+
 func (m *Manager) String() string {
 	return fmt.Sprintf("security manager(%s)", m.Root())
 }

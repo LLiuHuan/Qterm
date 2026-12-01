@@ -87,6 +87,22 @@ export interface AdHocSessionInput {
   password: string
 }
 
+export interface DataDirectoryEntry {
+  name: string
+  path: string
+  present: boolean
+}
+
+export interface DataDirectoryInfo {
+  path: string
+  kind: string
+  portable: boolean
+  redirected: boolean
+  markerPath?: string
+  keyFile: string
+  entries: DataDirectoryEntry[] | null
+}
+
 export interface DebugLogStatus {
   mode: string
   path: string

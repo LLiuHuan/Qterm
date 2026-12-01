@@ -290,6 +290,10 @@ export function CredentialStatus(): $CancellablePromise<credential$0.CredentialV
   return $Call.ByID(3923529053)
 }
 
+export function DataDirectory(): $CancellablePromise<$models.DataDirectoryInfo> {
+  return $Call.ByID(1434496085)
+}
+
 export function DebugLogMode(): $CancellablePromise<string> {
   return $Call.ByID(3942974802)
 }
@@ -1305,6 +1309,10 @@ export function RetrySFTPTransfer(id: string): $CancellablePromise<model$0.SFTPT
 
 export function RevealCredential(id: string): $CancellablePromise<credential$0.RevealedCredential> {
   return $Call.ByID(4105731082, id)
+}
+
+export function RevealDataDirectory(directory: string): $CancellablePromise<boolean> {
+  return $Call.ByID(2616697754, directory)
 }
 
 export function RunAIBackgroundCommand(

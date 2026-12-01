@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ClipboardCopy, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from '@lucide/vue'
+import { ClipboardCopy, Download, ExternalLink, FolderOpen, RefreshCw, RotateCcw, Trash2 } from '@lucide/vue'
 import { System } from '@wailsio/runtime'
 import { toast } from '../../services/toast'
 import { IconButton, QtermButton, SegmentedTabs } from '../../components/common'
@@ -23,6 +23,8 @@ import { checkUpdate, downloadUpdate, installUpdate, ensureUpdateChecks, useUpda
 import { describeUpdateError } from '../updates/updateError'
 import { formatByteSize } from '../../lib/format'
 import { openExternalUrl } from '../../services/externalLink'
+import { dataDirectory, dataDirectoryAvailable, describeDataDirectoryError } from '../../services/dataDirectory'
+import type { DataDirectoryInfo } from '../../../bindings/changeme/internal/app/models'
 import { updatesAvailable } from '../../services/updates'
 import AiMessageText from '../ai/AiMessageText.vue'
 import AssetTransferPanel from './AssetTransferPanel.vue'
@@ -41,12 +43,31 @@ const debugStatus = ref<DebugLogStatus | null>(null)
 const debugBusy = ref(false)
 const environment = ref({ runtime: t('about.environment.browser'), os: browserOS(), arch: browserArchitecture() })
 
+const dataDirectoryInfo = ref<DataDirectoryInfo | null>(null)
+const dataDirectoryBusy = ref(false)
+
+const dataDirectoryDescriptionKey = computed(() => {
+  switch (dataDirectoryInfo.value?.kind) {
+    case 'portable':
+      return 'about.dataDirectory.portable'
+    case 'adopted':
+      return 'about.dataDirectory.adopted'
+    default:
+      return 'about.dataDirectory.description'
+  }
+})
+
+const keyLocation = computed(() =>
+  dataDirectoryInfo.value?.keyFile ? dataDirectoryInfo.value.keyFile : t('about.dataDirectory.keyFileKeychain'),
+)
+
 const supportInformation = computed(() =>
   [
     `Qterm: v${QTERM_VERSION}`,
     `${t('about.environment.label')}: ${environment.value.runtime}`,
     `${t('about.os.label')}: ${environment.value.os}`,
     `${t('about.arch.label')}: ${environment.value.arch}`,
+    `${t('about.dataDirectory.title')}: ${dataDirectoryInfo.value?.path || t('about.value.unknown')}`,
   ].join('\n'),
 )
 
@@ -143,6 +164,46 @@ onMounted(async () => {
 onMounted(() => {
   void refreshDebugStatus()
 })
+
+onMounted(() => {
+  void refreshDataDirectory()
+})
+
+async function refreshDataDirectory(): Promise<void> {
+  if (!dataDirectoryAvailable()) return
+  try {
+    dataDirectoryInfo.value = await dataDirectory.get()
+  } catch {
+    dataDirectoryInfo.value = null
+  }
+}
+
+async function revealDataDirectory(): Promise<void> {
+  const path = dataDirectoryInfo.value?.path
+  if (!path || dataDirectoryBusy.value) return
+  dataDirectoryBusy.value = true
+  try {
+    await dataDirectory.reveal(path)
+  } catch (error) {
+    toast.error(describeDataDirectoryError(error, t('about.value.unknown')))
+  } finally {
+    dataDirectoryBusy.value = false
+  }
+}
+
+async function copyDataDirectoryPath(): Promise<void> {
+  const path = dataDirectoryInfo.value?.path
+  if (!path || dataDirectoryBusy.value) return
+  dataDirectoryBusy.value = true
+  try {
+    await writeClipboardText(path)
+    toast.success(t('about.dataDirectory.copySuccess'))
+  } catch (error) {
+    toast.error(describeDataDirectoryError(error, t('about.value.unknown')))
+  } finally {
+    dataDirectoryBusy.value = false
+  }
+}
 
 function browserOS(): string {
   return navigator.platform || t('about.value.unknown')
@@ -344,6 +405,69 @@ async function downloadLog(): Promise<void> {
         <div class="rounded-md bg-qt-subtle px-3 py-2">
           <dt class="text-xs text-qt-muted">{{ t('about.arch.label') }}</dt>
           <dd class="mt-1 font-mono text-xs">{{ environment.arch }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section
+      v-if="dataDirectoryInfo"
+      class="settings-card p-4 border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+      :aria-label="t('about.dataDirectory.title')"
+      data-data-directory
+    >
+      <div class="flex items-start justify-between gap-4">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <strong class="text-sm">{{ t('about.dataDirectory.title') }}</strong>
+          <small class="text-xs text-qt-muted" data-data-directory-description>{{
+            t(dataDirectoryDescriptionKey)
+          }}</small>
+        </span>
+        <span class="flex shrink-0 flex-wrap justify-end gap-2">
+          <IconButton
+            :label="t('about.dataDirectory.copy')"
+            variant="outline"
+            :disabled="!dataDirectoryInfo.path || dataDirectoryBusy"
+            data-data-directory-copy
+            @click="copyDataDirectoryPath"
+          >
+            <ClipboardCopy :size="16" aria-hidden="true" />
+          </IconButton>
+
+          <QtermButton
+            v-if="dataDirectoryInfo.path"
+            variant="outline"
+            type="button"
+            class="text-xs"
+            :disabled="dataDirectoryBusy"
+            data-data-directory-reveal
+            @click="revealDataDirectory"
+          >
+            <FolderOpen :size="14" aria-hidden="true" />
+            {{ t('about.dataDirectory.reveal') }}
+          </QtermButton>
+        </span>
+      </div>
+      <div class="mt-3 flex flex-col gap-1.5">
+        <div class="font-mono text-xs break-all" data-data-directory-path>
+          {{ dataDirectoryInfo.path || t('about.value.unknown') }}
+        </div>
+        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-qt-muted">
+          <span>{{ t('about.dataDirectory.keyFile') }}:</span>
+          <span class="font-mono break-all" data-data-directory-key>{{ keyLocation }}</span>
+        </div>
+      </div>
+      <dl class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" data-data-directory-entries>
+        <div
+          v-for="entry in dataDirectoryInfo.entries"
+          :key="entry.name"
+          class="flex items-center justify-between gap-2 rounded-md bg-qt-subtle px-3 py-1.5"
+          :class="{ 'text-qt-muted': !entry.present }"
+        >
+          <dt class="truncate font-mono text-xs">{{ entry.name }}</dt>
+
+          <dd class="shrink-0 text-xs" :title="entry.present ? '' : t('about.dataDirectory.entries')">
+            {{ entry.present ? '✓' : '—' }}
+          </dd>
         </div>
       </dl>
     </section>
