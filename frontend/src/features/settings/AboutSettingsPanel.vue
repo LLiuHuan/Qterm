@@ -409,6 +409,67 @@ async function downloadLog(): Promise<void> {
       </dl>
     </section>
 
+    <AssetTransferPanel
+      v-if="props.credentialGateway"
+      :gateway="props.credentialGateway"
+      :disabled="props.locked"
+      :label="t('about.transfer.title')"
+      :description="t('about.transfer.description')"
+      @imported="emit('resourcesImported')"
+    />
+
+    <section
+      class="settings-card p-4 border border-solid border-qt-border rounded-[8px] [background:color-mix(in_srgb,_var(--qt-panel)_32%,_transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+      :aria-label="t('about.debug.title')"
+    >
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <strong class="text-sm">{{ t('about.debug.title') }}</strong>
+        <small class="text-xs text-qt-muted">{{
+          desktopAvailable ? t('about.debug.description') : t('about.debug.desktopOnly')
+        }}</small>
+      </span>
+
+      <SegmentedTabs
+        id="settings-debug-log-mode"
+        class="mt-3"
+        :label="t('about.debug.title')"
+        :model-value="debugMode"
+        :options="debugModeOptions"
+        @update:model-value="updateDebugMode"
+      />
+
+      <div class="mt-2 flex flex-col gap-1.5">
+        <small class="text-xs text-qt-muted" data-debug-mode-help>{{ debugModeHelp }}</small>
+        <div v-if="desktopAvailable" class="font-mono text-xs text-qt-muted break-all" data-debug-status>
+          <template v-if="!debugStatus || !debugStatus.present">
+            {{ t('about.debug.status.missing') }}
+          </template>
+          <template v-else>
+            <div>{{ t('about.debug.status.path') }}: {{ debugStatus.path }}</div>
+            <div>{{ t('about.debug.status.size') }}: {{ debugSizeText }}</div>
+
+            <div v-if="debugStatus.dropped > 0" class="text-qt-danger" data-debug-dropped>
+              {{ t('about.debug.status.dropped') }}: {{ debugStatus.dropped }}
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="mt-4 flex flex-wrap justify-end gap-2">
+        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="clearLog">
+          <Trash2 :size="14" aria-hidden="true" />
+          {{ t('about.debug.clear') }}
+        </QtermButton>
+        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="copyLog">
+          <ClipboardCopy :size="14" aria-hidden="true" />
+          {{ t('about.debug.copy') }}
+        </QtermButton>
+        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="downloadLog">
+          <Download :size="14" aria-hidden="true" />
+          {{ t('about.debug.export') }}
+        </QtermButton>
+      </div>
+    </section>
+
     <section
       v-if="dataDirectoryInfo"
       class="settings-card p-4 border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
@@ -470,67 +531,6 @@ async function downloadLog(): Promise<void> {
           </dd>
         </div>
       </dl>
-    </section>
-
-    <AssetTransferPanel
-      v-if="props.credentialGateway"
-      :gateway="props.credentialGateway"
-      :disabled="props.locked"
-      :label="t('about.transfer.title')"
-      :description="t('about.transfer.description')"
-      @imported="emit('resourcesImported')"
-    />
-
-    <section
-      class="settings-card p-4 border border-solid border-qt-border rounded-[8px] [background:color-mix(in_srgb,_var(--qt-panel)_32%,_transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
-      :aria-label="t('about.debug.title')"
-    >
-      <span class="flex min-w-0 flex-col gap-0.5">
-        <strong class="text-sm">{{ t('about.debug.title') }}</strong>
-        <small class="text-xs text-qt-muted">{{
-          desktopAvailable ? t('about.debug.description') : t('about.debug.desktopOnly')
-        }}</small>
-      </span>
-
-      <SegmentedTabs
-        id="settings-debug-log-mode"
-        class="mt-3"
-        :label="t('about.debug.title')"
-        :model-value="debugMode"
-        :options="debugModeOptions"
-        @update:model-value="updateDebugMode"
-      />
-
-      <div class="mt-2 flex flex-col gap-1.5">
-        <small class="text-xs text-qt-muted" data-debug-mode-help>{{ debugModeHelp }}</small>
-        <div v-if="desktopAvailable" class="font-mono text-xs text-qt-muted break-all" data-debug-status>
-          <template v-if="!debugStatus || !debugStatus.present">
-            {{ t('about.debug.status.missing') }}
-          </template>
-          <template v-else>
-            <div>{{ t('about.debug.status.path') }}: {{ debugStatus.path }}</div>
-            <div>{{ t('about.debug.status.size') }}: {{ debugSizeText }}</div>
-
-            <div v-if="debugStatus.dropped > 0" class="text-qt-danger" data-debug-dropped>
-              {{ t('about.debug.status.dropped') }}: {{ debugStatus.dropped }}
-            </div>
-          </template>
-        </div>
-      </div>
-      <div class="mt-4 flex flex-wrap justify-end gap-2">
-        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="clearLog">
-          <Trash2 :size="14" aria-hidden="true" />
-          {{ t('about.debug.clear') }}
-        </QtermButton>
-        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="copyLog">
-          <ClipboardCopy :size="14" aria-hidden="true" />
-          {{ t('about.debug.copy') }}
-        </QtermButton>
-        <QtermButton variant="outline" type="button" :disabled="!desktopAvailable || debugBusy" @click="downloadLog">
-          <Download :size="14" aria-hidden="true" />
-          {{ t('about.debug.export') }}
-        </QtermButton>
-      </div>
     </section>
   </div>
 </template>
