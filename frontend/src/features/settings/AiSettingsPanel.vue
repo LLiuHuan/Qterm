@@ -11,7 +11,7 @@ import {
   QtermSwitch,
   SegmentedTabs,
 } from '../../components/common'
-import { QtermCombobox } from '../../components/common/form-controls'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/common/form-controls'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { useI18n } from '../../locales'
 import { toast } from '../../services/toast'
@@ -308,15 +308,16 @@ function providerLabel(provider: AIProvider): string {
       data-ai-approval-settings
     >
       <QtermSettingsRow :label="t('shell.aiChat.approvalMode')">
-        <div class="w-40 shrink-0">
-          <QtermCombobox
-            :model-value="approvalMode"
-            :options="approvalModeOptions"
-            :aria-label="t('shell.aiChat.approvalMode')"
-            data-ai-approval-mode
-            @update:model-value="setApprovalMode"
-          />
-        </div>
+        <Select :model-value="approvalMode" @update:model-value="(value) => setApprovalMode(String(value))">
+          <SelectTrigger class="w-40 shrink-0" :aria-label="t('shell.aiChat.approvalMode')" data-ai-approval-mode>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectItem v-for="option in approvalModeOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </QtermSettingsRow>
     </div>
 
@@ -337,15 +338,23 @@ function providerLabel(provider: AIProvider): string {
         :label="t('settings.ai.agent.displayLevelLabel')"
         :description="t(`settings.ai.agent.displayLevelHelp.${agentSettings.displayLevel}`)"
       >
-        <div class="w-40 shrink-0">
-          <QtermCombobox
-            :model-value="agentSettings.displayLevel"
-            :options="displayLevelOptions"
+        <Select
+          :model-value="agentSettings.displayLevel"
+          @update:model-value="(value) => saveAgentSettings({ displayLevel: String(value) as AgentDisplayLevel })"
+        >
+          <SelectTrigger
+            class="w-40 shrink-0"
             :aria-label="t('settings.ai.agent.displayLevelLabel')"
             data-ai-agent-display-level
-            @update:model-value="(value) => saveAgentSettings({ displayLevel: String(value) as AgentDisplayLevel })"
-          />
-        </div>
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectItem v-for="option in displayLevelOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </QtermSettingsRow>
       <QtermSettingsRow
         as="label"
@@ -440,15 +449,19 @@ function providerLabel(provider: AIProvider): string {
       data-ai-web-settings
     >
       <QtermSettingsRow :label="t('settings.ai.web.modeLabel')">
-        <div class="w-48 shrink-0">
-          <QtermCombobox
-            :model-value="webFetch.mode"
-            :options="webFetchModeOptions"
-            :aria-label="t('settings.ai.web.modeLabel')"
-            data-ai-web-mode
-            @update:model-value="(value) => saveWebFetch({ mode: String(value) as WebFetchMode })"
-          />
-        </div>
+        <Select
+          :model-value="webFetch.mode"
+          @update:model-value="(value) => saveWebFetch({ mode: String(value) as WebFetchMode })"
+        >
+          <SelectTrigger class="w-48 shrink-0" :aria-label="t('settings.ai.web.modeLabel')" data-ai-web-mode>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectItem v-for="option in webFetchModeOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </QtermSettingsRow>
       <QtermSettingsRow
         v-if="webFetch.mode === 'custom'"
