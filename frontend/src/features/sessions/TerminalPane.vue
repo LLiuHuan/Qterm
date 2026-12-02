@@ -328,6 +328,8 @@ const recordingState = computed(() => getRecordingState(props.sessionId))
 const recordingBusy = ref(false)
 const recordingChangedHandler = () => void refreshRecordingState(props.sessionId)
 const selectedText = ref('')
+
+const rightClickSelection = ref('')
 const clipboardBusy = ref(false)
 
 const shortcutTokens = computed<TerminalMenuShortcutTokens>(() => {
@@ -1315,15 +1317,21 @@ const canPaste = computed(
     !clipboardBusy.value,
 )
 
+function snapshotSelectionForMenu(event: MouseEvent): void {
+  if (event.button !== 2) return
+  rightClickSelection.value = terminal?.getSelection() ?? ''
+}
+
 function onMenuOpen(open: boolean): void {
   menuOpen.value = open
   if (open) {
-    selectedText.value = terminal?.getSelection() ?? ''
+    selectedText.value = terminal?.getSelection() || rightClickSelection.value
 
     if (props.translateEnabled && selectedText.value.trim()) void loadConfiguredTranslateProviders()
     restoreMenuFocus = true
   } else {
     selectedText.value = ''
+    rightClickSelection.value = ''
   }
 }
 
@@ -3917,6 +3925,7 @@ onBeforeUnmount(() => {
         :inert="!isVisible"
         :aria-label="t('shell.terminal.aria', { host: hostName })"
         @keydown.capture="handleKeydown"
+        @mousedown.capture="snapshotSelectionForMenu"
         @contextmenu.capture="handleContextMenu"
       >
         <p class="sr-only terminal-accessible-description">
