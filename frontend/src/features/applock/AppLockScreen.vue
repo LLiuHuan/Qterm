@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { Fingerprint, LockKeyhole } from '@lucide/vue'
 import { QtermButton, QtermInput } from '@/components/common'
+import QtermSpotlightSurface from '@/components/common/motion/QtermSpotlightSurface.vue'
 import { useI18n } from '@/locales'
 import { decodeAppError } from '../../services/errors'
 import { useAppLock } from './useAppLock'
@@ -127,8 +128,33 @@ async function submitRecovery(): Promise<void> {
   }
 }
 
+const cardEntered = ref(false)
+let enterFrame = 0
+
+function playEntrance(): void {
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    cardEntered.value = true
+    return
+  }
+  enterFrame = window.requestAnimationFrame(() => {
+    enterFrame = 0
+    cardEntered.value = true
+  })
+}
+
 onMounted(() => {
   void focusInput()
+  playEntrance()
+})
+
+onBeforeUnmount(() => {
+  if (enterFrame) window.cancelAnimationFrame(enterFrame)
+  enterFrame = 0
+})
+
+watch(recovering, () => {
+  cardEntered.value = false
+  playEntrance()
 })
 </script>
 
@@ -140,91 +166,135 @@ onMounted(() => {
       aria-modal="true"
       :style="props.themeStyle"
     >
-      <form v-if="recovering" class="qterm-app-lock__card flex w-80 flex-col gap-4" @submit.prevent="submitRecovery">
-        <div class="flex flex-col items-center gap-2 text-center">
-          <span
-            class="qterm-app-lock__icon inline-flex-cc text-(--qt-text, var(--foreground)) opacity-90 text-(--qt-text, var(--foreground)) text-(--qt-text, var(--foreground))"
-            aria-hidden="true"
-            ><LockKeyhole :size="22" stroke-width="1.6"
-          /></span>
-          <h2 class="m-0 text-base font-medium">{{ t('applock.recovery.title') }}</h2>
-          <p class="m-0 text-xs text-qt-muted">{{ status.recoveryQuestion }}</p>
-        </div>
-        <QtermInput
-          id="qterm-app-lock-answer"
-          v-model="answer"
-          :aria-label="t('applock.recovery.answer')"
-          :placeholder="t('applock.recovery.answer')"
-          :disabled="working"
-        />
-        <QtermInput
-          id="qterm-app-lock-new-password"
-          v-model="nextPassword"
-          type="password"
-          autocomplete="new-password"
-          :aria-label="t('applock.recovery.newPassword')"
-          :placeholder="t('applock.recovery.newPassword')"
-          :disabled="working"
-        />
-        <QtermInput
-          id="qterm-app-lock-confirm-password"
-          v-model="confirmPassword"
-          type="password"
-          autocomplete="new-password"
-          :aria-label="t('applock.dialog.confirmPassword')"
-          :placeholder="t('applock.dialog.confirmPassword')"
-          :disabled="working"
-        />
-        <p v-if="recoveryError" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">
-          {{ recoveryError }}
-        </p>
-        <QtermButton type="submit" :disabled="working">{{ t('applock.recovery.submit') }}</QtermButton>
-        <QtermButton type="button" variant="ghost" :disabled="working" @click="closeRecovery">
-          {{ t('applock.recovery.back') }}
-        </QtermButton>
-      </form>
-
-      <form v-else class="qterm-app-lock__card flex w-80 flex-col gap-4" @submit.prevent="submit">
-        <div class="flex flex-col items-center gap-2 text-center">
-          <span
-            class="qterm-app-lock__icon inline-flex-cc text-(--qt-text, var(--foreground)) opacity-90 text-(--qt-text, var(--foreground)) text-(--qt-text, var(--foreground))"
-            aria-hidden="true"
-            ><LockKeyhole :size="20" stroke-width="1.75"
-          /></span>
-          <h2 class="m-0 text-base font-medium">{{ t('applock.screen.title') }}</h2>
-          <p class="m-0 text-xs text-qt-muted">{{ t('applock.screen.description') }}</p>
-        </div>
-        <QtermInput
-          id="qterm-app-lock-password"
-          ref="inputRef"
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          :aria-label="t('applock.screen.password')"
-          :placeholder="t('applock.screen.password')"
-          :disabled="working"
-        />
-        <p v-if="error" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">{{ error }}</p>
-        <QtermButton type="submit" :disabled="working">{{ t('applock.screen.unlock') }}</QtermButton>
-
-        <template v-if="touchIdUnlockAvailable">
-          <QtermButton type="button" variant="outline" :disabled="working || touchIdWorking" @click="submitTouchId">
-            <Fingerprint :size="15" stroke-width="1.75" aria-hidden="true" />
-            {{ touchIdWorking ? t('applock.screen.touchIdWaiting') : t('applock.screen.touchIdUnlock') }}
-          </QtermButton>
-          <p v-if="touchIdError" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">
-            {{ touchIdError }}
+      <QtermSpotlightSurface
+        v-if="recovering"
+        class="qterm-app-lock__card w-80"
+        :class="cardEntered ? 'qterm-app-lock__card--in' : ''"
+        :radius="220"
+      >
+        <form class="flex w-full flex-col gap-4" @submit.prevent="submitRecovery">
+          <div class="flex flex-col items-center gap-2 text-center">
+            <span
+              class="qterm-app-lock__icon inline-flex-cc text-(--qt-text, var(--foreground)) opacity-90 text-(--qt-text, var(--foreground)) text-(--qt-text, var(--foreground))"
+              aria-hidden="true"
+              ><LockKeyhole :size="22" stroke-width="1.6"
+            /></span>
+            <h2 class="m-0 text-base font-medium">{{ t('applock.recovery.title') }}</h2>
+            <p class="m-0 text-xs text-qt-muted">{{ status.recoveryQuestion }}</p>
+          </div>
+          <QtermInput
+            id="qterm-app-lock-answer"
+            v-model="answer"
+            :aria-label="t('applock.recovery.answer')"
+            :placeholder="t('applock.recovery.answer')"
+            :disabled="working"
+          />
+          <QtermInput
+            id="qterm-app-lock-new-password"
+            v-model="nextPassword"
+            type="password"
+            autocomplete="new-password"
+            :aria-label="t('applock.recovery.newPassword')"
+            :placeholder="t('applock.recovery.newPassword')"
+            :disabled="working"
+          />
+          <QtermInput
+            id="qterm-app-lock-confirm-password"
+            v-model="confirmPassword"
+            type="password"
+            autocomplete="new-password"
+            :aria-label="t('applock.dialog.confirmPassword')"
+            :placeholder="t('applock.dialog.confirmPassword')"
+            :disabled="working"
+          />
+          <p v-if="recoveryError" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">
+            {{ recoveryError }}
           </p>
-        </template>
-        <button
-          v-if="hasRecovery"
-          type="button"
-          class="qterm-app-lock__link m-0 text-center text-[11px] leading-4"
-          @click="openRecovery"
-        >
-          {{ t('applock.screen.forgot') }}
-        </button>
-      </form>
+          <QtermButton type="submit" :disabled="working">{{ t('applock.recovery.submit') }}</QtermButton>
+          <QtermButton type="button" variant="ghost" :disabled="working" @click="closeRecovery">
+            {{ t('applock.recovery.back') }}
+          </QtermButton>
+        </form>
+      </QtermSpotlightSurface>
+
+      <QtermSpotlightSurface
+        v-else
+        class="qterm-app-lock__card w-80"
+        :class="cardEntered ? 'qterm-app-lock__card--in' : ''"
+        :radius="220"
+      >
+        <form class="flex w-full flex-col gap-4" @submit.prevent="submit">
+          <div class="flex flex-col items-center gap-2 text-center">
+            <span
+              class="qterm-app-lock__icon inline-flex-cc text-(--qt-text, var(--foreground)) opacity-90 text-(--qt-text, var(--foreground)) text-(--qt-text, var(--foreground))"
+              aria-hidden="true"
+              ><LockKeyhole :size="20" stroke-width="1.75"
+            /></span>
+            <h2 class="m-0 text-base font-medium">{{ t('applock.screen.title') }}</h2>
+            <p class="m-0 text-xs text-qt-muted">{{ t('applock.screen.description') }}</p>
+          </div>
+          <QtermInput
+            id="qterm-app-lock-password"
+            ref="inputRef"
+            v-model="password"
+            type="password"
+            autocomplete="current-password"
+            :aria-label="t('applock.screen.password')"
+            :placeholder="t('applock.screen.password')"
+            :disabled="working"
+          />
+          <p v-if="error" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">{{ error }}</p>
+          <QtermButton type="submit" :disabled="working">{{ t('applock.screen.unlock') }}</QtermButton>
+
+          <template v-if="touchIdUnlockAvailable">
+            <QtermButton
+              type="button"
+              variant="outline"
+              data-applock-touchid
+              :disabled="working || touchIdWorking"
+              @click="submitTouchId"
+            >
+              <Fingerprint :size="15" stroke-width="1.75" aria-hidden="true" />
+              {{ touchIdWorking ? t('applock.screen.touchIdWaiting') : t('applock.screen.touchIdUnlock') }}
+            </QtermButton>
+            <p v-if="touchIdError" class="qterm-app-lock__error m-0 text-xs text-qt-danger" role="alert">
+              {{ touchIdError }}
+            </p>
+          </template>
+          <button
+            v-if="hasRecovery"
+            type="button"
+            class="qterm-app-lock__link m-0 text-center text-[11px] leading-4"
+            @click="openRecovery"
+          >
+            {{ t('applock.screen.forgot') }}
+          </button>
+        </form>
+      </QtermSpotlightSurface>
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+@keyframes qterm-app-lock-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qterm-app-lock__card--in {
+  animation: qterm-app-lock-card-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qterm-app-lock__card--in {
+    animation: none;
+  }
+}
+</style>
