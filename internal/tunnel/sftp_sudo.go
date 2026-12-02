@@ -305,7 +305,7 @@ func startSFTPElevationProcess(
 		_ = stdin.Close()
 		return nil, nil, classifySFTPElevationFailure(elevatedEvent{stderr: err.Error(), waitErr: err})
 	}
-	events := make(chan elevatedEvent, 4)
+	events := make(chan elevatedEvent, 8)
 	done := make(chan struct{})
 	process := &elevatedSFTPProcess{session: session, stdin: stdin, stdout: stdout, done: done}
 	go monitorElevatedSFTPProcess(session, stderr, expectReady, events, done)
@@ -345,7 +345,7 @@ func monitorElevatedSFTPProcess(
 				if readyIndex := bytes.Index(pending, startMarker); readyIndex >= 0 {
 					started = true
 					pending = append([]byte(nil), pending[readyIndex+len(startMarker):]...)
-					events <- elevatedEvent{kind: elevatedStarted, stderr: captured.String()}
+					emitElevatedEvent(events, elevatedEvent{kind: elevatedStarted, stderr: captured.String()})
 				}
 			}
 			if !started {
@@ -354,11 +354,11 @@ func monitorElevatedSFTPProcess(
 					if promptIndex < 0 {
 						break
 					}
-					events <- elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()}
+					emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
 					pending = append([]byte(nil), pending[promptIndex+len(promptMarker):]...)
 				}
 				if hasSudoPasswordRequiredLine(pending) {
-					events <- elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()}
+					emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
 					pending = pending[:0]
 				}
 			}
@@ -373,12 +373,23 @@ func monitorElevatedSFTPProcess(
 	}
 	waitErr := session.Wait()
 	if !started {
-		exitCode := -1
+
+		exitCode := 0
 		var exitErr *ssh.ExitError
-		if errors.As(waitErr, &exitErr) {
+		switch {
+		case errors.As(waitErr, &exitErr):
 			exitCode = exitErr.ExitStatus()
+		case waitErr != nil:
+			exitCode = -1
 		}
-		events <- elevatedEvent{kind: elevatedExited, stderr: captured.String(), exitCode: exitCode, waitErr: waitErr}
+		emitElevatedEvent(events, elevatedEvent{kind: elevatedExited, stderr: captured.String(), exitCode: exitCode, waitErr: waitErr})
+	}
+}
+
+func emitElevatedEvent(events chan<- elevatedEvent, event elevatedEvent) {
+	select {
+	case events <- event:
+	default:
 	}
 }
 
@@ -408,6 +419,14 @@ func hasSudoPasswordRequiredLine(value []byte) bool {
 	return false
 }
 
+func classifyServerProbeError(err error) error {
+	var exitErr *ssh.ExitError
+	if errors.As(err, &exitErr) {
+		return ErrSFTPElevationServerMissing
+	}
+	return fmt.Errorf("%w: 无法探测 sftp-server 路径", ErrSFTPElevationFailed)
+}
+
 func resolveSFTPServerPath(ctx context.Context, connection *ssh.Client) (string, error) {
 	const probe = "sh -c 'for p in /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server /usr/lib/sftp-server /usr/libexec/sftp-server /usr/lib/ssh/sftp-server /opt/local/libexec/sftp-server; do [ -x \"$p\" ] && { printf \"%s\" \"$p\"; exit 0; }; done; exit 127'"
 	session, err := openCommandChannel(ctx, connection)
@@ -426,7 +445,7 @@ func resolveSFTPServerPath(ctx context.Context, connection *ssh.Client) (string,
 		return "", ctxErr
 	}
 	if err != nil {
-		return "", ErrSFTPElevationServerMissing
+		return "", classifyServerProbeError(err)
 	}
 	path := strings.TrimSpace(stdout.String())
 	for _, candidate := range sftpServerCandidates {

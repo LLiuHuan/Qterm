@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -154,9 +155,7 @@ func (s *Store) ListHosts(ctx context.Context) ([]model.Host, error) {
 		if err := s.openHostPayload(host.ID, payload, &host); err != nil {
 			return nil, err
 		}
-		if err := normalizeSFTPSudoFields(&host); err != nil {
-			return nil, err
-		}
+		normalizeSFTPSudoFieldsForRead(&host, "list")
 		normalizeSSHOTPSettings(&host)
 		host.CreatedAt, err = parseTime(createdAt)
 		if err != nil {
@@ -306,9 +305,7 @@ func (s *Store) GetHost(ctx context.Context, id string) (model.Host, error) {
 	if err := s.openHostPayload(host.ID, payload, &host); err != nil {
 		return model.Host{}, err
 	}
-	if err := normalizeSFTPSudoFields(&host); err != nil {
-		return model.Host{}, err
-	}
+	normalizeSFTPSudoFieldsForRead(&host, "get")
 	normalizeSSHOTPSettings(&host)
 	host.CreatedAt, err = parseTime(createdAt)
 	if err != nil {
@@ -1114,6 +1111,19 @@ func normalizeSSHOTPSettings(host *model.Host) {
 	}
 	if host.SSHOTPEntryID == "" {
 		host.SSHOTPAutoFill = false
+	}
+}
+
+func normalizeSFTPSudoFieldsForRead(host *model.Host, origin string) {
+	if host == nil {
+		return
+	}
+	if err := normalizeSFTPSudoFields(host); err != nil {
+		slog.Warn("sftp sudo settings are not usable on read",
+			"event", "store.host.sftp_sudo_invalid",
+			"origin", origin,
+			"host", host.ID,
+			"error", err)
 	}
 }
 

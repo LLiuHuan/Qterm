@@ -100,10 +100,8 @@ func (c *Connection) fileSystemGroup() *FileSystemGroup {
 	if c.fileSystems == nil {
 
 		c.fileSystems = newFileSystemGroup(c.client, c.auxiliaryProvisioner, sftpParallelMaxWidth)
-	} else if c.fileSystems.provisioner == nil && c.auxiliaryProvisioner != nil {
-
-		c.fileSystems.provisioner = c.auxiliaryProvisioner
 	}
+
 	return c.fileSystems
 }
 
