@@ -179,6 +179,10 @@ func hostUsesInlineProxy(host model.Host) bool {
 }
 
 func sftpSudoCredentialID(host model.Host) string {
+
+	if !host.SFTPSudoEnabled {
+		return ""
+	}
 	if host.SFTPSudoPasswordSource != model.SFTPSudoPasswordSourceCredential {
 		return ""
 	}

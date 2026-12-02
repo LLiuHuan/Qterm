@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -38,7 +39,11 @@ const (
 	sftpElevationPasswordTimeout = 120 * time.Second
 
 	sftpElevationStderrLimit = 8 * 1024
+
+	sftpElevationProbeTimeout = 20 * time.Second
 )
+
+var sftpElevationHandshakeTimeout = 30 * time.Second
 
 var sftpServerCandidates = []string{
 	"/usr/lib/openssh/sftp-server",
@@ -157,7 +162,7 @@ func openElevatedSFTPSubsystem(ctx context.Context, connection *ssh.Client, conf
 		case event := <-events:
 			switch event.kind {
 			case elevatedStarted:
-				return finishElevatedSFTPProcess(process)
+				return finishElevatedSFTPProcess(ctx, process)
 			case elevatedPasswordRequired:
 				process.close()
 				if elevation.UsePassword == nil {
@@ -205,7 +210,7 @@ func openElevatedSFTPWithPassword(ctx context.Context, connection *ssh.Client, e
 					return nil, passwordErr
 				}
 			case elevatedStarted:
-				return finishElevatedSFTPProcess(process)
+				return finishElevatedSFTPProcess(ctx, process)
 			case elevatedExited:
 				process.close()
 				return nil, classifySFTPElevationFailure(event)
@@ -251,13 +256,47 @@ func (p *elevatedSFTPProcess) close() {
 	})
 }
 
-func finishElevatedSFTPProcess(process *elevatedSFTPProcess) (*FileSystem, error) {
-	client, err := newSFTPClient(process.stdout, process.stdin)
-	if err != nil {
-		process.close()
-		return nil, fmt.Errorf("negotiate elevated SFTP subsystem: %w", err)
+func finishElevatedSFTPProcess(ctx context.Context, process *elevatedSFTPProcess) (*FileSystem, error) {
+	type negotiateResult struct {
+		client *sftp.Client
+		err    error
 	}
-	return &FileSystem{client: client, session: process.session}, nil
+	settled := make(chan negotiateResult, 1)
+	go func() {
+		client, err := newSFTPClient(process.stdout, process.stdin)
+		settled <- negotiateResult{client: client, err: err}
+	}()
+	drain := func() {
+
+		select {
+		case result := <-settled:
+			if result.client != nil {
+				_ = result.client.Close()
+			}
+		case <-time.After(time.Second):
+		}
+	}
+	timer := time.NewTimer(sftpElevationHandshakeTimeout)
+	defer timer.Stop()
+	select {
+	case result := <-settled:
+		if result.err != nil {
+			if result.client != nil {
+				_ = result.client.Close()
+			}
+			process.close()
+			return nil, fmt.Errorf("negotiate elevated SFTP subsystem: %w", result.err)
+		}
+		return &FileSystem{client: result.client, session: process.session}, nil
+	case <-ctx.Done():
+		process.close()
+		drain()
+		return nil, ctx.Err()
+	case <-timer.C:
+		process.close()
+		drain()
+		return nil, fmt.Errorf("%w: 提权通道在 %s 内没有完成 SFTP 握手", ErrSFTPElevationFailed, sftpElevationHandshakeTimeout)
+	}
 }
 
 func startElevatedSFTPProcess(
@@ -300,10 +339,20 @@ func startSFTPElevationProcess(
 		_ = stdin.Close()
 		return nil, nil, err
 	}
-	if err := session.Start(command); err != nil {
+
+	stopClose := context.AfterFunc(ctx, func() { _ = session.Close() })
+	startErr := session.Start(command)
+	stopClose()
+	if startErr != nil {
 		_ = session.Close()
 		_ = stdin.Close()
-		return nil, nil, classifySFTPElevationFailure(elevatedEvent{stderr: err.Error(), waitErr: err})
+		return nil, nil, classifySFTPElevationFailure(elevatedEvent{stderr: startErr.Error(), waitErr: startErr})
+	}
+
+	if err := ctx.Err(); err != nil {
+		_ = session.Close()
+		_ = stdin.Close()
+		return nil, nil, err
 	}
 	events := make(chan elevatedEvent, 8)
 	done := make(chan struct{})
@@ -429,7 +478,9 @@ func classifyServerProbeError(err error) error {
 
 func resolveSFTPServerPath(ctx context.Context, connection *ssh.Client) (string, error) {
 	const probe = "sh -c 'for p in /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server /usr/lib/sftp-server /usr/libexec/sftp-server /usr/lib/ssh/sftp-server /opt/local/libexec/sftp-server; do [ -x \"$p\" ] && { printf \"%s\" \"$p\"; exit 0; }; done; exit 127'"
-	session, err := openCommandChannel(ctx, connection)
+	probeCtx, cancel := context.WithTimeout(ctx, sftpElevationProbeTimeout)
+	defer cancel()
+	session, err := openCommandChannel(probeCtx, connection)
 	if err != nil {
 		return "", err
 	}
@@ -438,10 +489,10 @@ func resolveSFTPServerPath(ctx context.Context, connection *ssh.Client) (string,
 	stdout.limit = 2048
 	session.Stdout = &stdout
 	session.Stderr = io.Discard
-	stop := context.AfterFunc(ctx, func() { _ = session.Close() })
+	stop := context.AfterFunc(probeCtx, func() { _ = session.Close() })
 	err = session.Run(probe)
 	stop()
-	if ctxErr := ctx.Err(); ctxErr != nil {
+	if ctxErr := probeCtx.Err(); ctxErr != nil {
 		return "", ctxErr
 	}
 	if err != nil {
