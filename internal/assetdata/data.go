@@ -166,16 +166,14 @@ func (s *Snapshot) Validate() error {
 			done[id] = true
 		}
 	}
-	ids = nil
+	credentials := make(map[string]model.CredentialKind, len(s.Credentials))
 	for _, c := range s.Credentials {
-		ids = append(ids, c.ID)
-		if !c.Kind.Valid() || strings.TrimSpace(c.Name) == "" || len(c.Value) == 0 || len(c.Value) > 16<<20 {
+		if strings.TrimSpace(c.ID) == "" || len(c.ID) > 1024 || strings.ContainsRune(c.ID, 0) ||
+			credentials[c.ID] != "" || !c.Kind.Valid() || strings.TrimSpace(c.Name) == "" ||
+			len(c.Value) == 0 || len(c.Value) > 16<<20 {
 			return invalid
 		}
-	}
-	credentials, err := unique(ids)
-	if err != nil {
-		return err
+		credentials[c.ID] = c.Kind
 	}
 	ids = nil
 	for _, p := range s.Proxies {
@@ -206,13 +204,18 @@ func (s *Snapshot) Validate() error {
 			SSHKeepAlive: &keepAlive, LatencyDetection: &latency, AutoDetectOSIcon: &autoIcon,
 			DirectoryFollow: h.DirectoryFollow,
 
-			SFTPShowHiddenFiles:  &showHidden,
-			SFTPDefaultDirectory: &defaultDirectory,
-			BackspaceMode:        optionalHostString(h.BackspaceMode),
-			Encoding:             optionalHostString(h.Encoding),
-			PostLoginCommand:     optionalHostString(h.PostLoginCommand),
-			ConnectionType:       optionalHostString(h.ConnectionType),
-			TerminalType:         optionalHostString(h.TerminalType),
+			SFTPShowHiddenFiles:    &showHidden,
+			SFTPDefaultDirectory:   &defaultDirectory,
+			SFTPSudoEnabled:        &h.SFTPSudoEnabled,
+			SFTPSudoUser:           optionalHostString(h.SFTPSudoUser),
+			SFTPSudoPasswordSource: optionalHostString(h.SFTPSudoPasswordSource),
+			SFTPSudoCredentialID:   optionalHostString(h.SFTPSudoCredentialID),
+			SFTPSudoServerPath:     optionalHostString(h.SFTPSudoServerPath),
+			BackspaceMode:          optionalHostString(h.BackspaceMode),
+			Encoding:               optionalHostString(h.Encoding),
+			PostLoginCommand:       optionalHostString(h.PostLoginCommand),
+			ConnectionType:         optionalHostString(h.ConnectionType),
+			TerminalType:           optionalHostString(h.TerminalType),
 
 			VncRfbPasswordMode:   optionalHostString(h.VncRfbPasswordMode),
 			Tags:                 h.Tags,
@@ -297,10 +300,14 @@ func (s *Snapshot) Validate() error {
 			hostInput.VncAllowInsecureTLS = &value
 		}
 		hostInput.ProxyPassword = string(h.ProxyPassword)
-		if _, err := model.NewHost(h.ID, hostInput, time.Now()); err != nil {
+		host, err := model.NewHost(h.ID, hostInput, time.Now())
+		if err != nil {
 			return invalid
 		}
-		if h.GroupID != "" && !groups[h.GroupID] || h.CredentialID != "" && !credentials[h.CredentialID] || len(h.Password) > 16<<20 || len(h.ProxyPassword) > 16<<20 {
+		if h.GroupID != "" && !groups[h.GroupID] || h.CredentialID != "" && credentials[h.CredentialID] == "" || len(h.Password) > 16<<20 || len(h.ProxyPassword) > 16<<20 {
+			return invalid
+		}
+		if host.SFTPSudoCredentialID != "" && credentials[host.SFTPSudoCredentialID] != model.CredentialKindPassword {
 			return invalid
 		}
 	}

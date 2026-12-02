@@ -472,6 +472,9 @@ func RemoteDirectoryEntries(directory string, entries []fs.FileInfo) ([]model.Re
 }
 
 func TransferServiceError(err error) error {
+	if errno.Extract(err) != nil {
+		return err
+	}
 	switch {
 	case errors.Is(err, ErrSFTPTransferNotFound):
 		return errno.New(errno.CodeNotFound, "sftp.not_found", "")
@@ -505,6 +508,9 @@ func TransferServiceError(err error) error {
 }
 
 func ServiceError(err error) error {
+	if errno.Extract(err) != nil {
+		return err
+	}
 	if errors.Is(err, ErrServiceNotReady) {
 		return errno.New(errno.CodeSessionClosed, "error.serviceNotReady", "")
 	}

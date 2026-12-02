@@ -721,6 +721,7 @@ func (c *Connector) Connect(
 	if host.ConnectionType != model.ConnectionTypeNetwork {
 
 		c.installAuxiliaryProvisioner(connection, host, sessionID, promptCredentialID, promptPassword)
+		c.installSFTPElevation(connection, host)
 	}
 	c.Forget(sessionID)
 	return connection, nil
@@ -1526,14 +1527,22 @@ func (c *productionSessionConnection) OpenTerminal(
 func (c *productionSessionConnection) OpenFileSystem(
 	ctx context.Context,
 ) (SessionFileSystem, error) {
-	return c.connection.OpenFileSystem(ctx)
+	fileSystem, err := c.connection.OpenFileSystem(ctx)
+	if err != nil {
+		return nil, sftpElevationError(err)
+	}
+	return fileSystem, nil
 }
 
 func (c *productionSessionConnection) OpenFileSystemForConnections(
 	ctx context.Context,
 	planned int,
 ) (SessionFileSystem, error) {
-	return c.connection.OpenFileSystemForConnections(ctx, planned)
+	fileSystem, err := c.connection.OpenFileSystemForConnections(ctx, planned)
+	if err != nil {
+		return nil, sftpElevationError(err)
+	}
+	return fileSystem, nil
 }
 
 func (c *Connector) PendingHostKey(sessionID string) (model.HostKeyPending, bool) {

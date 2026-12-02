@@ -310,6 +310,9 @@ func removeEntry(
 }
 
 func entryOperationError(err error) error {
+	if errno.Extract(err) != nil {
+		return err
+	}
 	switch {
 	case err == nil:
 		return nil

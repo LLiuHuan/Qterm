@@ -1,4 +1,5 @@
 export const sftpUiZhHant: Record<string, string> = {
+  'sftp.ui.sudoIdentity': '以 {user} 身分操作',
   'sftp.ui.cancel': '取消',
   'sftp.ui.save': '儲存',
   'sftp.ui.retry': '重試',

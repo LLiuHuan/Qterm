@@ -114,6 +114,10 @@ func (s *hostServiceSource) UseHostPassword(ctx context.Context, id string, use 
 	return s.service.UseHostPassword(ctx, id, use)
 }
 
+func (s *hostServiceSource) UseHostLoginPassword(ctx context.Context, target model.Host, use func([]byte) error) error {
+	return s.service.UseHostLoginPassword(ctx, target, use)
+}
+
 func (s *hostServiceSource) RememberHostPassword(ctx context.Context, id string, password []byte) error {
 
 	if _, ok := s.adhoc.load(id); ok {

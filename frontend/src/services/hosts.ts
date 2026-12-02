@@ -58,6 +58,16 @@ export interface HostDraft {
 
   sftpDefaultDirectory?: string
 
+  sftpSudoEnabled?: boolean
+
+  sftpSudoUser?: string
+
+  sftpSudoPasswordSource?: string
+
+  sftpSudoCredentialId?: string
+
+  sftpSudoServerPath?: string
+
   backspaceMode?: HostBackspaceMode
 
   encoding?: HostTerminalEncoding
@@ -232,6 +242,11 @@ class MemoryHostGateway implements HostGateway {
       directoryFollow: input.directoryFollow ?? 'inherit',
       sftpShowHiddenFiles: input.sftpShowHiddenFiles ?? 'inherit',
       sftpDefaultDirectory: input.sftpDefaultDirectory ?? '',
+      sftpSudoEnabled: input.sftpSudoEnabled ?? false,
+      sftpSudoUser: input.sftpSudoUser?.trim() || 'root',
+      sftpSudoPasswordSource: input.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin',
+      sftpSudoCredentialId: input.sftpSudoCredentialId?.trim() ?? '',
+      sftpSudoServerPath: input.sftpSudoServerPath?.trim() ?? '',
       backspaceMode: input.backspaceMode ?? 'del',
       encoding: input.encoding ?? 'utf-8',
       connectTimeoutSeconds: input.connectTimeoutSeconds ?? 15,
@@ -306,6 +321,27 @@ class MemoryHostGateway implements HostGateway {
       directoryFollow: input.directoryFollow ?? this.hosts[index].directoryFollow ?? 'inherit',
       sftpShowHiddenFiles: input.sftpShowHiddenFiles ?? this.hosts[index].sftpShowHiddenFiles ?? 'inherit',
       sftpDefaultDirectory: input.sftpDefaultDirectory ?? this.hosts[index].sftpDefaultDirectory ?? '',
+      sftpSudoEnabled: input.sftpSudoEnabled ?? this.hosts[index].sftpSudoEnabled ?? false,
+      sftpSudoUser:
+        input.sftpSudoUser !== undefined
+          ? input.sftpSudoUser.trim() || 'root'
+          : this.hosts[index].sftpSudoUser || 'root',
+      sftpSudoPasswordSource:
+        input.sftpSudoPasswordSource === 'credential'
+          ? 'credential'
+          : input.sftpSudoPasswordSource !== undefined
+            ? 'hostLogin'
+            : this.hosts[index].sftpSudoPasswordSource === 'credential'
+              ? 'credential'
+              : 'hostLogin',
+      sftpSudoCredentialId:
+        input.sftpSudoCredentialId !== undefined
+          ? input.sftpSudoCredentialId.trim()
+          : (this.hosts[index].sftpSudoCredentialId ?? ''),
+      sftpSudoServerPath:
+        input.sftpSudoServerPath !== undefined
+          ? input.sftpSudoServerPath.trim()
+          : (this.hosts[index].sftpSudoServerPath ?? ''),
       backspaceMode: input.backspaceMode ?? this.hosts[index].backspaceMode ?? 'del',
       encoding: input.encoding ?? this.hosts[index].encoding ?? 'utf-8',
       connectTimeoutSeconds: input.connectTimeoutSeconds ?? this.hosts[index].connectTimeoutSeconds ?? 15,
@@ -540,6 +576,11 @@ function toRecord(host: HostRecord): HostRecord {
     directoryFollow: host.directoryFollow || 'inherit',
     sftpShowHiddenFiles: host.sftpShowHiddenFiles || 'inherit',
     sftpDefaultDirectory: host.sftpDefaultDirectory || '',
+    sftpSudoEnabled: host.sftpSudoEnabled === true,
+    sftpSudoUser: host.sftpSudoUser?.trim() || 'root',
+    sftpSudoPasswordSource: host.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin',
+    sftpSudoCredentialId: host.sftpSudoCredentialId?.trim() || '',
+    sftpSudoServerPath: host.sftpSudoServerPath?.trim() || '',
     backspaceMode: host.backspaceMode || 'del',
     encoding: host.encoding || 'utf-8',
     connectTimeoutSeconds: host.connectTimeoutSeconds || 15,
@@ -621,6 +662,11 @@ class WailsHostGateway implements HostGateway {
       vncAllowInsecureTls: input.vncAllowInsecureTls ?? false,
 
       vncRfbPasswordMode: input.vncRfbPasswordMode ?? 'auto',
+      sftpSudoEnabled: input.sftpSudoEnabled ?? false,
+      sftpSudoUser: input.sftpSudoUser?.trim() || 'root',
+      sftpSudoPasswordSource: input.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin',
+      sftpSudoCredentialId: input.sftpSudoCredentialId?.trim() ?? '',
+      sftpSudoServerPath: input.sftpSudoServerPath?.trim() ?? '',
 
       jumpHostId: input.jumpHostId ?? '',
 
@@ -640,6 +686,7 @@ class WailsHostGateway implements HostGateway {
 
     const payload = {
       ...input,
+
       icon: input.icon || '',
 
       color: input.color || '',

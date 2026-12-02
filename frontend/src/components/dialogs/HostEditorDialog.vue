@@ -100,6 +100,20 @@ const credentialOptions = computed<QtermComboboxOption[]>(() => {
   return options
 })
 
+const sftpSudoCredentialOptions = computed<QtermComboboxOption[]>(() => {
+  const options: QtermComboboxOption[] = []
+  const current = props.draft.sftpSudoCredentialId
+  const currentCredential = props.credentials.find((item) => item.id === current)
+  if (current && currentCredential?.kind !== 'password') {
+    options.push({ value: current, label: t('shell.hostEditor.currentCredential') })
+  }
+  for (const credential of sortCredentialsByCreatedAtDesc(props.credentials)) {
+    if (credential.kind !== 'password') continue
+    options.push({ value: credential.id, label: `${credential.name} · ${props.credentialLabel(credential)}` })
+  }
+  return options
+})
+
 const groupOptions = computed<QtermComboboxOption[]>(() => {
   const sorted = [...props.groups].sort((left, right) => {
     const delta = Date.parse(right.createdAt || '') - Date.parse(left.createdAt || '')
@@ -834,6 +848,17 @@ const sftpShowHiddenFilesOptions = computed(() => [
   { value: 'inherit', label: t('shell.hostEditor.sftpHidden.inherit') },
   { value: 'enabled', label: t('shell.hostEditor.sftpHidden.enabled') },
   { value: 'disabled', label: t('shell.hostEditor.sftpHidden.disabled') },
+])
+
+const sftpSudoPasswordSourceOptions = computed(() => [
+  {
+    value: 'hostLogin',
+    label: t('shell.hostEditor.sftpSudo.passwordSourceHostLogin'),
+  },
+  {
+    value: 'credential',
+    label: t('shell.hostEditor.sftpSudo.passwordSourceCredential'),
+  },
 ])
 
 const directoryFollowOptions = computed(() => [
@@ -2036,6 +2061,86 @@ function updateAddress(value: unknown): void {
                           :placeholder="t('shell.hostEditor.sftpDirectory.placeholder')"
                           @update:model-value="(value) => updateDraft({ sftpDefaultDirectory: String(value) })"
                         />
+                      </div>
+                      <label v-if="sshHost" class="settings-toggle-row mt-3" :class="{ 'opacity-50': networkDevice }">
+                        <span>
+                          <strong>{{ t('shell.hostEditor.sftpSudo.title') }}</strong>
+                          <small class="text-xs">{{ t('shell.hostEditor.sftpSudo.help') }}</small>
+                        </span>
+                        <QtermSwitch
+                          :model-value="props.draft.sftpSudoEnabled ?? false"
+                          :disabled="networkDevice"
+                          :aria-label="t('shell.hostEditor.sftpSudo.title')"
+                          @update:model-value="(value: boolean) => updateDraft({ sftpSudoEnabled: value })"
+                        />
+                      </label>
+                      <div
+                        v-if="sshHost && props.draft.sftpSudoEnabled"
+                        class="mt-3 min-w-0 grid gap-3"
+                        :class="networkDevice ? 'pointer-events-none opacity-50' : ''"
+                      >
+                        <div class="form-field min-w-0 grid gap-[6px] text-qt-muted">
+                          <Label for="host-sftp-sudo-user">{{ t('shell.hostEditor.sftpSudo.user') }}</Label>
+                          <QtermInput
+                            id="host-sftp-sudo-user"
+                            :model-value="props.draft.sftpSudoUser || 'root'"
+                            name="sftpSudoUser"
+                            autocomplete="off"
+                            autocorrect="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            :placeholder="t('shell.hostEditor.sftpSudo.userPlaceholder')"
+                            :disabled="networkDevice"
+                            @update:model-value="(value) => updateDraft({ sftpSudoUser: String(value) })"
+                          />
+                        </div>
+                        <div class="form-field min-w-0 grid gap-[6px] text-qt-muted">
+                          <Label>{{ t('shell.hostEditor.sftpSudo.passwordSource') }}</Label>
+                          <SegmentedTabs
+                            :model-value="props.draft.sftpSudoPasswordSource || 'hostLogin'"
+                            :options="sftpSudoPasswordSourceOptions"
+                            :label="t('shell.hostEditor.sftpSudo.passwordSource')"
+                            @update:model-value="(value) => updateDraft({ sftpSudoPasswordSource: String(value) })"
+                          />
+                        </div>
+                        <div
+                          v-if="props.draft.sftpSudoPasswordSource === 'credential'"
+                          class="form-field min-w-0 grid gap-[6px] text-qt-muted"
+                        >
+                          <Label for="host-sftp-sudo-credential">{{ t('shell.hostEditor.sftpSudo.credential') }}</Label>
+                          <QtermCombobox
+                            id="host-sftp-sudo-credential"
+                            class="min-w-0 w-full"
+                            :model-value="props.draft.sftpSudoCredentialId || ''"
+                            :options="sftpSudoCredentialOptions"
+                            :disabled="
+                              networkDevice || props.credentialsLoading || props.vaultStatus?.state !== 'unlocked'
+                            "
+                            :placeholder="t('shell.hostEditor.sftpSudo.credentialPlaceholder')"
+                            :aria-label="t('shell.hostEditor.sftpSudo.credential')"
+                            :empty-text="t('settings.credentials.empty.matching')"
+                            @update:model-value="(value) => updateDraft({ sftpSudoCredentialId: String(value) })"
+                          />
+                        </div>
+                        <div class="form-field min-w-0 grid gap-[6px] text-qt-muted">
+                          <Label for="host-sftp-sudo-server-path">{{
+                            t('shell.hostEditor.sftpSudo.serverPath')
+                          }}</Label>
+                          <QtermInput
+                            id="host-sftp-sudo-server-path"
+                            :model-value="props.draft.sftpSudoServerPath || ''"
+                            name="sftpSudoServerPath"
+                            autocomplete="off"
+                            autocorrect="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            :placeholder="t('shell.hostEditor.sftpSudo.serverPathPlaceholder')"
+                            :disabled="networkDevice"
+                            @update:model-value="(value) => updateDraft({ sftpSudoServerPath: String(value) })"
+                          />
+                          <small class="text-xs">{{ t('shell.hostEditor.sftpSudo.serverPathHelp') }}</small>
+                        </div>
+                        <QtermHint>{{ t('shell.hostEditor.sftpSudo.reconnectHint') }}</QtermHint>
                       </div>
                       <div class="form-field mt-3 min-w-0 grid gap-[6px] text-qt-muted">
                         <Label for="host-post-login">{{ t('shell.hostEditor.terminal.postLoginCommand') }}</Label>

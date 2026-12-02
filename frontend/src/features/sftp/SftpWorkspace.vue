@@ -62,6 +62,7 @@ type DeletePending = {
 
   localToken: string | null
   sessionId: string | null
+  sudoUser: string | null
   directory: string
   generation: number
   targets: DeleteTarget[]
@@ -228,6 +229,7 @@ function paneTitle(pane: SftpWorkspacePaneState): string {
 function paneStatus(pane: SftpWorkspacePaneState): string {
   if (pane.kind === 'local') return t('sftp.ui.connected')
   if (pane.connecting) return t('sftp.ui.connecting')
+  if (pane.remoteSudoUser) return t('sftp.ui.sudoIdentity', { user: pane.remoteSudoUser })
   return pane.selectedSessionId ? t('sftp.ui.connected') : t('sftp.ui.disconnected')
 }
 function paneUnavailableTitle(pane: SftpWorkspacePaneState): string {
@@ -483,6 +485,7 @@ function requestDelete(pane: SftpWorkspacePaneState, targets: DeleteTarget[]): v
     kind: pane.kind,
     localToken: localDirectory?.token ?? null,
     sessionId,
+    sudoUser: pane.kind === 'remote' ? pane.remoteSudoUser : null,
     directory: pane.kind === 'remote' ? pane.remoteDirectory : (localDirectory?.displayPath ?? ''),
     generation: pane.generation,
     targets,
@@ -599,6 +602,7 @@ async function loadRemote(pane: SftpWorkspacePaneState, dir = '/', sessionId = p
   pane.remoteError = ''
   try {
     const result = await props.gateway.listRemoteDirectory(sessionId, dir)
+    const sudoUser = pane.remoteSudoUser ?? (await props.gateway.getSudoUser?.(sessionId)) ?? ''
     if (
       pane.disposed ||
       gen !== pane.generation ||
@@ -610,6 +614,7 @@ async function loadRemote(pane: SftpWorkspacePaneState, dir = '/', sessionId = p
 
     if (pane.remoteDirectory !== resolvedDirectory) pane.remoteSelectedPaths = []
     pane.remoteDirectory = resolvedDirectory
+    pane.remoteSudoUser = sudoUser
     pane.pathDraft = resolvedDirectory
     pane.remoteEntries = result
   } catch (e) {
@@ -627,6 +632,7 @@ async function closePane(pane: SftpWorkspacePaneState) {
   pane.selectedHostId = null
   pane.remoteEntries = []
   pane.remoteDirectory = '/'
+  pane.remoteSudoUser = null
   pane.remoteSelectedPaths = []
   pane.remoteDirectoryFollow = false
   pane.localSelectedNames = []
@@ -932,6 +938,7 @@ onBeforeUnmount(() => {
           :drop-session-id="left.selectedSessionId ?? undefined"
           :drop-directory="left.remoteDirectory"
           :session-id="left.selectedSessionId ?? ''"
+          :archive-download-available="!left.remoteSudoUser"
           :can-go-up="left.remoteDirectory !== '/'"
           :show-hidden="left.remoteShowHidden"
           :selected-keys="left.remoteSelectedPaths"
@@ -1122,6 +1129,7 @@ onBeforeUnmount(() => {
           :drop-session-id="right.selectedSessionId ?? undefined"
           :drop-directory="right.remoteDirectory"
           :session-id="right.selectedSessionId ?? ''"
+          :archive-download-available="!right.remoteSudoUser"
           :can-go-up="right.remoteDirectory !== '/'"
           :show-hidden="right.remoteShowHidden"
           :selected-keys="right.remoteSelectedPaths"
@@ -1222,7 +1230,11 @@ onBeforeUnmount(() => {
       :loading="deletePending?.busy ?? false"
       @close="cancelDelete()"
       @confirm="confirmDelete()"
-    />
+    >
+      <QtermFormMessage v-if="deletePending?.sudoUser">
+        {{ t('sftp.ui.sudoIdentity', { user: deletePending.sudoUser }) }}
+      </QtermFormMessage>
+    </DeleteConfirmDialog>
     <QtermDialog
       :open="nameDialog.open"
       @update:open="(open) => !open && !nameDialog.saving && (nameDialog.open = false)"

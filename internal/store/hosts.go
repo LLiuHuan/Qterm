@@ -21,6 +21,7 @@ func (s *Store) ListHosts(ctx context.Context) ([]model.Host, error) {
 		       h.ssh_keep_alive, h.latency_detection, h.auto_detect_os_icon, h.directory_follow, h.password_source,
 		       h.ssh_two_factor_enabled, h.ssh_otp_entry_id, h.ssh_otp_auto_fill,
 		       h.sftp_show_hidden_files, h.sftp_default_directory,
+		       h.sftp_sudo_enabled, h.sftp_sudo_user, h.sftp_sudo_password_source, h.sftp_sudo_credential_id, h.sftp_sudo_server_path,
 		       h.backspace_mode, h.encoding, h.connect_timeout_seconds, h.post_login_command, h.environment_variables,
 		       h.x11_forwarding, h.x11_trusted, h.rdp_display_mode, h.rdp_width, h.rdp_height, h.post_login_command_delay_seconds,
 		       h.rdp_clipboard_mode, h.rdp_clipboard_content, h.tags,
@@ -89,6 +90,11 @@ func (s *Store) ListHosts(ctx context.Context) ([]model.Host, error) {
 			&host.SSHOTPAutoFill,
 			&host.SFTPShowHiddenFiles,
 			&host.SFTPDefaultDirectory,
+			&host.SFTPSudoEnabled,
+			&host.SFTPSudoUser,
+			&host.SFTPSudoPasswordSource,
+			&host.SFTPSudoCredentialID,
+			&host.SFTPSudoServerPath,
 			&host.BackspaceMode,
 			&host.Encoding,
 			&host.ConnectTimeoutSeconds,
@@ -148,6 +154,9 @@ func (s *Store) ListHosts(ctx context.Context) ([]model.Host, error) {
 		if err := s.openHostPayload(host.ID, payload, &host); err != nil {
 			return nil, err
 		}
+		if err := normalizeSFTPSudoFields(&host); err != nil {
+			return nil, err
+		}
 		normalizeSSHOTPSettings(&host)
 		host.CreatedAt, err = parseTime(createdAt)
 		if err != nil {
@@ -172,6 +181,7 @@ func (s *Store) GetHost(ctx context.Context, id string) (model.Host, error) {
 		       h.ssh_keep_alive, h.latency_detection, h.auto_detect_os_icon, h.directory_follow, h.password_source,
 		       h.ssh_two_factor_enabled, h.ssh_otp_entry_id, h.ssh_otp_auto_fill,
 		       h.sftp_show_hidden_files, h.sftp_default_directory,
+		       h.sftp_sudo_enabled, h.sftp_sudo_user, h.sftp_sudo_password_source, h.sftp_sudo_credential_id, h.sftp_sudo_server_path,
 		       h.backspace_mode, h.encoding, h.connect_timeout_seconds, h.post_login_command, h.environment_variables,
 		       h.x11_forwarding, h.x11_trusted, h.rdp_display_mode, h.rdp_width, h.rdp_height, h.post_login_command_delay_seconds,
 		       h.rdp_clipboard_mode, h.rdp_clipboard_content, h.tags,
@@ -230,6 +240,11 @@ func (s *Store) GetHost(ctx context.Context, id string) (model.Host, error) {
 		&host.SSHOTPAutoFill,
 		&host.SFTPShowHiddenFiles,
 		&host.SFTPDefaultDirectory,
+		&host.SFTPSudoEnabled,
+		&host.SFTPSudoUser,
+		&host.SFTPSudoPasswordSource,
+		&host.SFTPSudoCredentialID,
+		&host.SFTPSudoServerPath,
 		&host.BackspaceMode,
 		&host.Encoding,
 		&host.ConnectTimeoutSeconds,
@@ -289,6 +304,9 @@ func (s *Store) GetHost(ctx context.Context, id string) (model.Host, error) {
 		return model.Host{}, err
 	}
 	if err := s.openHostPayload(host.ID, payload, &host); err != nil {
+		return model.Host{}, err
+	}
+	if err := normalizeSFTPSudoFields(&host); err != nil {
 		return model.Host{}, err
 	}
 	normalizeSSHOTPSettings(&host)
@@ -444,6 +462,9 @@ func (s *Store) CreateHostWithPasswords(ctx context.Context, host model.Host, gr
 		host.DirectoryFollow = "inherit"
 	}
 	host.SFTPShowHiddenFiles = normalizeShowHiddenFiles(host.SFTPShowHiddenFiles)
+	if err := normalizeSFTPSudoFields(&host); err != nil {
+		return model.Host{}, err
+	}
 	normalizeSSHOTPSettings(&host)
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -490,6 +511,7 @@ func (s *Store) CreateHostWithPasswords(ctx context.Context, host model.Host, gr
 			ssh_keep_alive, latency_detection, auto_detect_os_icon, directory_follow, password_source,
 			ssh_two_factor_enabled, ssh_otp_entry_id, ssh_otp_auto_fill,
 			sftp_show_hidden_files, sftp_default_directory,
+			sftp_sudo_enabled, sftp_sudo_user, sftp_sudo_password_source, sftp_sudo_credential_id, sftp_sudo_server_path,
 			backspace_mode, encoding, connect_timeout_seconds, post_login_command, environment_variables,
 			x11_forwarding, x11_trusted, rdp_display_mode, rdp_width, rdp_height, post_login_command_delay_seconds,
 			rdp_clipboard_mode, rdp_clipboard_content, tags,
@@ -503,6 +525,7 @@ func (s *Store) CreateHostWithPasswords(ctx context.Context, host model.Host, gr
 			?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''),
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+			?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?
@@ -528,6 +551,7 @@ func (s *Store) CreateHostWithPasswords(ctx context.Context, host model.Host, gr
 		host.SSHKeepAlive, host.LatencyDetection, host.AutoDetectOSIcon, host.DirectoryFollow, host.PasswordSource,
 		host.SSHTwoFactorEnabled, host.SSHOTPEntryID, host.SSHOTPAutoFill,
 		normalizeShowHiddenFiles(host.SFTPShowHiddenFiles), host.SFTPDefaultDirectory,
+		host.SFTPSudoEnabled, host.SFTPSudoUser, host.SFTPSudoPasswordSource, host.SFTPSudoCredentialID, host.SFTPSudoServerPath,
 		normalizeBackspaceMode(host.BackspaceMode), normalizeEncoding(host.Encoding),
 		normalizeConnectTimeout(host.ConnectTimeoutSeconds), host.PostLoginCommand,
 		normalizeEnvironmentVariablesJSON(host.EnvironmentVariables), host.X11Forwarding, host.X11Trusted, normalizeRdpDisplayMode(host.RdpDisplayMode), normalizeRdpWidth(host.RdpWidth), normalizeRdpHeight(host.RdpHeight), normalizePostLoginDelay(host.PostLoginCommandDelaySeconds),
@@ -609,6 +633,9 @@ func (s *Store) UpdateHostWithPasswords(ctx context.Context, host model.Host, gr
 		host.DirectoryFollow = "inherit"
 	}
 	host.SFTPShowHiddenFiles = normalizeShowHiddenFiles(host.SFTPShowHiddenFiles)
+	if err := normalizeSFTPSudoFields(&host); err != nil {
+		return model.Host{}, err
+	}
 	normalizeSSHOTPSettings(&host)
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -680,6 +707,7 @@ func (s *Store) UpdateHostWithPasswords(ctx context.Context, host model.Host, gr
 		    ssh_keep_alive = ?, latency_detection = ?, auto_detect_os_icon = ?, directory_follow = ?, password_source = ?,
 		    ssh_two_factor_enabled = ?, ssh_otp_entry_id = ?, ssh_otp_auto_fill = ?,
 		    sftp_show_hidden_files = ?, sftp_default_directory = ?,
+		    sftp_sudo_enabled = ?, sftp_sudo_user = ?, sftp_sudo_password_source = ?, sftp_sudo_credential_id = ?, sftp_sudo_server_path = ?,
 		    backspace_mode = ?, encoding = ?, connect_timeout_seconds = ?, post_login_command = ?, environment_variables = ?,
 		    x11_forwarding = ?, x11_trusted = ?, rdp_display_mode = ?, rdp_width = ?, rdp_height = ?, post_login_command_delay_seconds = ?,
 		    rdp_clipboard_mode = ?, rdp_clipboard_content = ?, tags = ?,
@@ -713,6 +741,7 @@ func (s *Store) UpdateHostWithPasswords(ctx context.Context, host model.Host, gr
 		host.SSHKeepAlive, host.LatencyDetection, host.AutoDetectOSIcon, host.DirectoryFollow, host.PasswordSource,
 		host.SSHTwoFactorEnabled, host.SSHOTPEntryID, host.SSHOTPAutoFill,
 		normalizeShowHiddenFiles(host.SFTPShowHiddenFiles), host.SFTPDefaultDirectory,
+		host.SFTPSudoEnabled, host.SFTPSudoUser, host.SFTPSudoPasswordSource, host.SFTPSudoCredentialID, host.SFTPSudoServerPath,
 		normalizeBackspaceMode(host.BackspaceMode), normalizeEncoding(host.Encoding),
 		normalizeConnectTimeout(host.ConnectTimeoutSeconds), host.PostLoginCommand,
 		normalizeEnvironmentVariablesJSON(host.EnvironmentVariables), host.X11Forwarding, host.X11Trusted, normalizeRdpDisplayMode(host.RdpDisplayMode), normalizeRdpWidth(host.RdpWidth), normalizeRdpHeight(host.RdpHeight), normalizePostLoginDelay(host.PostLoginCommandDelaySeconds),
@@ -759,8 +788,12 @@ func (s *Store) UpdateHostWithPasswords(ctx context.Context, host model.Host, gr
 }
 
 func (s *Store) CountHostsByCredentialID(ctx context.Context, credentialID string) (int, error) {
+	credentialID = strings.TrimSpace(credentialID)
+	if credentialID == "" {
+		return 0, nil
+	}
 	if s.codec != nil {
-		rows, err := s.db.QueryContext(ctx, `SELECT id, encrypted_payload FROM hosts WHERE encrypted_payload IS NOT NULL`)
+		rows, err := s.db.QueryContext(ctx, `SELECT id, encrypted_payload, sftp_sudo_credential_id FROM hosts WHERE encrypted_payload IS NOT NULL OR sftp_sudo_credential_id = ?`, credentialID)
 		if err != nil {
 			return 0, fmt.Errorf("query encrypted hosts by credential ID: %w", err)
 		}
@@ -769,14 +802,15 @@ func (s *Store) CountHostsByCredentialID(ctx context.Context, credentialID strin
 		for rows.Next() {
 			var id string
 			var payload []byte
-			if err := rows.Scan(&id, &payload); err != nil {
+			var sftpSudoCredentialID string
+			if err := rows.Scan(&id, &payload, &sftpSudoCredentialID); err != nil {
 				return 0, fmt.Errorf("scan encrypted host by credential ID: %w", err)
 			}
 			var host model.Host
 			if err := s.openHostPayload(id, payload, &host); err != nil {
 				return 0, err
 			}
-			if host.CredentialID == credentialID {
+			if host.CredentialID == credentialID || sftpSudoCredentialID == credentialID {
 				count++
 			}
 		}
@@ -788,7 +822,8 @@ func (s *Store) CountHostsByCredentialID(ctx context.Context, credentialID strin
 	var count int
 	if err := s.db.QueryRowContext(
 		ctx,
-		`SELECT COUNT(*) FROM hosts WHERE credential_id = ?`,
+		`SELECT COUNT(*) FROM hosts WHERE credential_id = ? OR sftp_sudo_credential_id = ?`,
+		credentialID,
 		credentialID,
 	).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count hosts by credential ID: %w", err)
@@ -1080,4 +1115,25 @@ func normalizeSSHOTPSettings(host *model.Host) {
 	if host.SSHOTPEntryID == "" {
 		host.SSHOTPAutoFill = false
 	}
+}
+
+func normalizeSFTPSudoFields(host *model.Host) error {
+	if host == nil {
+		return nil
+	}
+	user, source, credentialID, serverPath, err := model.NormalizeSFTPSudoSettings(
+		host.SFTPSudoEnabled,
+		host.SFTPSudoUser,
+		host.SFTPSudoPasswordSource,
+		host.SFTPSudoCredentialID,
+		host.SFTPSudoServerPath,
+	)
+	if err != nil {
+		return err
+	}
+	host.SFTPSudoUser = user
+	host.SFTPSudoPasswordSource = source
+	host.SFTPSudoCredentialID = credentialID
+	host.SFTPSudoServerPath = serverPath
+	return nil
 }

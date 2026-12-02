@@ -117,6 +117,20 @@ func (c *Connection) RemoveRemoteTree(ctx context.Context, remotePath string) er
 	if c == nil || c.client == nil {
 		return errors.New("SSH connection is not ready")
 	}
+	if elevation := c.sftpElevationConfig(); elevation.enabled() {
+		return runElevatedRemoteCommand(
+			ctx,
+			c.client,
+			elevation,
+			command,
+			remoteRemoveTimeout,
+			remoteCommandRemoveTree,
+			remoteCommandAvailability{
+				unavailable: ErrRemoteRemoveUnavailable,
+				notFound:    rmNotFound,
+			},
+		)
+	}
 	return runFixedRemoteCommandWithAvailability(
 		ctx,
 		sshCommandExecutor{client: c.client},

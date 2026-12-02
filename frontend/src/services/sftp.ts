@@ -204,6 +204,7 @@ export interface SftpGateway {
   ): Promise<RemoteDirectoryTransferResult>
 
   openConnection?(hostId: string): Promise<string>
+  getSudoUser?(sessionId: string): Promise<string>
 
   closeConnection?(sessionId: string): Promise<void>
 }
@@ -568,6 +569,11 @@ class WailsSftpGateway implements SftpGateway {
   async closeConnection(sessionId: string): Promise<void> {
     const { CloseSession } = await import('../../bindings/changeme/internal/app/service')
     await CloseSession(sessionId)
+  }
+
+  async getSudoUser(sessionId: string): Promise<string> {
+    const { GetSession } = await import('../../bindings/changeme/internal/app/service')
+    return (await GetSession(sessionId)).sftpSudoUser ?? ''
   }
 }
 

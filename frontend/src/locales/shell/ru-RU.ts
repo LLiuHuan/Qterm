@@ -1456,6 +1456,23 @@ export const shellUiRu: Record<string, string> = {
   'shell.hostEditor.sftpDirectory.help':
     'Укажите абсолютный путь на удалённом хосте: панель SFTP для этого хоста будет открываться в этом каталоге. Если оставить поле пустым, используется последний открытый каталог.',
   'shell.hostEditor.sftpDirectory.placeholder': 'Например: /var/log',
+  'shell.hostEditor.sftpSudo.title': 'Sudo для SFTP',
+  'shell.hostEditor.sftpSudo.help':
+    'Запускает подсистему SFTP от имени выбранного пользователя через sudo. После изменения переподключитесь.',
+  'shell.hostEditor.sftpSudo.user': 'Целевой пользователь',
+  'shell.hostEditor.sftpSudo.userPlaceholder': 'root',
+  'shell.hostEditor.sftpSudo.passwordSource': 'Источник пароля sudo',
+  'shell.hostEditor.sftpSudo.passwordSourceHostLogin': 'Сохранённый пароль входа на хост',
+  'shell.hostEditor.sftpSudo.passwordSourceCredential': 'Сохранённая учётная запись с паролем',
+  'shell.hostEditor.sftpSudo.credential': 'Учётная запись с паролем',
+  'shell.hostEditor.sftpSudo.credentialPlaceholder': 'Выберите учётную запись с паролем',
+  'shell.hostEditor.sftpSudo.credentialRequired': 'Выберите учётную запись с паролем для SFTP sudo.',
+  'shell.hostEditor.sftpSudo.serverPath': 'Путь к sftp-server',
+  'shell.hostEditor.sftpSudo.serverPathPlaceholder': 'Оставьте пустым для автоопределения',
+  'shell.hostEditor.sftpSudo.serverPathHelp':
+    'Укажите абсолютный путь. Если оставить поле пустым, будут проверены распространённые пути OpenSSH.',
+  'shell.hostEditor.sftpSudo.serverPathAbsolute': 'Путь к sftp-server должен быть абсолютным.',
+  'shell.hostEditor.sftpSudo.reconnectHint': 'Переподключитесь, чтобы изменения SFTP sudo вступили в силу.',
   'shell.hostEditor.x11.forwarding': 'Перенаправление X11',
   'shell.hostEditor.x11.forwardingHelp':
     'Разрешает удалённым графическим программам отображаться через SSH на локальном X-сервере.',

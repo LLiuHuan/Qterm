@@ -34,7 +34,7 @@ func (s *HostService) CreateHost(input model.HostInput) (model.Host, error) {
 			return model.Host{}, err
 		}
 	}
-	unlockCredentialLink, err := s.lockCredentialLink(context.Background(), host.CredentialID)
+	unlockCredentialLink, err := s.lockCredentialLinks(context.Background(), host.CredentialID, sftpSudoCredentialID(host))
 	if err != nil {
 		return model.Host{}, err
 	}
@@ -100,7 +100,7 @@ func (s *HostService) UpdateHost(id string, input model.HostInput) (model.Host, 
 		}
 	}
 
-	unlockCredentialLink, err := s.lockCredentialLinkForUpdate(context.Background(), id, host.CredentialID)
+	unlockCredentialLink, err := s.lockCredentialLinksForUpdate(context.Background(), id, host.CredentialID, sftpSudoCredentialID(host))
 	if err != nil {
 		return model.Host{}, err
 	}
@@ -176,6 +176,13 @@ func hostUsesInlineProxy(host model.Host) bool {
 		return false
 	}
 	return strings.TrimSpace(*host.ProxyMode) != "" && strings.TrimSpace(*host.ProxyMode) != model.ProxyModeNone
+}
+
+func sftpSudoCredentialID(host model.Host) string {
+	if host.SFTPSudoPasswordSource != model.SFTPSudoPasswordSourceCredential {
+		return ""
+	}
+	return strings.TrimSpace(host.SFTPSudoCredentialID)
 }
 
 func (s *HostService) DuplicateHost(id, name string) (model.Host, error) {

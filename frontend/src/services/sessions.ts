@@ -37,6 +37,7 @@ export interface SessionRecord {
   createdAt: string
   updatedAt: string
   latencyMs?: number | null
+  sftpSudoUser?: string
 
   attachEpoch?: number
 

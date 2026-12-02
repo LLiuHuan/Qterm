@@ -130,6 +130,7 @@ const props = withDefaults(
     contextKind?: 'local' | 'remote'
 
     operationsDisabled?: boolean
+    archiveDownloadAvailable?: boolean
 
     hideModifiedColumn?: boolean
   }>(),
@@ -145,6 +146,7 @@ const props = withDefaults(
     sessionId: '',
     contextKind: 'local',
     operationsDisabled: false,
+    archiveDownloadAvailable: true,
     hideModifiedColumn: false,
   },
 )
@@ -1071,7 +1073,7 @@ function onPaneDrop(event: DragEvent): void {
             </ContextMenuItem>
 
             <ContextMenuItem
-              v-if="contextKind === 'remote' && contextEntry.type === 'directory'"
+              v-if="contextKind === 'remote' && contextEntry.type === 'directory' && props.archiveDownloadAvailable"
               :disabled="!available || operationsDisabled"
               data-sftp-archive-download
               @select="emitEntryAction('archiveDownload')"

@@ -69,6 +69,8 @@ type Session struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 	LatencyMS *int64    `json:"latencyMs"`
 
+	SFTPSudoUser string `json:"sftpSudoUser,omitempty"`
+
 	AttachEpoch uint64 `json:"attachEpoch"`
 
 	CloseReason string `json:"closeReason,omitempty"`

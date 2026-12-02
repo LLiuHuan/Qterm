@@ -1476,6 +1476,23 @@ export const shellUiFr: Record<string, string> = {
   'shell.hostEditor.sftpDirectory.help':
     'Saisissez le chemin absolu sur l’hôte distant ; le panneau SFTP de cet hôte s’ouvre à cet emplacement. Laissez vide pour reprendre le dernier répertoire consulté.',
   'shell.hostEditor.sftpDirectory.placeholder': 'Par exemple : /var/log',
+  'shell.hostEditor.sftpSudo.title': 'Sudo SFTP',
+  'shell.hostEditor.sftpSudo.help':
+    'Exécute le sous-système SFTP avec sudo pour l’utilisateur cible. Reconnectez-vous après toute modification.',
+  'shell.hostEditor.sftpSudo.user': 'Utilisateur cible',
+  'shell.hostEditor.sftpSudo.userPlaceholder': 'root',
+  'shell.hostEditor.sftpSudo.passwordSource': 'Source du mot de passe sudo',
+  'shell.hostEditor.sftpSudo.passwordSourceHostLogin': 'Mot de passe enregistré de connexion à l’hôte',
+  'shell.hostEditor.sftpSudo.passwordSourceCredential': 'Identifiant enregistré avec mot de passe',
+  'shell.hostEditor.sftpSudo.credential': 'Identifiant avec mot de passe',
+  'shell.hostEditor.sftpSudo.credentialPlaceholder': 'Sélectionner un identifiant avec mot de passe',
+  'shell.hostEditor.sftpSudo.credentialRequired': 'Sélectionnez un identifiant avec mot de passe pour le sudo SFTP.',
+  'shell.hostEditor.sftpSudo.serverPath': 'Chemin de sftp-server',
+  'shell.hostEditor.sftpSudo.serverPathPlaceholder': 'Laisser vide pour détecter automatiquement',
+  'shell.hostEditor.sftpSudo.serverPathHelp':
+    'Utilisez un chemin absolu. Laissez vide pour rechercher les chemins OpenSSH courants.',
+  'shell.hostEditor.sftpSudo.serverPathAbsolute': 'Le chemin de sftp-server doit être absolu.',
+  'shell.hostEditor.sftpSudo.reconnectHint': 'Reconnectez-vous pour appliquer les changements du sudo SFTP.',
   'shell.hostEditor.x11.forwarding': 'Redirection X11',
   'shell.hostEditor.x11.forwardingHelp':
     'Autorise les programmes graphiques distants à s’afficher sur le serveur X local via SSH.',

@@ -37,6 +37,13 @@ func (s *Service) RemoveSFTPEntryElevated(sessionID string, path string, passwor
 	if s == nil || s.sftp == nil {
 		return publicError(errno.New(errno.CodeStoreFailed, "error.serviceNotReady", ""))
 	}
+
+	if s.sessions != nil {
+		snapshot, err := s.sessions.GetSession(context.Background(), sessionID)
+		if err == nil && snapshot.SFTPSudoUser != "" {
+			return publicError(errno.New(errno.CodeInvalidArg, "sftp.elevated_unsupported", ""))
+		}
+	}
 	if strings.TrimSpace(password) != "" {
 		return publicError(s.sftp.RemoveEntryElevatedWithPassword(context.Background(), sessionID, path, password))
 	}

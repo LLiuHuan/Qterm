@@ -256,6 +256,7 @@ export function useSessionState(options: SessionStateOptions) {
       streamToken: opened.streamToken,
       streamState: 'idle',
       error: '',
+      sftpSudoUser: opened.session.sftpSudoUser,
       attachEpoch: opened.session.attachEpoch ?? 0,
     }
     sessions.value.push(session)
@@ -320,6 +321,7 @@ export function useSessionState(options: SessionStateOptions) {
         streamToken: opened.streamToken,
         streamState: 'idle',
         error: '',
+        sftpSudoUser: opened.session.sftpSudoUser,
         attachEpoch: opened.session.attachEpoch ?? 0,
       }
       sessions.value.push(session)
@@ -561,6 +563,7 @@ export function useSessionState(options: SessionStateOptions) {
       session.streamToken = opened.streamToken
       session.streamState = 'idle'
       session.latencyMs = null
+      session.sftpSudoUser = opened.session.sftpSudoUser
       session.error = ''
 
       session.attachEpoch = opened.session.attachEpoch ?? 0
@@ -647,6 +650,7 @@ export function useSessionState(options: SessionStateOptions) {
       if (terminalTabState && snapshot.state !== 'hostKeyPending') return
       tab.state = snapshot.state
       tab.latencyMs = snapshot.latencyMs ?? null
+      tab.sftpSudoUser = snapshot.sftpSudoUser
 
       tab.attachEpoch = snapshot.attachEpoch ?? tab.attachEpoch ?? 0
       if (snapshot.state === 'connected') {
@@ -826,6 +830,7 @@ export function useSessionState(options: SessionStateOptions) {
         tab.streamToken = result.streamToken
         tab.streamState = 'idle'
         tab.error = ''
+        tab.sftpSudoUser = result.session.sftpSudoUser
 
         tab.attachEpoch = result.session.attachEpoch ?? 0
         scheduleSessionPoll(pending.sessionId, 0)

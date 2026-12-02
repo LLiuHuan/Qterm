@@ -14,6 +14,14 @@ import (
 )
 
 func (s *Store) UseHostPassword(ctx context.Context, id string, use func([]byte) error) error {
+	return s.useHostPassword(ctx, id, nil, use)
+}
+
+func (s *Store) UseHostLoginPassword(ctx context.Context, host model.Host, use func([]byte) error) error {
+	return s.useHostPassword(ctx, host.ID, &host, use)
+}
+
+func (s *Store) useHostPassword(ctx context.Context, id string, target *model.Host, use func([]byte) error) error {
 	if s == nil || s.codec == nil || use == nil {
 		return model.ErrCredentialVaultLocked
 	}
@@ -24,15 +32,20 @@ func (s *Store) UseHostPassword(ctx context.Context, id string, use func([]byte)
 		}
 		return fmt.Errorf("read host password: %w", err)
 	}
-	password, err := s.openHostPassword(id, payload)
+	decoded, err := s.openHostPasswordPayload(id, payload)
 	clear(payload)
 	if err != nil {
 		return err
 	}
-	if password == "" {
+
+	if target != nil && (decoded.Address != target.Address || decoded.Port != target.Port ||
+		decoded.Username != target.Username || decoded.Protocol != target.Protocol) {
 		return ErrNotFound
 	}
-	secret := []byte(password)
+	if decoded.Password == "" {
+		return ErrNotFound
+	}
+	secret := []byte(decoded.Password)
 	defer clear(secret)
 	return use(secret)
 }
@@ -348,8 +361,13 @@ func (s *Store) openHostProxyPassword(id string, payload []byte) (string, error)
 }
 
 func (s *Store) openHostPasswords(id string, payload []byte) (string, string, error) {
+	decoded, err := s.openHostPasswordPayload(id, payload)
+	return decoded.Password, decoded.ProxyPassword, err
+}
+
+func (s *Store) openHostPasswordPayload(id string, payload []byte) (encryptedHostPayload, error) {
 	if s.codec == nil || len(payload) == 0 {
-		return "", "", nil
+		return encryptedHostPayload{}, nil
 	}
 	plaintext, err := s.codec.Open("host", id, payload)
 	if err != nil {
@@ -358,14 +376,14 @@ func (s *Store) openHostPasswords(id string, payload []byte) (string, string, er
 			"event", "store.host.decrypt_failed",
 			"kind", "host_password",
 			"error", err)
-		return "", "", fmt.Errorf("decrypt host password: %w", err)
+		return encryptedHostPayload{}, fmt.Errorf("decrypt host password: %w", err)
 	}
 	defer clear(plaintext)
 	var decoded encryptedHostPayload
 	if err := json.Unmarshal(plaintext, &decoded); err != nil {
-		return "", "", fmt.Errorf("decode host password: %w", err)
+		return encryptedHostPayload{}, fmt.Errorf("decode host password: %w", err)
 	}
-	return decoded.Password, decoded.ProxyPassword, nil
+	return decoded, nil
 }
 
 func (s *Store) UseHostProxyPassword(ctx context.Context, id string, use func([]byte) error) error {

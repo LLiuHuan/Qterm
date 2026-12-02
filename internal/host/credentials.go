@@ -15,32 +15,42 @@ func (s *HostService) lockCredentialLink(
 	ctx context.Context,
 	credentialID string,
 ) (func(), error) {
+	return s.lockCredentialLinks(ctx, credentialID)
+}
+
+func (s *HostService) lockCredentialLinks(
+	ctx context.Context,
+	credentialIDs ...string,
+) (func(), error) {
 	links, lookup := s.credentialLinkSnapshot()
+	ids := uniqueCredentialIDs(credentialIDs...)
 	if links == nil {
-		if credentialID == "" {
+		if len(ids) == 0 {
 			return func() {}, nil
 		}
 		return nil, errno.New(errno.CodeSessionClosed, "host.credential_not_ready", "")
 	}
 	links.RLock()
-	if credentialID == "" {
+	if len(ids) == 0 {
 		return links.RUnlock, nil
 	}
 	if lookup == nil {
 		links.RUnlock()
 		return nil, errno.New(errno.CodeSessionClosed, "host.credential_not_ready", "")
 	}
-	exists, err := lookup(ctx, credentialID)
-	if err != nil {
-		links.RUnlock()
-		if errors.Is(err, model.ErrCredentialVaultLocked) {
-			return nil, errno.New(errno.CodePermissionDenied, "host.credential_locked", "")
+	for _, credentialID := range ids {
+		exists, err := lookup(ctx, credentialID)
+		if err != nil {
+			links.RUnlock()
+			if errors.Is(err, model.ErrCredentialVaultLocked) {
+				return nil, errno.New(errno.CodePermissionDenied, "host.credential_locked", "")
+			}
+			return nil, errno.New(errno.CodeStoreFailed, "host.credential_check_failed", "")
 		}
-		return nil, errno.New(errno.CodeStoreFailed, "host.credential_check_failed", "")
-	}
-	if !exists {
-		links.RUnlock()
-		return nil, errno.New(errno.CodeNotFound, "credential.not_found", "")
+		if !exists {
+			links.RUnlock()
+			return nil, errno.New(errno.CodeNotFound, "credential.not_found", "")
+		}
 	}
 	return links.RUnlock, nil
 }
@@ -50,9 +60,18 @@ func (s *HostService) lockCredentialLinkForUpdate(
 	hostID string,
 	credentialID string,
 ) (func(), error) {
+	return s.lockCredentialLinksForUpdate(ctx, hostID, credentialID)
+}
+
+func (s *HostService) lockCredentialLinksForUpdate(
+	ctx context.Context,
+	hostID string,
+	credentialIDs ...string,
+) (func(), error) {
 	links, lookup := s.credentialLinkSnapshot()
+	ids := uniqueCredentialIDs(credentialIDs...)
 	if links == nil {
-		if credentialID != "" {
+		if len(ids) != 0 {
 			return nil, errno.New(errno.CodeSessionClosed, "host.credential_not_ready", "")
 		}
 		s.mu.RLock()
@@ -86,14 +105,15 @@ func (s *HostService) lockCredentialLinkForUpdate(
 		links.RUnlock()
 		return nil, errno.New(errno.CodeStoreFailed, "host.read_failed", "")
 	}
-	if credentialID == existing.CredentialID {
-		return links.RUnlock, nil
-	}
-	if credentialID != "" && lookup == nil {
-		links.RUnlock()
-		return nil, errno.New(errno.CodeSessionClosed, "host.credential_not_ready", "")
-	}
-	if credentialID != "" {
+	existingIDs := uniqueCredentialIDs(existing.CredentialID, existing.SFTPSudoCredentialID)
+	for _, credentialID := range ids {
+		if containsCredentialID(existingIDs, credentialID) {
+			continue
+		}
+		if lookup == nil {
+			links.RUnlock()
+			return nil, errno.New(errno.CodeSessionClosed, "host.credential_not_ready", "")
+		}
 		exists, lookupErr := lookup(ctx, credentialID)
 		if lookupErr != nil {
 			links.RUnlock()
@@ -108,6 +128,32 @@ func (s *HostService) lockCredentialLinkForUpdate(
 		}
 	}
 	return links.RUnlock, nil
+}
+
+func uniqueCredentialIDs(values ...string) []string {
+	ids := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		ids = append(ids, value)
+	}
+	return ids
+}
+
+func containsCredentialID(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *HostService) credentialLinkSnapshot() (*sync.RWMutex, func(context.Context, string) (bool, error)) {

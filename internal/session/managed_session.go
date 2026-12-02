@@ -121,6 +121,9 @@ func (s *managedSession) attach(connection SessionConnection, now time.Time) boo
 	if err != nil {
 		return false
 	}
+	if elevated, ok := connection.(interface{ sftpSudoUser() string }); ok {
+		next.SFTPSudoUser = elevated.sftpSudoUser()
+	}
 	s.connection = connection
 	s.snapshot = next
 	s.readyOnce.Do(func() { close(s.ready) })

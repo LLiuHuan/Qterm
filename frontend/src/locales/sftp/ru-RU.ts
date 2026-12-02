@@ -1,4 +1,5 @@
 export const sftpUiRu: Record<string, string> = {
+  'sftp.ui.sudoIdentity': 'Действия от имени {user}',
   'sftp.ui.cancel': 'Отмена',
   'sftp.ui.save': 'Сохранить',
   'sftp.ui.retry': 'Повторить',

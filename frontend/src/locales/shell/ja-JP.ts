@@ -1449,6 +1449,22 @@ export const shellUiJa: Record<string, string> = {
   'shell.hostEditor.sftpDirectory.help':
     'リモートの絶対パスを入力します。このホストの SFTP パネルはこのディレクトリから表示され、空欄の場合は前回アクセスしたディレクトリを引き継ぎます。',
   'shell.hostEditor.sftpDirectory.placeholder': '例：/var/log',
+  'shell.hostEditor.sftpSudo.title': 'SFTP sudo',
+  'shell.hostEditor.sftpSudo.help':
+    'sudo を使って対象ユーザーとして SFTP サブシステムを実行します。変更後は再接続してください。',
+  'shell.hostEditor.sftpSudo.user': '対象ユーザー',
+  'shell.hostEditor.sftpSudo.userPlaceholder': 'root',
+  'shell.hostEditor.sftpSudo.passwordSource': 'sudo パスワードの取得元',
+  'shell.hostEditor.sftpSudo.passwordSourceHostLogin': '保存済みホストログインパスワードを使用',
+  'shell.hostEditor.sftpSudo.passwordSourceCredential': '既存のパスワード資格情報を選択',
+  'shell.hostEditor.sftpSudo.credential': 'パスワード資格情報',
+  'shell.hostEditor.sftpSudo.credentialPlaceholder': 'パスワード資格情報を選択',
+  'shell.hostEditor.sftpSudo.credentialRequired': 'SFTP sudo のパスワード資格情報を選択してください。',
+  'shell.hostEditor.sftpSudo.serverPath': 'sftp-server のパス',
+  'shell.hostEditor.sftpSudo.serverPathPlaceholder': '空欄で自動検出',
+  'shell.hostEditor.sftpSudo.serverPathHelp': '絶対パスを入力します。空欄の場合は一般的な OpenSSH のパスを検出します。',
+  'shell.hostEditor.sftpSudo.serverPathAbsolute': 'sftp-server のパスは絶対パスで指定してください。',
+  'shell.hostEditor.sftpSudo.reconnectHint': 'SFTP sudo の変更を反映するには再接続してください。',
   'shell.hostEditor.x11.forwarding': 'X11 転送',
   'shell.hostEditor.x11.forwardingHelp':
     'リモートのグラフィカルアプリケーションを SSH 経由でローカルの X サーバーに表示できるようにします。',

@@ -1025,6 +1025,7 @@ function handleAssetsImported(): void {
         :directory-follow-enabled="props.activeHost?.directoryFollow === 'enabled'"
         :show-hidden-files="props.activeHost?.sftpShowHiddenFiles || 'inherit'"
         :default-directory="props.activeHost?.sftpDefaultDirectory || ''"
+        :sudo-user="props.activeSession?.sftpSudoUser"
         hide-modified-column
       />
 

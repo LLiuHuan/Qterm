@@ -24,7 +24,7 @@ func (c *productionSessionConnection) RemoveRemoteTree(ctx context.Context, remo
 	if c == nil || c.connection == nil {
 		return ErrSessionNotConnected
 	}
-	return c.connection.RemoveRemoteTree(ctx, remotePath)
+	return sftpElevationError(c.connection.RemoveRemoteTree(ctx, remotePath))
 }
 
 func (m *SessionManager) RemoveRemoteTree(ctx context.Context, sessionID, remotePath string) error {

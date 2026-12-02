@@ -32,6 +32,9 @@ func (c *productionSessionConnection) ExtractRemoteArchive(
 	if c == nil || c.connection == nil {
 		return ErrSessionNotConnected
 	}
+	if c.sftpSudoUser() != "" {
+		return ErrRemoteTarUnavailable
+	}
 	return c.connection.ExtractRemoteArchive(ctx, archivePath, targetDirectory)
 }
 
@@ -43,12 +46,19 @@ func (c *productionSessionConnection) CreateRemoteArchive(
 	if c == nil || c.connection == nil {
 		return ErrSessionNotConnected
 	}
+	if c.sftpSudoUser() != "" {
+		return ErrRemoteTarUnavailable
+	}
 	return c.connection.CreateRemoteArchive(ctx, archivePath, sourceDirectory)
 }
 
 func (c *productionSessionConnection) ProbeRemoteTar(ctx context.Context) error {
 	if c == nil || c.connection == nil {
 		return ErrSessionNotConnected
+	}
+
+	if c.sftpSudoUser() != "" {
+		return ErrRemoteTarUnavailable
 	}
 	return c.connection.ProbeRemoteTar(ctx)
 }

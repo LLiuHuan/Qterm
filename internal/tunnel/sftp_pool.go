@@ -33,6 +33,9 @@ type FileSystemGroup struct {
 
 	capabilities serverCapabilities
 
+	elevationMu sync.RWMutex
+	elevation   SFTPElevation
+
 	expanded atomic.Int64
 	degraded atomic.Int64
 
@@ -49,6 +52,25 @@ type FileSystemGroup struct {
 	cond     *sync.Cond
 
 	stateChanged chan struct{}
+}
+
+func (g *FileSystemGroup) setElevation(elevation SFTPElevation) {
+	if g == nil {
+		return
+	}
+	g.elevationMu.Lock()
+	g.elevation = elevation
+	g.elevationMu.Unlock()
+}
+
+func (g *FileSystemGroup) elevationConfig() SFTPElevation {
+	if g == nil {
+		return SFTPElevation{}
+	}
+	g.elevationMu.RLock()
+	elevation := g.elevation
+	g.elevationMu.RUnlock()
+	return elevation
 }
 
 type connectionEntry struct {
@@ -636,7 +658,11 @@ func (g *FileSystemGroup) lowestLoadIndexLocked() int {
 func (g *FileSystemGroup) openSystemOn(ctx context.Context, client *ssh.Client, index int) (*subsystem, error) {
 	open := g.openSystemFn
 	if open == nil {
+		elevation := g.elevationConfig()
 		open = func(ctx context.Context) (*FileSystem, error) {
+			if elevation.enabled() {
+				return openElevatedSFTPSubsystem(ctx, client, elevation)
+			}
 			return openSFTPSubsystem(ctx, client)
 		}
 	}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import SftpPanel from '../features/sftp/SftpPanel.vue'
 import { createSftpGateway } from '../services/sftp'
 import { setSessionWindowTitle } from '../services/sessionWindows'
@@ -9,8 +9,16 @@ const sessionId = params.get('sftpSession')?.trim() || ''
 const title = params.get('sftpTitle')?.trim() || 'SFTP'
 const gateway = createSftpGateway()
 
+const sudoUser = ref('')
+
 onMounted(() => {
   void setSessionWindowTitle(title)
+  void (async () => {
+    if (!sessionId) return
+    try {
+      sudoUser.value = (await gateway.getSudoUser?.(sessionId)) ?? ''
+    } catch {}
+  })()
 })
 </script>
 
@@ -22,6 +30,7 @@ onMounted(() => {
       :session-id="sessionId"
       :available="true"
       :preview="false"
+      :sudo-user="sudoUser || undefined"
     />
   </main>
 </template>

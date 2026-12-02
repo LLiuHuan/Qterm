@@ -40,6 +40,7 @@ export interface SessionTab {
   streamState: 'idle' | 'opening' | 'ready' | 'closed' | 'failed'
   error: string
   latencyMs?: number | null
+  sftpSudoUser?: string
 
   reconnectInFlight?: boolean
 

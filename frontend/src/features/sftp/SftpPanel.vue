@@ -56,6 +56,7 @@ const props = withDefaults(
     showHiddenFiles?: 'inherit' | 'enabled' | 'disabled'
 
     defaultDirectory?: string
+    sudoUser?: string
 
     hideModifiedColumn?: boolean
   }>(),
@@ -172,7 +173,7 @@ async function mutateEntry(kind: 'create' | 'delete'): Promise<void> {
       for (const entry of deleteTargets.value) {
         if (!isCurrentSessionOperation(generation, sessionID)) return
         try {
-          if (deleteElevated.value && entry.type !== 'directory') {
+          if (!props.sudoUser && deleteElevated.value && entry.type !== 'directory') {
             await props.gateway.deleteRemoteEntryElevated(sessionID, entry.path, deleteElevatedPassword.value)
           } else {
             await props.gateway.deleteRemoteEntry(sessionID, entry.path)
@@ -857,6 +858,9 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
 
 <template>
   <div class="sftp-panel-shell">
+    <p v-if="available && props.sudoUser" class="shrink-0 px-3 py-1 text-xs text-qt-muted">
+      {{ t('sftp.ui.sudoIdentity', { user: props.sudoUser }) }}
+    </p>
     <SftpBrowserPane
       :segments="browserSegments"
       :entries="browserEntries"
@@ -873,6 +877,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
       :session-id="props.sessionId"
       context-kind="remote"
       :operations-disabled="entryBusy || filePickerBusy"
+      :archive-download-available="!props.sudoUser"
       :hide-modified-column="props.hideModifiedColumn"
       :unavailable-title="props.preview ? t('sftp.ui.previewSessionTitle') : t('sftp.ui.unavailableTitle')"
       :unavailable-hint="props.preview ? t('sftp.ui.previewSessionDescription') : t('sftp.ui.unavailableHint')"
@@ -1021,8 +1026,11 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
       @close="deleteEntryOpen = false"
       @confirm="mutateEntry('delete')"
     >
+      <QtermFormMessage v-if="props.sudoUser">
+        {{ t('sftp.ui.sudoIdentity', { user: props.sudoUser }) }}
+      </QtermFormMessage>
       <label
-        v-if="!deleteTargetsIncludeDirectory"
+        v-if="!props.sudoUser && !deleteTargetsIncludeDirectory"
         class="flex cursor-pointer items-start gap-1.5 text-xs text-qt-muted"
       >
         <input
@@ -1038,7 +1046,10 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
         </span>
       </label>
 
-      <label v-if="deleteElevated && !deleteTargetsIncludeDirectory" class="flex flex-col gap-1 text-xs text-qt-muted">
+      <label
+        v-if="!props.sudoUser && deleteElevated && !deleteTargetsIncludeDirectory"
+        class="flex flex-col gap-1 text-xs text-qt-muted"
+      >
         <span>{{ t('sftp.ui.deletePassword') }}</span>
         <input
           v-model="deleteElevatedPassword"

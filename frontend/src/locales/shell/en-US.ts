@@ -1443,6 +1443,23 @@ export const shellUiEn: Record<string, string> = {
   'shell.hostEditor.sftpDirectory.help':
     'Absolute remote path used when opening the SFTP pane for this host; leave empty to reuse the last visited directory.',
   'shell.hostEditor.sftpDirectory.placeholder': 'For example: /var/log',
+  'shell.hostEditor.sftpSudo.title': 'SFTP sudo',
+  'shell.hostEditor.sftpSudo.help':
+    'Run the SFTP subsystem as a target user through sudo. Reconnect after changing this setting.',
+  'shell.hostEditor.sftpSudo.user': 'Target user',
+  'shell.hostEditor.sftpSudo.userPlaceholder': 'root',
+  'shell.hostEditor.sftpSudo.passwordSource': 'Sudo password source',
+  'shell.hostEditor.sftpSudo.passwordSourceHostLogin': 'Saved host login password',
+  'shell.hostEditor.sftpSudo.passwordSourceCredential': 'Password credential',
+  'shell.hostEditor.sftpSudo.credential': 'Password credential',
+  'shell.hostEditor.sftpSudo.credentialPlaceholder': 'Select a password credential',
+  'shell.hostEditor.sftpSudo.credentialRequired': 'Select a password credential for SFTP sudo.',
+  'shell.hostEditor.sftpSudo.serverPath': 'sftp-server path',
+  'shell.hostEditor.sftpSudo.serverPathPlaceholder': 'Leave empty to detect automatically',
+  'shell.hostEditor.sftpSudo.serverPathHelp':
+    'Use an absolute path. Leave empty to detect common OpenSSH sftp-server paths.',
+  'shell.hostEditor.sftpSudo.serverPathAbsolute': 'The sftp-server path must be absolute.',
+  'shell.hostEditor.sftpSudo.reconnectHint': 'Reconnect for SFTP sudo changes to take effect.',
   'shell.hostEditor.x11.forwarding': 'X11 forwarding',
   'shell.hostEditor.x11.forwardingHelp': 'Allow remote graphical programs to display on the local X server over SSH.',
   'shell.hostEditor.x11.mode': 'Forwarding mode',

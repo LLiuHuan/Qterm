@@ -100,6 +100,9 @@ func (c *Connection) fileSystemGroup() *FileSystemGroup {
 	if c.fileSystems == nil {
 
 		c.fileSystems = newFileSystemGroup(c.client, c.auxiliaryProvisioner, sftpParallelMaxWidth)
+	} else if c.fileSystems.provisioner == nil && c.auxiliaryProvisioner != nil {
+
+		c.fileSystems.provisioner = c.auxiliaryProvisioner
 	}
 	return c.fileSystems
 }
@@ -117,6 +120,9 @@ func (c *Connection) transferFileSystemGroup() *FileSystemGroup {
 		return c.fileSystems
 	}
 	c.transferSystems = newDedicatedTransferGroup(c.client, c.auxiliaryProvisioner, sftpParallelMaxWidth)
+	if c.fileSystems != nil {
+		c.transferSystems.setElevation(c.fileSystems.elevationConfig())
+	}
 	return c.transferSystems
 }
 

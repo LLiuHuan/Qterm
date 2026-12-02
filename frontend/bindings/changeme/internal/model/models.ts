@@ -393,6 +393,12 @@ export interface Host {
 
   sftpDefaultDirectory: string
 
+  sftpSudoEnabled: boolean
+  sftpSudoUser: string
+  sftpSudoPasswordSource: string
+  sftpSudoCredentialId: string
+  sftpSudoServerPath: string
+
   serialBaud?: number
 
   serialDataBits?: number
@@ -481,6 +487,16 @@ export interface HostInput {
   sftpShowHiddenFiles?: string | null
 
   sftpDefaultDirectory?: string | null
+
+  sftpSudoEnabled?: boolean | null
+
+  sftpSudoUser?: string | null
+
+  sftpSudoPasswordSource?: string | null
+
+  sftpSudoCredentialId?: string | null
+
+  sftpSudoServerPath?: string | null
 
   backspaceMode?: string | null
 
@@ -1096,6 +1112,8 @@ export interface Session {
   createdAt: string
   updatedAt: string
   latencyMs: number | null
+
+  sftpSudoUser?: string
 
   attachEpoch: number
 

@@ -16,6 +16,7 @@ export interface SftpWorkspacePaneState {
   localShowHidden: boolean
   localSelectedNames: string[]
   remoteDirectory: string
+  remoteSudoUser: string | null
 
   pathDraft: string
   remoteEntries: RemoteFileEntry[]
@@ -50,6 +51,7 @@ export function useSftpWorkspacePane(kind: SftpWorkspacePaneKind): SftpWorkspace
     localShowHidden: showHiddenFiles,
     localSelectedNames: [],
     remoteDirectory: '/',
+    remoteSudoUser: null,
     pathDraft: '/',
     remoteEntries: [],
     remoteLoading: false,

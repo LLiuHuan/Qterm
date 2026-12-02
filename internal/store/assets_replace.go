@@ -66,6 +66,9 @@ func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) erro
 		}
 	}
 	for _, host := range data.Hosts {
+		if err := normalizeSFTPSudoFields(&host.Host); err != nil {
+			return err
+		}
 		passwordSource := host.PasswordSource
 		if passwordSource == "" {
 			switch {
@@ -97,6 +100,7 @@ func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) erro
 				credential_id, notes, created_at, updated_at, encrypted_payload,
 				ssh_keep_alive, latency_detection, auto_detect_os_icon, directory_follow, password_source,
 				sftp_show_hidden_files, sftp_default_directory,
+				sftp_sudo_enabled, sftp_sudo_user, sftp_sudo_password_source, sftp_sudo_credential_id, sftp_sudo_server_path,
 				backspace_mode, encoding, connect_timeout_seconds, post_login_command, environment_variables,
 				x11_forwarding, x11_trusted, rdp_display_mode, rdp_width, rdp_height, post_login_command_delay_seconds,
 				rdp_clipboard_mode, rdp_clipboard_content, tags,
@@ -113,6 +117,7 @@ func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) erro
 				?, ?, ?, ?, ?,
 				?, ?,
 				?, ?, ?, ?, ?,
+				?, ?, ?, ?, ?,
 				?, ?, ?, ?, ?, ?,
 				?, ?, ?,
 				?, ?, ?,
@@ -127,6 +132,7 @@ func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) erro
 			host.SSHKeepAlive, host.LatencyDetection, host.AutoDetectOSIcon, directoryFollow, passwordSource,
 
 			normalizeShowHiddenFiles(host.SFTPShowHiddenFiles), host.SFTPDefaultDirectory,
+			host.SFTPSudoEnabled, host.SFTPSudoUser, host.SFTPSudoPasswordSource, host.SFTPSudoCredentialID, host.SFTPSudoServerPath,
 			normalizeBackspaceMode(host.BackspaceMode), normalizeEncoding(host.Encoding),
 			normalizeConnectTimeout(host.ConnectTimeoutSeconds), host.PostLoginCommand,
 			normalizeEnvironmentVariablesJSON(host.EnvironmentVariables),

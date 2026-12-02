@@ -1,4 +1,5 @@
 export const sftpUiJa: Record<string, string> = {
+  'sftp.ui.sudoIdentity': '{user} として操作',
   'sftp.ui.cancel': 'キャンセル',
   'sftp.ui.save': '保存',
   'sftp.ui.retry': '再試行',

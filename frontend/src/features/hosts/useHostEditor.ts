@@ -118,6 +118,11 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
       directoryFollow: 'inherit',
       sftpShowHiddenFiles: 'inherit',
       sftpDefaultDirectory: '',
+      sftpSudoEnabled: false,
+      sftpSudoUser: 'root',
+      sftpSudoPasswordSource: 'hostLogin',
+      sftpSudoCredentialId: '',
+      sftpSudoServerPath: '',
       backspaceMode: 'del',
       encoding: 'utf-8',
       connectTimeoutSeconds: 15,
@@ -279,6 +284,23 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
 
     const connectionVisible = hostProtocolShows(snapshot.protocol, 'connection')
 
+    const sftpSudoVisible = connectionVisible && (snapshot.connectionType ?? 'standard') !== 'network'
+    const sftpSudoEnabled = sftpSudoVisible && snapshot.sftpSudoEnabled === true
+    const sftpSudoPasswordSource =
+      sftpSudoEnabled && snapshot.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin'
+    const sftpSudoCredentialId =
+      sftpSudoPasswordSource === 'credential' ? (snapshot.sftpSudoCredentialId ?? '').trim() : ''
+    const sftpSudoUser = sftpSudoVisible ? (snapshot.sftpSudoUser ?? '').trim() || 'root' : 'root'
+    const sftpSudoServerPath = sftpSudoVisible ? (snapshot.sftpSudoServerPath ?? '').trim() : ''
+    if (sftpSudoEnabled && sftpSudoPasswordSource === 'credential' && !sftpSudoCredentialId) {
+      formError.value = t('shell.hostEditor.sftpSudo.credentialRequired')
+      return
+    }
+    if (sftpSudoServerPath && !sftpSudoServerPath.startsWith('/')) {
+      formError.value = t('shell.hostEditor.sftpSudo.serverPathAbsolute')
+      return
+    }
+
     const proxyId = connectionVisible ? (snapshot.proxyId ?? '').trim() : ''
     const proxyMode =
       connectionVisible && !proxyId ? normalizeProxyMode(snapshot.proxyMode) : normalizeProxyMode('none')
@@ -382,6 +404,11 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
         sshHostKeyAlgorithms,
         sshKeyExchanges,
         sshProxyCommand,
+        sftpSudoEnabled,
+        sftpSudoUser,
+        sftpSudoPasswordSource,
+        sftpSudoCredentialId,
+        sftpSudoServerPath,
       }
       const host = id ? await hostGateway.update(id, input) : await hostGateway.create(input)
       if (disposed) return

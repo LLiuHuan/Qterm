@@ -53,6 +53,11 @@ const (
 )
 
 const (
+	SFTPSudoPasswordSourceHostLogin  = "hostLogin"
+	SFTPSudoPasswordSourceCredential = "credential"
+)
+
+const (
 	defaultSSHPort    = 22
 	defaultTelnetPort = 23
 	defaultRDPPort    = 3389
@@ -87,6 +92,16 @@ type HostInput struct {
 	SFTPShowHiddenFiles *string `json:"sftpShowHiddenFiles,omitempty"`
 
 	SFTPDefaultDirectory *string `json:"sftpDefaultDirectory,omitempty"`
+
+	SFTPSudoEnabled *bool `json:"sftpSudoEnabled,omitempty"`
+
+	SFTPSudoUser *string `json:"sftpSudoUser,omitempty"`
+
+	SFTPSudoPasswordSource *string `json:"sftpSudoPasswordSource,omitempty"`
+
+	SFTPSudoCredentialID *string `json:"sftpSudoCredentialId,omitempty"`
+
+	SFTPSudoServerPath *string `json:"sftpSudoServerPath,omitempty"`
 
 	BackspaceMode *string `json:"backspaceMode,omitempty"`
 
@@ -213,6 +228,12 @@ type Host struct {
 	SFTPShowHiddenFiles string `json:"sftpShowHiddenFiles"`
 
 	SFTPDefaultDirectory string `json:"sftpDefaultDirectory"`
+
+	SFTPSudoEnabled        bool   `json:"sftpSudoEnabled"`
+	SFTPSudoUser           string `json:"sftpSudoUser"`
+	SFTPSudoPasswordSource string `json:"sftpSudoPasswordSource"`
+	SFTPSudoCredentialID   string `json:"sftpSudoCredentialId"`
+	SFTPSudoServerPath     string `json:"sftpSudoServerPath"`
 
 	SerialBaud int `json:"serialBaud,omitempty"`
 
@@ -423,6 +444,13 @@ func optionalTrimmedText(value *string) *string {
 	return &trimmed
 }
 
+func optionalStringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 func validOptionalHostText(value *string) bool {
 	if value == nil {
 		return true
@@ -465,6 +493,67 @@ func ValidateVncWsPath(path string) error {
 
 const maxSFTPDefaultDirectoryLength = 1024
 
+const (
+	maxSFTPSudoUserLength       = 128
+	maxSFTPSudoServerPathLength = 1024
+)
+
+func NormalizeSFTPSudoSettings(
+	enabled bool,
+	user, source, credentialID, serverPath string,
+) (string, string, string, string, error) {
+	user = strings.TrimSpace(user)
+	source = strings.TrimSpace(source)
+	credentialID = strings.TrimSpace(credentialID)
+	serverPath = strings.TrimSpace(serverPath)
+	if enabled && user == "" {
+		user = "root"
+	}
+	if user != "" {
+		if len(user) > maxSFTPSudoUserLength || !validSFTPSudoUser(user) {
+			return "", "", "", "", hostValidationError("sftpSudoUser", "只能包含字母、数字、点、下划线和连字符")
+		}
+	}
+	if source == "" {
+		source = SFTPSudoPasswordSourceHostLogin
+	}
+	switch source {
+	case SFTPSudoPasswordSourceHostLogin:
+		credentialID = ""
+	case SFTPSudoPasswordSourceCredential:
+		if credentialID == "" {
+			return "", "", "", "", hostValidationError("sftpSudoCredentialId", "选择凭据后不能为空")
+		}
+	default:
+		return "", "", "", "", hostValidationError("sftpSudoPasswordSource", "必须是 hostLogin 或 credential")
+	}
+	if len(credentialID) > maxCredentialIDSize || !utf8.ValidString(credentialID) || strings.IndexByte(credentialID, 0) >= 0 {
+		return "", "", "", "", hostValidationError("sftpSudoCredentialId", "格式无效")
+	}
+	if serverPath != "" {
+		if len(serverPath) > maxSFTPSudoServerPathLength || !strings.HasPrefix(serverPath, "/") {
+			return "", "", "", "", hostValidationError("sftpSudoServerPath", "必须是远端绝对路径")
+		}
+		for _, char := range serverPath {
+			if char < 0x20 || char == 0x7f {
+				return "", "", "", "", hostValidationError("sftpSudoServerPath", "路径包含控制字符")
+			}
+		}
+	}
+	return user, source, credentialID, serverPath, nil
+}
+
+func validSFTPSudoUser(value string) bool {
+	for _, char := range value {
+		if (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') || char == '.' || char == '_' || char == '-' {
+			continue
+		}
+		return false
+	}
+	return value != ""
+}
+
 func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 	id = strings.TrimSpace(id)
 	input.Name = strings.TrimSpace(input.Name)
@@ -477,6 +566,21 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 	input.CredentialID = strings.TrimSpace(input.CredentialID)
 	input.PasswordSource = strings.TrimSpace(input.PasswordSource)
 	input.Notes = strings.TrimSpace(input.Notes)
+	sftpSudoEnabled := false
+	if input.SFTPSudoEnabled != nil {
+		sftpSudoEnabled = *input.SFTPSudoEnabled
+	}
+	sftpSudoUser := optionalStringValue(input.SFTPSudoUser)
+	sftpSudoSource := optionalStringValue(input.SFTPSudoPasswordSource)
+	sftpSudoCredentialID := optionalStringValue(input.SFTPSudoCredentialID)
+	sftpSudoServerPath := optionalStringValue(input.SFTPSudoServerPath)
+	var sftpSudoErr error
+	sftpSudoUser, sftpSudoSource, sftpSudoCredentialID, sftpSudoServerPath, sftpSudoErr = NormalizeSFTPSudoSettings(
+		sftpSudoEnabled, sftpSudoUser, sftpSudoSource, sftpSudoCredentialID, sftpSudoServerPath,
+	)
+	if sftpSudoErr != nil {
+		return Host{}, sftpSudoErr
+	}
 	if input.SSHKeepAlive == nil {
 		value := true
 		input.SSHKeepAlive = &value
@@ -1003,8 +1107,13 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 		AutoDetectOSIcon:    *input.AutoDetectOSIcon,
 		DirectoryFollow:     input.DirectoryFollow,
 
-		SFTPShowHiddenFiles:  *input.SFTPShowHiddenFiles,
-		SFTPDefaultDirectory: sftpDefaultDirectoryValue(input.SFTPDefaultDirectory),
+		SFTPShowHiddenFiles:    *input.SFTPShowHiddenFiles,
+		SFTPDefaultDirectory:   sftpDefaultDirectoryValue(input.SFTPDefaultDirectory),
+		SFTPSudoEnabled:        sftpSudoEnabled,
+		SFTPSudoUser:           sftpSudoUser,
+		SFTPSudoPasswordSource: sftpSudoSource,
+		SFTPSudoCredentialID:   sftpSudoCredentialID,
+		SFTPSudoServerPath:     sftpSudoServerPath,
 
 		RdpDisplayMode:      *input.RdpDisplayMode,
 		RdpWidth:            *input.RdpWidth,
