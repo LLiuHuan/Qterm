@@ -32,18 +32,18 @@ var (
 const (
 	sftpElevationPasswordPrompt = "[qterm-sftp-sudo-password]:"
 
-	sftpElevationReadyMarker = "[qterm-sftp-sudo-ready]"
-
-	sftpElevationStartTimeout = 45 * time.Second
-
-	sftpElevationPasswordTimeout = 120 * time.Second
+	sftpElevationExitGrace = 2 * time.Second
 
 	sftpElevationStderrLimit = 8 * 1024
 
 	sftpElevationProbeTimeout = 20 * time.Second
 )
 
-var sftpElevationHandshakeTimeout = 30 * time.Second
+var (
+	sftpElevationStartTimeout = 45 * time.Second
+
+	sftpElevationPasswordTimeout = 120 * time.Second
+)
 
 var sftpServerCandidates = []string{
 	"/usr/lib/openssh/sftp-server",
@@ -144,86 +144,38 @@ func openElevatedSFTPSubsystem(ctx context.Context, connection *ssh.Client, conf
 	}
 	elevation.ServerPath = serverPath
 
-	process, events, err := startElevatedSFTPProcess(ctx, connection, elevation, false)
-	if err != nil {
-		return nil, err
+	system, err := openElevatedSFTPChannel(ctx, connection, elevation, false)
+	if err == nil {
+		return system, nil
 	}
 
-	deadline := time.NewTimer(sftpElevationStartTimeout)
-	defer deadline.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			process.close()
-			return nil, ctx.Err()
-		case <-deadline.C:
-			process.close()
-			return nil, fmt.Errorf("%w: 提权通道在 %s 内没有就绪", ErrSFTPElevationFailed, sftpElevationStartTimeout)
-		case event := <-events:
-			switch event.kind {
-			case elevatedStarted:
-				return finishElevatedSFTPProcess(ctx, process)
-			case elevatedPasswordRequired:
-				process.close()
-				if elevation.UsePassword == nil {
-					return nil, ErrSFTPElevationPasswordRequired
-				}
-				return openElevatedSFTPWithPassword(ctx, connection, elevation)
-			case elevatedExited:
-				process.close()
-				return nil, classifySFTPElevationFailure(event)
-			}
-		}
+	if !errors.Is(err, ErrSFTPElevationPasswordRequired) || elevation.UsePassword == nil {
+		return nil, err
 	}
+	return openElevatedSFTPChannel(ctx, connection, elevation, true)
 }
 
-func openElevatedSFTPWithPassword(ctx context.Context, connection *ssh.Client, elevation SFTPElevation) (*FileSystem, error) {
-	process, events, err := startElevatedSFTPProcess(ctx, connection, elevation, true)
+func openElevatedSFTPChannel(
+	ctx context.Context,
+	connection *ssh.Client,
+	elevation SFTPElevation,
+	withPassword bool,
+) (*FileSystem, error) {
+	process, events, err := startElevatedSFTPProcess(ctx, connection, elevation, withPassword)
 	if err != nil {
 		return nil, err
 	}
-
-	deadline := time.NewTimer(sftpElevationPasswordTimeout)
-	defer deadline.Stop()
-	passwordSent := false
-	for {
-		select {
-		case <-ctx.Done():
-			process.close()
-			return nil, ctx.Err()
-		case <-deadline.C:
-			process.close()
-			return nil, fmt.Errorf("%w: 提权通道在 %s 内没有就绪", ErrSFTPElevationFailed, sftpElevationPasswordTimeout)
-		case event := <-events:
-			switch event.kind {
-			case elevatedPasswordRequired:
-				if passwordSent {
-					process.close()
-					return nil, ErrSFTPElevationPasswordRejected
-				}
-				passwordSent = true
-				passwordErr := elevation.UsePassword(ctx, func(secret []byte) error {
-					return writeSFTPElevationPassword(ctx, process, secret)
-				})
-				if passwordErr != nil {
-					process.close()
-					return nil, passwordErr
-				}
-			case elevatedStarted:
-				return finishElevatedSFTPProcess(ctx, process)
-			case elevatedExited:
-				process.close()
-				return nil, classifySFTPElevationFailure(event)
-			}
-		}
+	client, err := awaitElevatedSFTPChannel(ctx, process, events, withPassword, elevation.UsePassword)
+	if err != nil {
+		return nil, err
 	}
+	return &FileSystem{client: client, session: process.session}, nil
 }
 
 type elevatedEventKind uint8
 
 const (
-	elevatedStarted elevatedEventKind = iota + 1
-	elevatedPasswordRequired
+	elevatedPasswordRequired elevatedEventKind = iota + 1
 	elevatedExited
 )
 
@@ -256,49 +208,6 @@ func (p *elevatedSFTPProcess) close() {
 	})
 }
 
-func finishElevatedSFTPProcess(ctx context.Context, process *elevatedSFTPProcess) (*FileSystem, error) {
-	type negotiateResult struct {
-		client *sftp.Client
-		err    error
-	}
-	settled := make(chan negotiateResult, 1)
-	go func() {
-		client, err := newSFTPClient(process.stdout, process.stdin)
-		settled <- negotiateResult{client: client, err: err}
-	}()
-	drain := func() {
-
-		select {
-		case result := <-settled:
-			if result.client != nil {
-				_ = result.client.Close()
-			}
-		case <-time.After(time.Second):
-		}
-	}
-	timer := time.NewTimer(sftpElevationHandshakeTimeout)
-	defer timer.Stop()
-	select {
-	case result := <-settled:
-		if result.err != nil {
-			if result.client != nil {
-				_ = result.client.Close()
-			}
-			process.close()
-			return nil, fmt.Errorf("negotiate elevated SFTP subsystem: %w", result.err)
-		}
-		return &FileSystem{client: result.client, session: process.session}, nil
-	case <-ctx.Done():
-		process.close()
-		drain()
-		return nil, ctx.Err()
-	case <-timer.C:
-		process.close()
-		drain()
-		return nil, fmt.Errorf("%w: 提权通道在 %s 内没有完成 SFTP 握手", ErrSFTPElevationFailed, sftpElevationHandshakeTimeout)
-	}
-}
-
 func startElevatedSFTPProcess(
 	ctx context.Context,
 	connection *ssh.Client,
@@ -309,14 +218,13 @@ func startElevatedSFTPProcess(
 	if err != nil {
 		return nil, nil, err
 	}
-	return startSFTPElevationProcess(ctx, connection, command, true)
+	return startSFTPElevationProcess(ctx, connection, command)
 }
 
 func startSFTPElevationProcess(
 	ctx context.Context,
 	connection *ssh.Client,
 	command string,
-	expectReady bool,
 ) (*elevatedSFTPProcess, <-chan elevatedEvent, error) {
 	session, err := openCommandChannel(ctx, connection)
 	if err != nil {
@@ -357,8 +265,104 @@ func startSFTPElevationProcess(
 	events := make(chan elevatedEvent, 8)
 	done := make(chan struct{})
 	process := &elevatedSFTPProcess{session: session, stdin: stdin, stdout: stdout, done: done}
-	go monitorElevatedSFTPProcess(session, stderr, expectReady, events, done)
+	go monitorElevatedSFTPProcess(session, stderr, events, done)
 	return process, events, nil
+}
+
+func awaitElevatedSFTPChannel(
+	ctx context.Context,
+	process *elevatedSFTPProcess,
+	events <-chan elevatedEvent,
+	withPassword bool,
+	usePassword func(context.Context, func([]byte) error) error,
+) (*sftp.Client, error) {
+	timeout := sftpElevationStartTimeout
+	if withPassword {
+
+		timeout = sftpElevationPasswordTimeout
+	}
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+
+	type handshakeResult struct {
+		client *sftp.Client
+		err    error
+	}
+	settled := make(chan handshakeResult, 1)
+	handshaking := false
+	startHandshake := func() {
+		if handshaking {
+			return
+		}
+		handshaking = true
+		go func() {
+			client, negotiateErr := newSFTPClient(process.stdout, process.stdin)
+			settled <- handshakeResult{client: client, err: negotiateErr}
+		}()
+	}
+	if !withPassword {
+		startHandshake()
+	}
+	passwordSent := false
+	for {
+		select {
+		case <-ctx.Done():
+			process.close()
+			return nil, ctx.Err()
+		case <-deadline.C:
+			process.close()
+			return nil, fmt.Errorf("%w: 提权通道在 %s 内没有完成 SFTP 握手", ErrSFTPElevationFailed, timeout)
+		case result := <-settled:
+			if result.err == nil {
+				return result.client, nil
+			}
+			process.close()
+
+			if event, ok := awaitElevatedExit(events, sftpElevationExitGrace); ok {
+				return nil, classifySFTPElevationFailure(event)
+			}
+			return nil, fmt.Errorf("negotiate elevated SFTP subsystem: %w", result.err)
+		case event := <-events:
+			switch event.kind {
+			case elevatedPasswordRequired:
+				if !withPassword {
+					process.close()
+					return nil, ErrSFTPElevationPasswordRequired
+				}
+				if passwordSent {
+
+					process.close()
+					return nil, ErrSFTPElevationPasswordRejected
+				}
+				passwordSent = true
+				if passwordErr := usePassword(ctx, func(secret []byte) error {
+					return writeSFTPElevationPassword(ctx, process, secret)
+				}); passwordErr != nil {
+					process.close()
+					return nil, passwordErr
+				}
+				startHandshake()
+			case elevatedExited:
+				process.close()
+				return nil, classifySFTPElevationFailure(event)
+			}
+		}
+	}
+}
+
+func awaitElevatedExit(events <-chan elevatedEvent, timeout time.Duration) (elevatedEvent, bool) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	for {
+		select {
+		case event := <-events:
+			if event.kind == elevatedExited {
+				return event, true
+			}
+		case <-timer.C:
+			return elevatedEvent{}, false
+		}
+	}
 }
 
 type elevatedWaiter interface {
@@ -368,7 +372,6 @@ type elevatedWaiter interface {
 func monitorElevatedSFTPProcess(
 	session elevatedWaiter,
 	stderr io.Reader,
-	expectReady bool,
 	events chan<- elevatedEvent,
 	done chan<- struct{},
 ) {
@@ -376,42 +379,28 @@ func monitorElevatedSFTPProcess(
 	var captured boundedStderr
 	captured.limit = sftpElevationStderrLimit
 	pending := make([]byte, 0, 256)
-	started := false
-	terminal := false
-	buffer := make([]byte, 4096)
-	startMarker := []byte(nil)
-	if expectReady {
-		startMarker = []byte(sftpElevationReadyMarker)
-	}
 	promptMarker := []byte(sftpElevationPasswordPrompt)
-	for !terminal {
+	buffer := make([]byte, 4096)
+	for {
 		count, readErr := stderr.Read(buffer)
 		if count > 0 {
 			chunk := buffer[:count]
 			_, _ = captured.Write(chunk)
 			pending = append(pending, chunk...)
-			if !started && len(startMarker) > 0 {
-				if readyIndex := bytes.Index(pending, startMarker); readyIndex >= 0 {
-					started = true
-					pending = append([]byte(nil), pending[readyIndex+len(startMarker):]...)
-					emitElevatedEvent(events, elevatedEvent{kind: elevatedStarted, stderr: captured.String()})
+
+			for {
+				promptIndex := bytes.Index(pending, promptMarker)
+				if promptIndex < 0 {
+					break
 				}
+				emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
+				pending = append([]byte(nil), pending[promptIndex+len(promptMarker):]...)
 			}
-			if !started {
-				for {
-					promptIndex := bytes.Index(pending, promptMarker)
-					if promptIndex < 0 {
-						break
-					}
-					emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
-					pending = append([]byte(nil), pending[promptIndex+len(promptMarker):]...)
-				}
-				if hasSudoPasswordRequiredLine(pending) {
-					emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
-					pending = pending[:0]
-				}
+			if hasSudoPasswordRequiredLine(pending) {
+				emitElevatedEvent(events, elevatedEvent{kind: elevatedPasswordRequired, stderr: captured.String()})
+				pending = pending[:0]
 			}
-			maxPending := len(promptMarker) + len(startMarker) + 128
+			maxPending := len(promptMarker) + 128
 			if len(pending) > maxPending {
 				pending = append([]byte(nil), pending[len(pending)-maxPending:]...)
 			}
@@ -421,18 +410,16 @@ func monitorElevatedSFTPProcess(
 		}
 	}
 	waitErr := session.Wait()
-	if !started {
 
-		exitCode := 0
-		var exitErr *ssh.ExitError
-		switch {
-		case errors.As(waitErr, &exitErr):
-			exitCode = exitErr.ExitStatus()
-		case waitErr != nil:
-			exitCode = -1
-		}
-		emitElevatedEvent(events, elevatedEvent{kind: elevatedExited, stderr: captured.String(), exitCode: exitCode, waitErr: waitErr})
+	exitCode := 0
+	var exitErr *ssh.ExitError
+	switch {
+	case errors.As(waitErr, &exitErr):
+		exitCode = exitErr.ExitStatus()
+	case waitErr != nil:
+		exitCode = -1
 	}
+	emitElevatedEvent(events, elevatedEvent{kind: elevatedExited, stderr: captured.String(), exitCode: exitCode, waitErr: waitErr})
 }
 
 func emitElevatedEvent(events chan<- elevatedEvent, event elevatedEvent) {
@@ -516,10 +503,9 @@ func buildSFTPSudoCommand(elevation SFTPElevation, withPassword bool) (string, e
 	if withPassword {
 		prefix = "LC_ALL=C sudo -S -p " + quotePOSIXShellArgument(sftpElevationPasswordPrompt)
 	}
-	inner := "printf %s " + quotePOSIXShellArgument(sftpElevationReadyMarker) +
-		" >&2; exec " + quotePOSIXShellArgument(elevation.ServerPath)
+
 	return prefix + " -u " + quotePOSIXShellArgument(elevation.User) +
-		" -- sh -c " + quotePOSIXShellArgument(inner), nil
+		" -- " + quotePOSIXShellArgument(elevation.ServerPath), nil
 }
 
 func buildSudoWrappedCommand(elevation SFTPElevation, command string, withPassword bool) (string, error) {
@@ -558,7 +544,7 @@ func runElevatedRemoteCommand(
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
-		process, events, startErr := startSFTPElevationProcess(commandCtx, connection, wrapped, false)
+		process, events, startErr := startSFTPElevationProcess(commandCtx, connection, wrapped)
 		if startErr == nil {
 			go func() { _, _ = io.Copy(io.Discard, process.stdout) }()
 		}
