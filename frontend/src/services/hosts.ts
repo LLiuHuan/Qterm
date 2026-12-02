@@ -687,6 +687,11 @@ class WailsHostGateway implements HostGateway {
     const payload = {
       ...input,
 
+      sftpSudoEnabled: input.sftpSudoEnabled ?? false,
+      sftpSudoUser: input.sftpSudoUser?.trim() || 'root',
+      sftpSudoPasswordSource: input.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin',
+      sftpSudoCredentialId: input.sftpSudoCredentialId?.trim() ?? '',
+      sftpSudoServerPath: input.sftpSudoServerPath?.trim() ?? '',
       icon: input.icon || '',
 
       color: input.color || '',
