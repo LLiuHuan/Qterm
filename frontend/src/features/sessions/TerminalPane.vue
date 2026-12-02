@@ -1321,9 +1321,11 @@ function isMenuPress(event: MouseEvent): boolean {
   return event.button === 2 || (event.button === 0 && event.ctrlKey)
 }
 
-function snapshotSelectionForMenu(event: MouseEvent): void {
+function handleMenuMouseDown(event: MouseEvent): void {
   if (!isMenuPress(event)) return
   rightClickSelection.value = terminal?.getSelection() ?? ''
+  if (menuBehaviorFor(event) !== 'menu') return
+  event.stopPropagation()
 }
 
 function onMenuOpen(open: boolean): void {
@@ -1796,8 +1798,12 @@ function isModifierKeyHeld(event: MouseEvent): boolean {
   return detectMacPlatform() ? event.metaKey : event.ctrlKey
 }
 
+function menuBehaviorFor(event: MouseEvent): 'none' | 'paste' | 'menu' {
+  return isModifierKeyHeld(event) ? props.modifierRightClickBehavior : props.rightClickBehavior
+}
+
 function handleContextMenu(event: MouseEvent): void {
-  const behavior = isModifierKeyHeld(event) ? props.modifierRightClickBehavior : props.rightClickBehavior
+  const behavior = menuBehaviorFor(event)
   if (behavior === 'menu') return
   event.preventDefault()
   event.stopImmediatePropagation()
@@ -3929,7 +3935,7 @@ onBeforeUnmount(() => {
         :inert="!isVisible"
         :aria-label="t('shell.terminal.aria', { host: hostName })"
         @keydown.capture="handleKeydown"
-        @mousedown.capture="snapshotSelectionForMenu"
+        @mousedown.capture="handleMenuMouseDown"
         @contextmenu.capture="handleContextMenu"
       >
         <p class="sr-only terminal-accessible-description">
