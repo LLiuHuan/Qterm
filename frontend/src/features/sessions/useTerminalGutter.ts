@@ -2,6 +2,7 @@ import type { IMarker, Terminal } from '@xterm/xterm'
 import { ref, shallowRef } from 'vue'
 import {
   computeGutterRows,
+  countLogicalLines,
   gutterDigitsForLine,
   gutterMetricsFromSizes,
   gutterWidthForDigits,
@@ -25,9 +26,7 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
   let subscriptions: Array<{ dispose(): void }> = []
   let frame: number | null = null
 
-  let anchor: { marker: IMarker; absolute: number } | null = null
-
-  let topAbsolute = 0
+  let anchor: { marker: IMarker; ordinal: number } | null = null
 
   let previousBaseY = 0
 
@@ -87,24 +86,25 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
     anchor = null
   }
 
-  function resolveTopAbsolute(instance: Terminal, buffer: Terminal['buffer']['active']): number {
-    if (anchor && !anchor.marker.isDisposed && anchor.marker.line >= 0 && anchor.marker.line < buffer.length) {
-      return anchor.absolute - anchor.marker.line
-    }
+  function advanceOrdinal(buffer: Terminal['buffer']['active'], cursorIndex: number): number {
+    const getLine = (index: number) => buffer.getLine(index)
+    const marker = anchor?.marker
+    if (anchor && marker && !marker.isDisposed && marker.line >= 0) {
+      if (cursorIndex >= marker.line) {
+        return anchor.ordinal + countLogicalLines(getLine, marker.line, cursorIndex)
+      }
 
-    if (previousBaseY > 0 && buffer.baseY === 0) {
-      return maxLineNumber
+      return countLogicalLines(getLine, -1, cursorIndex)
     }
-
-    return topAbsolute
+    return countLogicalLines(getLine, -1, cursorIndex)
   }
 
-  function anchorAtCursor(instance: Terminal, cursorIndex: number): void {
+  function anchorAtCursor(instance: Terminal, cursorIndex: number, cursorOrdinal: number): void {
     disposeAnchor()
     if (typeof instance.registerMarker !== 'function') return
     const marker = instance.registerMarker(0)
     if (!marker) return
-    anchor = { marker, absolute: topAbsolute + cursorIndex }
+    anchor = { marker, ordinal: cursorOrdinal }
   }
 
   function sync(): void {
@@ -134,7 +134,9 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
 
     const viewportY = Math.max(0, Math.min(buffer.baseY, buffer.viewportY))
     const cursorIndex = Math.min(buffer.length - 1, buffer.baseY + buffer.cursorY)
-    if (pendingClear) {
+    const getLine = (index: number) => buffer.getLine(index)
+
+    if (pendingClear || (previousBaseY > 0 && buffer.baseY === 0)) {
       pendingClear = false
 
       disposeAnchor()
@@ -147,6 +149,8 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
       clearBaseline = maxLineNumber
       awaitingClearContent = true
     }
+
+    let cursorOrdinal: number
     if (awaitingClearContent) {
       let firstContent = -1
       for (let index = 0; index <= cursorIndex; index += 1) {
@@ -155,10 +159,18 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
           break
         }
       }
-      topAbsolute = clearBaseline - (firstContent >= 0 ? firstContent : cursorIndex)
-      if (firstContent >= 0) awaitingClearContent = false
+      if (firstContent < 0) {
+        disposeAnchor()
+        previousBaseY = buffer.baseY
+        if (rows.value.length > 0) rows.value = []
+        return
+      }
+      awaitingClearContent = false
+
+      cursorOrdinal = clearBaseline + 1 + countLogicalLines(getLine, firstContent, cursorIndex)
+      disposeAnchor()
     } else {
-      topAbsolute = resolveTopAbsolute(instance, buffer)
+      cursorOrdinal = advanceOrdinal(buffer, cursorIndex)
     }
 
     const nextRows = computeGutterRows({
@@ -166,8 +178,8 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
       viewportY,
 
       cursorLine: buffer.baseY + buffer.cursorY,
-      topAbsolute,
-      getLine: (index) => buffer.getLine(index),
+      cursorOrdinal,
+      getLine,
     })
 
     bakeDisposedRanges(buffer)
@@ -178,7 +190,8 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
       if (isExcluded(bufferIndex, buffer)) continue
 
       if (buffer.getLine(bufferIndex)?.translateToString(true).trim() === '') continue
-      const lineNumber = row.lineNumber - bakedSkip - excludedBefore(bufferIndex, buffer)
+
+      const lineNumber = Math.max(1, row.lineNumber - bakedSkip - excludedBefore(bufferIndex, buffer))
       visibleRows.push({ key: lineNumber, offset: row.offset, lineNumber })
     }
 
@@ -190,7 +203,7 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
     const nextWidth = gutterWidthForDigits(digits, metrics?.cellWidth ?? 0)
     if (nextWidth !== width.value) width.value = nextWidth
 
-    anchorAtCursor(instance, cursorIndex)
+    anchorAtCursor(instance, cursorIndex, cursorOrdinal)
     previousBaseY = buffer.baseY
 
     if (!sameRows(rows.value, visibleRows)) rows.value = visibleRows
@@ -248,7 +261,6 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
     subscriptions = []
     disposeAnchor()
     terminal = null
-    topAbsolute = 0
     previousBaseY = 0
     maxLineNumber = 0
     digits = 1

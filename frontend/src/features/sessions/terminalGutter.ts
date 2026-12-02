@@ -49,6 +49,20 @@ export function gutterMetricsFromSizes(sizes: {
   }
 }
 
+export function countLogicalLines(
+  getLine: (index: number) => { isWrapped: boolean } | undefined,
+  from: number,
+  to: number,
+): number {
+  let count = 0
+  for (let index = Math.max(0, from + 1); index <= to; index += 1) {
+    const line = getLine(index)
+    if (!line) continue
+    if (!line.isWrapped) count += 1
+  }
+  return count
+}
+
 export function computeGutterRows(options: {
   rows: number
 
@@ -56,28 +70,31 @@ export function computeGutterRows(options: {
 
   cursorLine: number
 
-  topAbsolute: number
+  cursorOrdinal: number
 
   getLine: (index: number) => { isWrapped: boolean } | undefined
 }): GutterRow[] {
-  const { rows, viewportY, cursorLine, topAbsolute, getLine } = options
+  const { rows, viewportY, cursorLine, cursorOrdinal, getLine } = options
   const result: GutterRow[] = []
   if (!Number.isFinite(rows) || rows <= 0) return result
 
-  if (!Number.isFinite(viewportY) || !Number.isFinite(cursorLine) || !Number.isFinite(topAbsolute)) {
+  if (!Number.isFinite(viewportY) || !Number.isFinite(cursorLine) || !Number.isFinite(cursorOrdinal)) {
     return result
   }
   const start = Math.max(0, viewportY)
 
   const end = Math.min(rows - 1, cursorLine - viewportY)
+  if (end < 0) return result
+
+  let ordinal = cursorOrdinal - countLogicalLines(getLine, start, cursorLine)
   for (let offset = 0; offset <= end; offset += 1) {
     const bufferLine = start + offset
     const line = getLine(bufferLine)
     if (!line) continue
 
     if (line.isWrapped) continue
-    const lineNumber = topAbsolute + bufferLine + 1
-    result.push({ key: lineNumber, offset, lineNumber })
+    if (offset > 0) ordinal += 1
+    result.push({ key: ordinal, offset, lineNumber: ordinal })
   }
   return result
 }
