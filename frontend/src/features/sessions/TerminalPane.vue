@@ -1317,8 +1317,12 @@ const canPaste = computed(
     !clipboardBusy.value,
 )
 
+function isMenuPress(event: MouseEvent): boolean {
+  return event.button === 2 || (event.button === 0 && event.ctrlKey)
+}
+
 function snapshotSelectionForMenu(event: MouseEvent): void {
-  if (event.button !== 2) return
+  if (!isMenuPress(event)) return
   rightClickSelection.value = terminal?.getSelection() ?? ''
 }
 
