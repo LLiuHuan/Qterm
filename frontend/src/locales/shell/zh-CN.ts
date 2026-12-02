@@ -1587,6 +1587,10 @@ export const shellUiZh: Record<string, string> = {
   'shell.terminal.copyFailed': '复制失败，请检查剪贴板写入权限后重试。',
   'shell.terminal.pasteFailed': '粘贴失败，请检查剪贴板读取权限后重试。',
   'shell.terminal.copyNoSelection': '当前终端没有选中内容，请先选中要复制的文本。',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    '终端正在接收鼠标事件（例如 vim 里启用了 mouse=a），直接拖拽会被程序接管；按住 Shift 拖拽即可选中文本。',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    '终端正在接收鼠标事件（例如 vim 里启用了 mouse=a），直接拖拽会被程序接管；按住 Option 拖拽即可选中文本。',
   'shell.terminal.pasteUnavailable': '当前终端无法粘贴：会话需已连接，且没有传输占用输入。',
   'terminal.reconnectPrompt': '连接已断开，按 Enter 重连当前会话。',
   'terminal.closePrompt': '连接已断开，按 Enter 关闭当前标签。',

@@ -1588,6 +1588,10 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.terminal.copyFailed': '複製失敗，請檢查剪貼簿寫入權限後重試。',
   'shell.terminal.pasteFailed': '貼上失敗，請檢查剪貼簿讀取權限後重試。',
   'shell.terminal.copyNoSelection': '目前終端沒有選取內容，請先選取要複製的文字。',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    '終端正在接收滑鼠事件（例如 vim 裡啟用了 mouse=a），直接拖曳會被程式接管；按住 Shift 拖曳即可選取文字。',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    '終端正在接收滑鼠事件（例如 vim 裡啟用了 mouse=a），直接拖曳會被程式接管；按住 Option 拖曳即可選取文字。',
   'shell.terminal.pasteUnavailable': '目前終端無法貼上：會話需已連線，且傳輸未佔用輸入。',
   'terminal.reconnectPrompt': '連線已中斷，按 Enter 重新連線目前會話。',
   'terminal.closePrompt': '連線已中斷，按 Enter 關閉目前標籤。',

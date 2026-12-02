@@ -1653,6 +1653,10 @@ export const shellUiKo: Record<string, string> = {
   'shell.terminal.copyFailed': '복사하지 못했습니다. 클립보드 쓰기 권한을 확인한 후 다시 시도하세요.',
   'shell.terminal.pasteFailed': '붙여넣지 못했습니다. 클립보드 읽기 권한을 확인한 후 다시 시도하세요.',
   'shell.terminal.copyNoSelection': '현재 터미널에 선택된 내용이 없습니다. 복사할 텍스트를 먼저 선택하세요.',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    '터미널이 마우스 이벤트를 받고 있습니다(vim의 mouse=a 등). 그냥 드래그하면 프로그램이 처리하므로, Shift를 누른 채 드래그하면 선택할 수 있습니다.',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    '터미널이 마우스 이벤트를 받고 있습니다(vim의 mouse=a 등). 그냥 드래그하면 프로그램이 처리하므로, Option을 누른 채 드래그하면 선택할 수 있습니다.',
   'shell.terminal.pasteUnavailable':
     '현재 터미널에서는 붙여넣을 수 없습니다. 세션이 연결되어 있어야 하고, 전송이 입력을 사용 중이 아니어야 합니다.',
   'terminal.reconnectPrompt': '연결이 끊어졌습니다. Enter를 눌러 현재 세션에 다시 연결하세요.',

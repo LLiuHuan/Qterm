@@ -1714,6 +1714,10 @@ export const shellUiFr: Record<string, string> = {
     'Échec du collage. Vérifiez l’autorisation de lecture du presse-papiers, puis réessayez.',
   'shell.terminal.copyNoSelection':
     'Aucun contenu sélectionné dans ce terminal. Sélectionnez d’abord le texte à copier.',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    'Ce terminal capture les événements de la souris (par ex. vim avec mouse=a) : un simple glisser part au programme. Maintenez Maj en glissant pour sélectionner du texte.',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    'Ce terminal capture les événements de la souris (par ex. vim avec mouse=a) : un simple glisser part au programme. Maintenez Option en glissant pour sélectionner du texte.',
   'shell.terminal.pasteUnavailable':
     'Ce terminal ne peut pas coller pour le moment : la session doit être connectée et l’entrée ne doit pas être occupée par un transfert.',
   'terminal.reconnectPrompt': 'Connexion interrompue. Appuyez sur Entrée pour reconnecter cette session.',

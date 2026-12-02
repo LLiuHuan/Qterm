@@ -1679,6 +1679,10 @@ export const shellUiJa: Record<string, string> = {
   'shell.terminal.pasteFailed': '貼り付けできませんでした。クリップボードの読み取り権限を確認して再試行してください。',
   'shell.terminal.copyNoSelection':
     'このターミナルには選択された内容がありません。コピーするテキストを先に選択してください。',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    'このターミナルはマウスイベントを受け取っています（vim の mouse=a など）。そのままドラッグするとアプリ側に渡るため、Shift を押しながらドラッグすると選択できます。',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    'このターミナルはマウスイベントを受け取っています（vim の mouse=a など）。そのままドラッグするとアプリ側に渡るため、Option を押しながらドラッグすると選択できます。',
   'shell.terminal.pasteUnavailable':
     'このターミナルには現在貼り付けできません。セッションが接続済みで、転送が入力を使用していない必要があります。',
   'terminal.reconnectPrompt': '接続が切断されました。Enter を押すと現在のセッションに再接続します。',

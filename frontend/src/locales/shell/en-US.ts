@@ -1673,6 +1673,10 @@ export const shellUiEn: Record<string, string> = {
   'shell.terminal.copyFailed': 'Could not copy. Check clipboard write permission and try again.',
   'shell.terminal.pasteFailed': 'Could not paste. Check clipboard read permission and try again.',
   'shell.terminal.copyNoSelection': 'Nothing is selected in this terminal. Select the text first.',
+  'shell.terminal.copyNoSelectionShiftMouse':
+    'This terminal is capturing mouse events (e.g. vim with mouse=a), so plain dragging goes to the program. Hold Shift while dragging to select text.',
+  'shell.terminal.copyNoSelectionOptionMouse':
+    'This terminal is capturing mouse events (e.g. vim with mouse=a), so plain dragging goes to the program. Hold Option while dragging to select text.',
   'shell.terminal.pasteUnavailable':
     'This terminal cannot paste right now: the session must be connected and the input must not be in use by a transfer.',
   'terminal.reconnectPrompt': 'Connection closed. Press Enter to reconnect this session.',

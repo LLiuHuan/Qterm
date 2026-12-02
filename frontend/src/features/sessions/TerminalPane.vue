@@ -1902,11 +1902,19 @@ function clearTerminal(): void {
 function copySelectionFromTerminal(): void {
   const text = terminal?.getSelection() ?? ''
   if (!text) {
-    toast.warning(t('shell.terminal.copyNoSelection'))
+    toast.warning(noSelectionHint())
     return
   }
   selectedText.value = text
   void copySelection()
+}
+
+function noSelectionHint(): string {
+  const mouseTracking = terminal?.modes?.mouseTrackingMode ?? 'none'
+  if (mouseTracking === 'none') return t('shell.terminal.copyNoSelection')
+  return isMacPlatform.value
+    ? t('shell.terminal.copyNoSelectionOptionMouse')
+    : t('shell.terminal.copyNoSelectionShiftMouse')
 }
 
 function runTerminalPaneCommand(command: TerminalPaneCommand): void {
@@ -3231,6 +3239,8 @@ onMounted(async () => {
     reflowCursorLine: false,
 
     rightClickSelectsWord: false,
+
+    macOptionClickForcesSelection: true,
     scrollback: props.scrollback,
     theme: terminalTheme(props.dark),
   })
