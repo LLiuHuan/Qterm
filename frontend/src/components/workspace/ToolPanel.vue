@@ -30,7 +30,6 @@ import AiPanel from '../../features/ai/AiPanel.vue'
 import PortForwardPanel from '../../features/forwards/PortForwardPanel.vue'
 import AuthenticationPanel from '../../features/otp/AuthenticationPanel.vue'
 import MonitorPanel from '../../features/monitor/MonitorPanel.vue'
-import QtermCountUp from '../common/motion/QtermCountUp.vue'
 import AcceleratorCards from '../../features/monitor/AcceleratorCards.vue'
 import ServicePanel from '../../features/services/ServicePanel.vue'
 import DeleteConfirmDialog from '../dialogs/DeleteConfirmDialog.vue'
@@ -663,8 +662,8 @@ function handleAssetsImported(): void {
                 <div class="metric-row min-h-[28px] flex-cb text-qt-muted">
                   <span>{{ t('shell.toolPanel.averageUsage') }}</span
                   ><strong class="text-qt-accent font-mono tabular-nums"
-                    ><QtermCountUp :value="resource.cpuUsagePercent" :decimals="1" suffix="%"
-                  /></strong>
+                    >{{ resource.cpuUsagePercent.toFixed(1) }}%</strong
+                  >
                 </div>
                 <div
                   class="metric-track h-[5px] rounded-[999px] [background:color-mix(in_srgb,_var(--qt-muted)_18%,_transparent)] overflow-hidden"
@@ -717,8 +716,8 @@ function handleAssetsImported(): void {
                 <div class="metric-row min-h-[28px] flex-cb text-qt-muted">
                   <span>{{ t('shell.toolPanel.usage') }}</span
                   ><strong class="text-qt-accent font-mono tabular-nums"
-                    ><QtermCountUp :value="resource.memoryUsagePercent" :decimals="1" suffix="%"
-                  /></strong>
+                    >{{ resource.memoryUsagePercent.toFixed(1) }}%</strong
+                  >
                 </div>
                 <div
                   class="metric-track h-[5px] rounded-[999px] [background:color-mix(in_srgb,_var(--qt-muted)_18%,_transparent)] overflow-hidden"

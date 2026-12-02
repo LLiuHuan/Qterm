@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Activity, Cpu } from '@lucide/vue'
 import { useI18n } from '@/locales'
 import { createMonitorGateway, type AcceleratorInfo } from '@/services/monitor'
-import QtermCountUp from '@/components/common/motion/QtermCountUp.vue'
 import { errorMessage } from '@/services/errors'
 
 const props = withDefaults(
@@ -28,10 +27,6 @@ const npuDevices = computed(() => devices.value.filter((device) => device.kind =
 function formatMemory(value: number): string {
   if (!value) return '0 MB'
   return value >= 1024 ? `${(value / 1024).toFixed(1)} GB` : `${Math.round(value)} MB`
-}
-
-function utilizationOf(device: AcceleratorInfo): number | null {
-  return Number.isFinite(device.utilization) ? device.utilization : null
 }
 
 function barWidth(value: number): string {
@@ -103,15 +98,7 @@ onBeforeUnmount(() => {
     <div v-for="(device, index) in gpuDevices" :key="`gpu-${device.index}`" :class="index > 0 ? 'mt-[10px]' : ''">
       <div class="metric-row flex-cb min-h-[24px] gap-3 text-qt-muted">
         <span class="min-w-0 truncate text-xs">{{ device.name }}</span>
-        <strong class="shrink-0 font-mono text-xs tabular-nums text-qt-accent">
-          <QtermCountUp
-            v-if="utilizationOf(device) !== null"
-            :value="utilizationOf(device) as number"
-            :decimals="0"
-            suffix="%"
-          />
-          <template v-else>—</template>
-        </strong>
+        <strong class="shrink-0 font-mono text-xs tabular-nums text-qt-accent">{{ device.utilization }}%</strong>
       </div>
       <div
         class="metric-track h-[5px] overflow-hidden rounded-[999px] [background:color-mix(in_srgb,_var(--qt-muted)_18%,_transparent)]"
@@ -139,15 +126,7 @@ onBeforeUnmount(() => {
     <div v-for="(device, index) in npuDevices" :key="`npu-${device.index}`" :class="index > 0 ? 'mt-[10px]' : ''">
       <div class="metric-row flex-cb min-h-[24px] gap-3 text-qt-muted">
         <span class="min-w-0 truncate text-xs">{{ device.name }}</span>
-        <strong class="shrink-0 font-mono text-xs tabular-nums text-qt-accent">
-          <QtermCountUp
-            v-if="utilizationOf(device) !== null"
-            :value="utilizationOf(device) as number"
-            :decimals="0"
-            suffix="%"
-          />
-          <template v-else>—</template>
-        </strong>
+        <strong class="shrink-0 font-mono text-xs tabular-nums text-qt-accent">{{ device.utilization }}%</strong>
       </div>
       <div
         class="metric-track h-[5px] overflow-hidden rounded-[999px] [background:color-mix(in_srgb,_var(--qt-muted)_18%,_transparent)]"

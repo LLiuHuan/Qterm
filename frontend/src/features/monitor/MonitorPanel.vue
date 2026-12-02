@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Cpu, Gauge, MemoryStick } from '@lucide/vue'
 import { QtermEmptyState, QtermSearchField } from '@/components/common'
-import QtermCountUp from '@/components/common/motion/QtermCountUp.vue'
 import { ScrollArea } from '@/components/common/control-primitives'
 import QtermLoadMore from '@/components/common/layout/QtermLoadMore.vue'
 import { useI18n } from '@/locales'
@@ -287,13 +286,9 @@ watch(
                   {{ t('shell.monitor.memory') }}
                   <span class="font-mono tabular-nums">{{ formatProcessMemory(item.rssKb) }}</span>
                   ·
-                  <span class="font-mono tabular-nums"
-                    ><QtermCountUp :value="item.memory" :decimals="1" suffix="%"
-                  /></span>
+                  <span class="font-mono tabular-nums">{{ item.memory.toFixed(1) }}%</span>
                 </span>
-                <span class="shrink-0 font-mono tabular-nums text-qt-warning"
-                  >CPU <QtermCountUp :value="item.cpu" :decimals="1" suffix="%"
-                /></span>
+                <span class="shrink-0 font-mono tabular-nums text-qt-warning">CPU {{ item.cpu.toFixed(1) }}%</span>
               </div>
 
               <div
