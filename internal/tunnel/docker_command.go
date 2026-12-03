@@ -188,6 +188,11 @@ var dockerContainerIDRegexp = regexp.MustCompile(dockerContainerIDPattern)
 var dockerContainerNameRegexp = regexp.MustCompile(dockerContainerNamePattern)
 
 var (
+	dockerLogTailRegexp  = regexp.MustCompile(`^[1-9][0-9]{0,3}$`)
+	dockerLogSinceRegexp = regexp.MustCompile(`^(?:[0-9]{1,4}[smhd]|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2}))$`)
+)
+
+var (
 	dockerImageDigestRefRegexp = regexp.MustCompile(dockerImageDigestRefPattern)
 	dockerImageShortRefRegexp  = regexp.MustCompile(dockerImageShortRefPattern)
 	dockerImageTagRefRegexp    = regexp.MustCompile(dockerImageTagRefPattern)
@@ -269,10 +274,6 @@ var dockerArgumentRules = []dockerArgumentRule{
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1,
 		containerIDIndex: 1, containerNameIndex: 2},
 
-	{tokens: []string{"logs", "--tail", "", ""}, volumeNameIndex: -1, freeformIndex: 2,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1,
-		containerIDIndex: 3, containerNameIndex: -1},
-
 	{tokens: []string{"system", "df", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 }
@@ -287,7 +288,9 @@ func validateDockerArgumentFamilies(args []string) error {
 		}
 		return ErrInvalidDockerArguments
 
-	case "image", "volume", "compose", "network", "system", "rmi", "rename", "logs":
+	case "logs":
+		return validateDockerLogsArguments(args)
+	case "image", "volume", "compose", "network", "system", "rmi", "rename":
 		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
 			return validateDockerComposeUpdate(args)
 		}
@@ -300,6 +303,42 @@ func validateDockerArgumentFamilies(args []string) error {
 	default:
 		return nil
 	}
+}
+
+func validateDockerLogsArguments(args []string) error {
+	index := 1
+	tailSeen, sinceSeen, timestampsSeen := false, false, false
+	for index < len(args) {
+		arg := args[index]
+		switch arg {
+		case "--tail":
+			if tailSeen || index+1 >= len(args) || !dockerLogTailRegexp.MatchString(args[index+1]) {
+				return ErrInvalidDockerArguments
+			}
+			tailSeen = true
+			index += 2
+		case "--since":
+			if sinceSeen || index+1 >= len(args) || !dockerLogSinceRegexp.MatchString(args[index+1]) {
+				return ErrInvalidDockerArguments
+			}
+			sinceSeen = true
+			index += 2
+		case "--timestamps":
+			if timestampsSeen {
+				return ErrInvalidDockerArguments
+			}
+			timestampsSeen = true
+			index += 1
+		default:
+
+			if index != len(args)-1 || !dockerContainerIDRegexp.MatchString(arg) {
+				return ErrInvalidDockerArguments
+			}
+			return nil
+		}
+	}
+
+	return ErrInvalidDockerArguments
 }
 
 func validateDockerComposeUpdate(args []string) error {

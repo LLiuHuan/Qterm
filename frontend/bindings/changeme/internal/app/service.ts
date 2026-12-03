@@ -435,8 +435,14 @@ export function DockerContainerDetail(
   return $Call.ByID(3213822248, sessionID, containerID)
 }
 
-export function DockerContainerLogs(sessionID: string, containerID: string, tail: number): $CancellablePromise<string> {
-  return $Call.ByID(2690508194, sessionID, containerID, tail)
+export function DockerContainerLogs(
+  sessionID: string,
+  containerID: string,
+  tail: number,
+  since: string,
+  timestamps: boolean,
+): $CancellablePromise<string> {
+  return $Call.ByID(2690508194, sessionID, containerID, tail, since, timestamps)
 }
 
 export function DockerContainers(sessionID: string): $CancellablePromise<model$0.DockerContainer[] | null> {
@@ -524,6 +530,10 @@ export function DockerRenameContainer(
   newName: string,
 ): $CancellablePromise<void> {
   return $Call.ByID(659214843, sessionID, containerID, newName)
+}
+
+export function DockerSaveContainerLogs(content: string, filename: string): $CancellablePromise<boolean> {
+  return $Call.ByID(2571086977, content, filename)
 }
 
 export function DockerVolumeDetail(

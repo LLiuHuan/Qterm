@@ -53,6 +53,17 @@ func (d *appFileDialogs) ChooseSessionHistoryTextFile(filename string) (string, 
 	}).PromptForSingleSelection()
 }
 
+func (d *appFileDialogs) ChooseContainerLogFile(filename string) (string, error) {
+	return d.manager.SaveFileWithOptions(&wailsapp.SaveFileDialogOptions{
+		Title:                "保存容器日志",
+		Filename:             filename,
+		ButtonText:           "保存",
+		CanCreateDirectories: true,
+		AllowOtherFileTypes:  true,
+		Filters:              []wailsapp.FileFilter{{DisplayName: "日志文件 (*.log, *.txt)", Pattern: "*.log;*.txt"}},
+	}).PromptForSingleSelection()
+}
+
 func (d *appFileDialogs) ChooseTerminalRecordingExportDirectory() (string, error) {
 	return d.manager.OpenFile().SetTitle("导出终端录制").SetButtonText("导出").CanChooseDirectories(true).CanChooseFiles(false).PromptForSingleSelection()
 }

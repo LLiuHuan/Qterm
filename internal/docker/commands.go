@@ -76,6 +76,8 @@ var (
 var (
 	ErrInvalidContainerID = errors.New("invalid docker container id")
 
+	ErrInvalidContainerLogSince = errors.New("invalid docker container log since")
+
 	ErrInvalidAction = errors.New("invalid docker container action")
 
 	ErrInvalidContainerName = errors.New("invalid docker container name")
@@ -274,17 +276,39 @@ const (
 	maxContainerLogBytes     = 512 * 1024
 )
 
-func dockerContainerLogsCommand(id string, tail int) ([]string, error) {
+type ContainerLogsOptions struct {
+	Tail int
+
+	Since string
+
+	Timestamps bool
+}
+
+var containerLogsSincePattern = regexp.MustCompile(
+	`^(?:[0-9]{1,4}[smhd]|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2}))$`,
+)
+
+func dockerContainerLogsCommand(id string, options ContainerLogsOptions) ([]string, error) {
 	if !containerIDRegexp.MatchString(id) {
 		return nil, ErrInvalidContainerID
 	}
-	if tail <= 0 {
-		tail = 200
+	if options.Tail < 0 {
+		return nil, ErrInvalidContainerID
 	}
-	if tail > maxContainerLogTailLines {
-		tail = maxContainerLogTailLines
+	args := []string{"logs"}
+	if options.Tail > 0 {
+		args = append(args, "--tail", strconv.Itoa(min(options.Tail, maxContainerLogTailLines)))
 	}
-	return []string{"logs", "--tail", strconv.Itoa(tail), id}, nil
+	if since := strings.TrimSpace(options.Since); since != "" {
+		if !containerLogsSincePattern.MatchString(since) {
+			return nil, ErrInvalidContainerLogSince
+		}
+		args = append(args, "--since", since)
+	}
+	if options.Timestamps {
+		args = append(args, "--timestamps")
+	}
+	return append(args, id), nil
 }
 
 func dockerRenameCommand(id string, name string) ([]string, error) {

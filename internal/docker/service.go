@@ -280,8 +280,8 @@ func (s *Service) ContainerAction(ctx context.Context, id string, action string,
 	return nil
 }
 
-func (s *Service) ContainerLogs(ctx context.Context, id string, tail int) (string, error) {
-	args, err := dockerContainerLogsCommand(id, tail)
+func (s *Service) ContainerLogs(ctx context.Context, id string, options ContainerLogsOptions) (string, error) {
+	args, err := dockerContainerLogsCommand(id, options)
 	if err != nil {
 		return "", MapError(err)
 	}

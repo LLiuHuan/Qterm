@@ -141,6 +141,14 @@ export interface DockerContainerDetail {
 
 export type DockerContainerAction = 'start' | 'stop' | 'restart' | 'pause' | 'unpause' | 'remove'
 
+export interface DockerContainerLogsOptions {
+  tail: number
+
+  since?: string
+
+  timestamps?: boolean
+}
+
 export type DockerComposeAction = 'up' | 'stop' | 'restart' | 'down'
 
 export type DockerComposeUpdateStatus = 'current' | 'available' | 'pending' | 'unknown' | 'pinned' | 'build'
@@ -169,7 +177,9 @@ export interface DockerGateway {
 
   openContainerLogs(sessionId: string, containerId: string): Promise<void>
 
-  containerLogs?(sessionId: string, containerId: string, tail: number): Promise<string>
+  containerLogs?(sessionId: string, containerId: string, options: DockerContainerLogsOptions): Promise<string>
+
+  saveContainerLogs?(content: string, filename: string): Promise<boolean>
 
   openContainerStats(sessionId: string, containerId: string): Promise<void>
 
@@ -291,9 +301,22 @@ class WailsDockerGateway implements DockerGateway {
     await DockerOpenContainerLogs(sessionId, containerId)
   }
 
-  async containerLogs(sessionId: string, containerId: string, tail: number): Promise<string> {
+  async containerLogs(sessionId: string, containerId: string, options: DockerContainerLogsOptions): Promise<string> {
     const { DockerContainerLogs } = await import('../../bindings/changeme/internal/app/service')
-    return (await DockerContainerLogs(sessionId, containerId, tail)) ?? ''
+    return (
+      (await DockerContainerLogs(
+        sessionId,
+        containerId,
+        options.tail,
+        options.since ?? '',
+        options.timestamps === true,
+      )) ?? ''
+    )
+  }
+
+  async saveContainerLogs(content: string, filename: string): Promise<boolean> {
+    const { DockerSaveContainerLogs } = await import('../../bindings/changeme/internal/app/service')
+    return (await DockerSaveContainerLogs(content, filename)) === true
   }
 
   async openContainerStats(sessionId: string, containerId: string): Promise<void> {
@@ -468,6 +491,10 @@ class MemoryDockerGateway implements DockerGateway {
 
   async containerLogs(): Promise<string> {
     throw missingBinding('DockerContainerLogs')
+  }
+
+  async saveContainerLogs(): Promise<boolean> {
+    throw missingBinding('DockerSaveContainerLogs')
   }
 
   async openContainerStats(): Promise<void> {

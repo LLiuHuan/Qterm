@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"time"
 
@@ -21,6 +22,8 @@ const (
 	dockerPruneTimeout = 30 * time.Second
 
 	dockerComposeTimeout = 110 * time.Second
+
+	maxContainerLogSaveBytes = 4 * 1024 * 1024
 )
 
 func (s *Service) DockerEnvironment(ctx context.Context, sessionID string) (model.DockerEnvironment, error) {
@@ -239,6 +242,8 @@ func (s *Service) DockerContainerLogs(
 	sessionID string,
 	containerID string,
 	tail int,
+	since string,
+	timestamps bool,
 ) (string, error) {
 	if err := s.requireDockerPanel(ctx, sessionID); err != nil {
 		return "", err
@@ -249,11 +254,50 @@ func (s *Service) DockerContainerLogs(
 	}
 	callCtx, cancel := context.WithTimeout(ctx, dockerQueryTimeout)
 	defer cancel()
-	logs, err := docker.NewService(runner).ContainerLogs(callCtx, containerID, tail)
+	logs, err := docker.NewService(runner).ContainerLogs(callCtx, containerID, docker.ContainerLogsOptions{
+		Tail:       tail,
+		Since:      since,
+		Timestamps: timestamps,
+	})
 	if err != nil {
 		return "", publicError(err)
 	}
 	return logs, nil
+}
+
+func (s *Service) DockerSaveContainerLogs(
+	ctx context.Context,
+	content string,
+	filename string,
+) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if s.fileDialogs == nil {
+		return false, publicError(errno.New(errno.CodeStoreFailed, "docker.log_save_unavailable", ""))
+	}
+	if strings.TrimSpace(content) == "" {
+		return false, publicError(errno.New(errno.CodeInvalidArg, "docker.logs_empty", ""))
+	}
+	if len(content) > maxContainerLogSaveBytes {
+		return false, publicError(errno.New(errno.CodeInvalidArg, "docker.log_save_too_large", ""))
+	}
+	name := strings.TrimSpace(filename)
+	if name == "" {
+		name = "container.log"
+	}
+	target, err := s.fileDialogs.ChooseContainerLogFile(name)
+	if err != nil {
+		return false, publicError(err)
+	}
+	if strings.TrimSpace(target) == "" {
+
+		return false, nil
+	}
+	if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+		return false, publicError(errno.Wrap(errno.CodeStoreFailed, "docker.log_save_failed", err))
+	}
+	return true, nil
 }
 
 func (s *Service) DockerImageDetail(
