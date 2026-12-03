@@ -451,18 +451,6 @@ func parseNetworkInUse(data []byte) map[string]struct{} {
 	return names
 }
 
-func parseContainerIDs(data []byte) []string {
-	ids := make([]string, 0, 16)
-	for _, line := range splitDockerLines(data) {
-		id := strings.TrimSpace(line)
-		if id == "" || !containerIDRegexp.MatchString(id) {
-			continue
-		}
-		ids = append(ids, id)
-	}
-	return ids
-}
-
 var inUseSeparators = []string{`\t`, "\t"}
 
 func splitInUseLine(line string) (imageRef string, mountsJSON string, ok bool) {

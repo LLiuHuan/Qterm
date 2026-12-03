@@ -46,8 +46,6 @@ const (
 
 	networkListFormat = `{{json .}}`
 
-	networkInUseFormat = `{{json .NetworkSettings.Networks}}`
-
 	containerInUseFormat = `{{.Image}}\t{{json .Mounts}}`
 
 	inUseSummaryFormat  = `{{.ID}}\t{{.Image}}\t{{.Networks}}\t{{.LocalVolumes}}`
@@ -425,10 +423,6 @@ func dockerNetworksCommand() []string {
 	return []string{"network", "ls", "--no-trunc", "--format", networkListFormat}
 }
 
-func dockerContainerIDsCommand() []string {
-	return []string{"ps", "-a", "-q"}
-}
-
 func dockerInUseSummaryCommand() []string {
 	return []string{"ps", "-a", "--format", inUseSummaryFormat}
 }
@@ -442,24 +436,6 @@ func dockerInUseInspectCommand(ids []string) ([]string, error) {
 	}
 	args := make([]string, 0, len(ids)+3)
 	args = append(args, "inspect", "--format", containerInUseFormat)
-	for _, id := range ids {
-		if err := ValidateContainerID(id); err != nil {
-			return nil, err
-		}
-		args = append(args, id)
-	}
-	return args, nil
-}
-
-func dockerNetworkInUseInspectCommand(ids []string) ([]string, error) {
-	if len(ids) == 0 {
-		return nil, ErrInvalidContainerID
-	}
-	if len(ids) > inUseInspectBatchSize {
-		return nil, errTooManyContainerIDs
-	}
-	args := make([]string, 0, len(ids)+3)
-	args = append(args, "inspect", "--format", networkInUseFormat)
 	for _, id := range ids {
 		if err := ValidateContainerID(id); err != nil {
 			return nil, err
