@@ -51,6 +51,10 @@ func Run(assets embed.FS, dataDirectory string) error {
 
 	recoverFromFailedUpdate()
 
+	if err := ensureWebView2Available(); err != nil {
+		return err
+	}
+
 	iconPath := "frontend/dist/qterm-icon.png"
 	switch runtime.GOOS {
 	case "darwin", "windows", "linux":
