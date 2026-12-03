@@ -21,7 +21,7 @@ const (
 
 	dockerCommandMaxDuration = 2 * time.Minute
 
-	dockerComposePullMaxDuration = 10 * time.Minute
+	dockerComposeMaxDuration = 20 * time.Minute
 
 	dockerPruneMaxDuration = 30 * time.Minute
 
@@ -58,11 +58,15 @@ func dockerCommandTimeout(args []string) time.Duration {
 	if isDockerPruneArgs(args) {
 		return dockerPruneMaxDuration
 	}
-	if len(args) >= 8 && args[0] == "compose" && args[1] == "--project-directory" &&
-		slices.Equal(args[len(args)-4:len(args)-1], []string{"pull", "--policy", "always"}) {
-		return dockerComposePullMaxDuration
+
+	if isDockerComposeArgs(args) {
+		return dockerComposeMaxDuration
 	}
 	return dockerCommandMaxDuration
+}
+
+func isDockerComposeArgs(args []string) bool {
+	return len(args) > 0 && args[0] == "compose"
 }
 
 func isDockerPruneArgs(args []string) bool {
