@@ -651,7 +651,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.docker.logsTitle': '컨테이너 로그',
   'shell.docker.logsDialogTitle': '컨테이너 로그: {name}',
   'shell.docker.logsTailOption': '최근 {count}줄',
-  'shell.docker.logsRefresh': '로그 새로 고치기',
+  'shell.docker.logsRefresh': '새로 고침',
   'shell.docker.logsCopy': '로그 복사',
   'shell.docker.logsInTerminal': '터미널에서 보기',
   'shell.docker.logsLoading': '로그를 읽는 중…',

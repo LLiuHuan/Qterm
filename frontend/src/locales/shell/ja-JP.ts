@@ -661,7 +661,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.docker.logsTitle': 'コンテナのログ',
   'shell.docker.logsDialogTitle': 'コンテナログ：{name}',
   'shell.docker.logsTailOption': '直近 {count} 行',
-  'shell.docker.logsRefresh': 'ログを更新',
+  'shell.docker.logsRefresh': '更新',
   'shell.docker.logsCopy': 'ログをコピー',
   'shell.docker.logsInTerminal': 'ターミナルで表示',
   'shell.docker.logsLoading': 'ログを読み込み中…',

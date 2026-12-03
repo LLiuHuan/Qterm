@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { QtermButton, QtermFormMessage, QtermSwitch } from '../../components/common'
+import { QtermButton, QtermCheckbox, QtermFormMessage } from '../../components/common'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../components/common/form-controls'
 import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
@@ -240,18 +240,16 @@ async function downloadLogs(): Promise<void> {
             </Select>
           </div>
           <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
-            <QtermSwitch
+            <QtermCheckbox
               :model-value="follow"
-              size="sm"
               data-testid="docker-logs-follow"
               @update:model-value="(value) => (follow = value === true)"
             />
             <span class="select-none">{{ t('shell.docker.logsFollow') }}</span>
           </div>
           <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
-            <QtermSwitch
+            <QtermCheckbox
               :model-value="showTimestamps"
-              size="sm"
               data-testid="docker-logs-timestamps"
               @update:model-value="(value) => (showTimestamps = value === true)"
             />

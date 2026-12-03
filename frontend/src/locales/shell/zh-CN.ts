@@ -635,7 +635,7 @@ export const shellUiZh: Record<string, string> = {
   'shell.docker.logsTitle': '容器日志',
   'shell.docker.logsDialogTitle': '容器日志：{name}',
   'shell.docker.logsTailOption': '最近 {count} 行',
-  'shell.docker.logsRefresh': '刷新日志',
+  'shell.docker.logsRefresh': '刷新',
   'shell.docker.logsCopy': '复制日志',
   'shell.docker.logsInTerminal': '在终端中查看',
   'shell.docker.logsLoading': '正在读取日志…',

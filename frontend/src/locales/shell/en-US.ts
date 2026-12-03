@@ -666,7 +666,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.docker.logsTitle': 'Container logs',
   'shell.docker.logsDialogTitle': 'Container logs: {name}',
   'shell.docker.logsTailOption': 'Last {count} lines',
-  'shell.docker.logsRefresh': 'Refresh logs',
+  'shell.docker.logsRefresh': 'Refresh',
   'shell.docker.logsCopy': 'Copy logs',
   'shell.docker.logsInTerminal': 'View in terminal',
   'shell.docker.logsLoading': 'Reading logs…',

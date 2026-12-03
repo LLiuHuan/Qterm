@@ -669,7 +669,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.docker.logsTitle': 'Журнал контейнера',
   'shell.docker.logsDialogTitle': 'Журнал контейнера: {name}',
   'shell.docker.logsTailOption': 'Последние {count} строк',
-  'shell.docker.logsRefresh': 'Обновить журнал',
+  'shell.docker.logsRefresh': 'Обновить',
   'shell.docker.logsCopy': 'Копировать журнал',
   'shell.docker.logsInTerminal': 'Показать в терминале',
   'shell.docker.logsLoading': 'Чтение журнала…',

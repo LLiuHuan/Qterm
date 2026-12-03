@@ -679,7 +679,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.docker.logsTitle': 'Journaux du conteneur',
   'shell.docker.logsDialogTitle': 'Journaux du conteneur : {name}',
   'shell.docker.logsTailOption': '{count} dernières lignes',
-  'shell.docker.logsRefresh': 'Actualiser les journaux',
+  'shell.docker.logsRefresh': 'Actualiser',
   'shell.docker.logsCopy': 'Copier les journaux',
   'shell.docker.logsInTerminal': 'Voir dans le terminal',
   'shell.docker.logsLoading': 'Lecture des journaux…',

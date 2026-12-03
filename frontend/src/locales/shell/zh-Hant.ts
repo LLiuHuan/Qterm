@@ -635,7 +635,7 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.docker.logsTitle': '容器日誌',
   'shell.docker.logsDialogTitle': '容器日誌：{name}',
   'shell.docker.logsTailOption': '最近 {count} 行',
-  'shell.docker.logsRefresh': '重新整理日誌',
+  'shell.docker.logsRefresh': '重新整理',
   'shell.docker.logsCopy': '複製日誌',
   'shell.docker.logsInTerminal': '在終端中檢視',
   'shell.docker.logsLoading': '正在讀取日誌…',
