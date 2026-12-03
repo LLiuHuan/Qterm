@@ -27,6 +27,8 @@ type Manifest struct {
 	KeyImported bool `json:"keyImported"`
 
 	Skipped []string `json:"skipped,omitempty"`
+
+	Sizes map[string]int64 `json:"sizes,omitempty"`
 }
 
 func Stage(ctx context.Context, options Options, legacyKey func(context.Context, string) ([]byte, error)) (Manifest, error) {
@@ -56,6 +58,7 @@ func Stage(ctx context.Context, options Options, legacyKey func(context.Context,
 	manifest := Manifest{
 		Source:    detection.Root,
 		CreatedAt: options.now().UTC().Format(time.RFC3339),
+		Sizes:     make(map[string]int64, len(applyOrder)),
 	}
 	if err := copyTree(destination, detection.Root, "", &manifest, options); err != nil {
 		return Manifest{}, err
@@ -148,6 +151,7 @@ func copyTree(destination, source, relative string, manifest *Manifest, options 
 		}
 		manifest.Files++
 		manifest.Bytes += copied
+		manifest.Sizes[filepath.ToSlash(childRelative)] = copied
 	}
 	return nil
 }
@@ -201,8 +205,12 @@ func ApplyPending(options Options) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, statErr := options.stat()(filepath.Join(options.DataRoot, "qterm.db")); statErr == nil {
-		return nil, ErrTargetNotEmpty
+	targetDatabase := filepath.Join(options.DataRoot, "qterm.db")
+	if existing, statErr := options.stat()(targetDatabase); statErr == nil {
+
+		if !stagedAlreadyApplied(manifest, existing) {
+			return nil, ErrTargetNotEmpty
+		}
 	}
 	moved, moveErr := moveStaged(data, options.DataRoot)
 	if moveErr != nil {
@@ -238,6 +246,14 @@ func readManifest(staging string) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("parse migration manifest: %w", err)
 	}
 	return manifest, nil
+}
+
+func stagedAlreadyApplied(manifest Manifest, target os.FileInfo) bool {
+	expected, ok := manifest.Sizes["qterm.db"]
+	if !ok {
+		return false
+	}
+	return target.Size() == expected
 }
 
 func moveStaged(data, dataRoot string) (int, error) {
@@ -280,6 +296,15 @@ func moveStaged(data, dataRoot string) (int, error) {
 		target := filepath.Join(dataRoot, relative)
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return moved, fmt.Errorf("create directory for %s: %w", target, err)
+		}
+		if targetInfo, statErr := os.Lstat(target); statErr == nil {
+
+			sourceInfo, sourceErr := os.Lstat(source)
+			if sourceErr == nil && targetInfo.Size() == sourceInfo.Size() {
+				_ = os.Remove(source)
+				continue
+			}
+			return moved, fmt.Errorf("%w: %s", ErrTargetNotEmpty, target)
 		}
 		if err := os.Rename(source, target); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
