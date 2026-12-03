@@ -325,7 +325,8 @@ func awaitElevatedSFTPChannel(
 		case event := <-events:
 			switch event.kind {
 			case elevatedPasswordRequired:
-				if !withPassword {
+
+				if !withPassword || usePassword == nil {
 					process.close()
 					return nil, ErrSFTPElevationPasswordRequired
 				}
