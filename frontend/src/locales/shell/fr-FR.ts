@@ -687,8 +687,8 @@ export const shellUiFr: Record<string, string> = {
   'shell.docker.logsFailed': 'Échec de la lecture des journaux. Veuillez réessayer.',
   'shell.docker.logsUnavailable':
     'Cette version ne peut pas afficher les journaux dans une boîte de dialogue. Utilisez le terminal.',
-  'shell.docker.logsFilter': 'Période',
-  'shell.docker.logsFilterAll': 'Toute la période',
+  'shell.docker.logsFilter': 'Filtrer',
+  'shell.docker.logsFilterAll': 'Tout',
   'shell.docker.logsFilterDay': 'Dernières 24 heures',
   'shell.docker.logsFilter4Hours': 'Dernières 4 heures',
   'shell.docker.logsFilterHour': 'Dernière heure',

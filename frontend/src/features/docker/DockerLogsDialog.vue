@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { IconButton, QtermButton, QtermFormMessage, QtermSwitch } from '../../components/common'
-import { QtermCombobox, type QtermComboboxOption } from '../../components/common/form-controls'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { QtermButton, QtermFormMessage, QtermSwitch } from '../../components/common'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '../../components/common/form-controls'
+import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { writeClipboardText } from '../../services/clipboard'
 import type { DockerContainer, DockerContainerLogsOptions, DockerGateway } from '../../services/docker'
@@ -20,24 +21,18 @@ const emit = defineEmits<{ close: []; terminal: [] }>()
 const { t } = useI18n()
 
 const SINCE_OPTIONS = [
-  { value: '', labelKey: 'shell.docker.logsFilterAll' },
+  { value: 'all', labelKey: 'shell.docker.logsFilterAll' },
   { value: '24h', labelKey: 'shell.docker.logsFilterDay' },
   { value: '4h', labelKey: 'shell.docker.logsFilter4Hours' },
   { value: '1h', labelKey: 'shell.docker.logsFilterHour' },
   { value: '10m', labelKey: 'shell.docker.logsFilter10Minutes' },
 ] as const
 
-const TAIL_OPTIONS = [
-  { value: 0, labelKey: 'shell.docker.logsLinesAll' },
-  { value: 100, labelKey: 'shell.docker.logsLinesCount' },
-  { value: 200, labelKey: 'shell.docker.logsLinesCount' },
-  { value: 500, labelKey: 'shell.docker.logsLinesCount' },
-  { value: 1000, labelKey: 'shell.docker.logsLinesCount' },
-] as const
+const TAIL_OPTIONS = [0, 100, 200, 500, 1000] as const
 
 const FOLLOW_INTERVAL_MS = 1000
 
-const since = ref<string>('')
+const sinceOption = ref<string>('all')
 const tail = ref<number>(200)
 const follow = ref(false)
 const showTimestamps = ref(false)
@@ -45,36 +40,38 @@ const showTimestamps = ref(false)
 const logs = ref('')
 const loading = ref(false)
 const error = ref('')
-const viewport = ref<HTMLDivElement | null>(null)
+const scrollRef = ref<InstanceType<typeof ScrollArea> | null>(null)
 let requestSequence = 0
 let followTimer: number | undefined
 
 let pinnedToBottom = true
 
+const filterLabel = computed(() => {
+  const option = SINCE_OPTIONS.find((item) => item.value === sinceOption.value) ?? SINCE_OPTIONS[0]
+  return t(option.labelKey)
+})
+
+const linesLabel = computed(() =>
+  tail.value === 0 ? t('shell.docker.logsLinesAll') : t('shell.docker.logsLinesCount', { count: tail.value }),
+)
+
 const title = computed(() =>
   props.container ? t('shell.docker.logsDialogTitle', { name: props.container.name }) : t('shell.docker.logs'),
 )
 
-const sinceOptions = computed<QtermComboboxOption[]>(() =>
-  SINCE_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) })),
-)
-
-const tailOptions = computed<QtermComboboxOption[]>(() =>
-  TAIL_OPTIONS.map((option) => ({
-    value: option.value,
-    label:
-      option.value === 0 ? t('shell.docker.logsLinesAll') : t('shell.docker.logsLinesCount', { count: option.value }),
-  })),
-)
-
 const options = computed<DockerContainerLogsOptions>(() => ({
   tail: tail.value,
-  since: since.value,
+  since: sinceOption.value === 'all' ? '' : sinceOption.value,
   timestamps: showTimestamps.value,
 }))
 
+function viewportElement(): HTMLElement | null {
+  const root = scrollRef.value?.$el as HTMLElement | undefined
+  return root?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]') ?? null
+}
+
 function isAtBottom(): boolean {
-  const element = viewport.value
+  const element = viewportElement()
   if (!element) return true
 
   return element.scrollHeight - element.scrollTop - element.clientHeight <= 4
@@ -86,7 +83,7 @@ function onScroll(): void {
 
 async function scrollToBottom(): Promise<void> {
   await nextTick()
-  const element = viewport.value
+  const element = viewportElement()
   if (element) element.scrollTop = element.scrollHeight
 }
 
@@ -127,7 +124,7 @@ function startFollow(): void {
 }
 
 watch(
-  () => [props.open, props.container?.id, since.value, tail.value, showTimestamps.value] as const,
+  () => [props.open, props.container?.id, sinceOption.value, tail.value, showTimestamps.value] as const,
   ([open]) => {
     if (!open) {
       requestSequence += 1
@@ -156,7 +153,13 @@ watch(
   },
 )
 
-onBeforeUnmount(stopFollow)
+onMounted(() => {
+  pinnedToBottom = isAtBottom()
+})
+
+onBeforeUnmount(() => {
+  stopFollow()
+})
 
 async function copyLogs(): Promise<void> {
   if (!logs.value) return
@@ -204,122 +207,80 @@ async function downloadLogs(): Promise<void> {
 
 <template>
   <QtermDialog :open="props.open" @update:open="(open) => !open && emit('close')">
-    <QtermDialogContent
-      v-if="props.open"
-      size="3xl"
-      class="docker-logs-dialog"
-      data-testid="docker-logs-dialog"
-      @pointer-down-outside="(event) => event.preventDefault()"
-    >
+    <QtermDialogContent v-if="props.open" size="3xl" class="docker-logs-dialog" data-testid="docker-logs-dialog">
       <QtermDialogHeader :title="title" @close="emit('close')" />
       <div class="dialog-body flex flex-col gap-2">
         <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <div class="flex items-center gap-1.5 text-xs text-qt-muted">
+          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
             <span class="shrink-0">{{ t('shell.docker.logsFilter') }}</span>
-            <QtermCombobox
-              :model-value="since"
-              :options="sinceOptions"
-              class="w-32"
-              data-testid="docker-logs-filter"
-              @update:model-value="(value) => (since = String(value ?? ''))"
-            />
+            <Select :model-value="sinceOption" @update:model-value="(value) => (sinceOption = String(value ?? 'all'))">
+              <SelectTrigger size="sm" class="w-32 text-xs" data-testid="docker-logs-filter">
+                <span class="truncate">{{ filterLabel }}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="option in SINCE_OPTIONS" :key="option.value" :value="option.value">
+                  {{ t(option.labelKey) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <div class="flex items-center gap-1.5 text-xs text-qt-muted">
+          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
             <span class="shrink-0">{{ t('shell.docker.logsLines') }}</span>
-            <QtermCombobox
-              :model-value="tail"
-              :options="tailOptions"
-              class="w-24"
-              data-testid="docker-logs-lines"
-              @update:model-value="(value) => (tail = Number(value ?? 0))"
-            />
+            <Select :model-value="String(tail)" @update:model-value="(value) => (tail = Number(value ?? 0))">
+              <SelectTrigger size="sm" class="w-24 text-xs" data-testid="docker-logs-lines">
+                <span class="truncate">{{ linesLabel }}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="option in TAIL_OPTIONS" :key="option" :value="String(option)">
+                  {{
+                    option === 0 ? t('shell.docker.logsLinesAll') : t('shell.docker.logsLinesCount', { count: option })
+                  }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <div class="flex items-center gap-1.5 text-xs text-qt-muted">
+          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
             <QtermSwitch
               :model-value="follow"
               size="sm"
               data-testid="docker-logs-follow"
               @update:model-value="(value) => (follow = value === true)"
             />
-            <span>{{ t('shell.docker.logsFollow') }}</span>
+            <span class="select-none">{{ t('shell.docker.logsFollow') }}</span>
           </div>
-          <div class="flex items-center gap-1.5 text-xs text-qt-muted">
+          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
             <QtermSwitch
               :model-value="showTimestamps"
               size="sm"
               data-testid="docker-logs-timestamps"
               @update:model-value="(value) => (showTimestamps = value === true)"
             />
-            <span>{{ t('shell.docker.logsTimestamps') }}</span>
+            <span class="select-none">{{ t('shell.docker.logsTimestamps') }}</span>
           </div>
           <span class="flex-1" />
-          <div class="flex items-center gap-1">
-            <IconButton
-              size="icon-sm"
-              :label="t('shell.docker.logsRefresh')"
+          <div class="flex h-7 items-center gap-1">
+            <QtermButton
+              v-if="!follow"
+              size="sm"
+              variant="outline"
               data-testid="docker-logs-refresh"
+              :disabled="loading"
               @click="load"
             >
-              <svg
-                :class="[
-                  'size-3.5',
-                  loading ? 'animate-[qterm-spin_900ms_linear_infinite] motion-reduce:animate-none' : '',
-                ]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-3-6.7" />
-                <path d="M21 3v6h-6" />
-              </svg>
-            </IconButton>
-            <IconButton
-              size="icon-sm"
-              :label="t('shell.docker.logsDownload')"
-              :disabled="!logs"
+              {{ t('shell.docker.logsRefresh') }}
+            </QtermButton>
+            <QtermButton
+              size="sm"
+              variant="outline"
               data-testid="docker-logs-download"
+              :disabled="!logs"
               @click="downloadLogs"
             >
-              <svg
-                class="size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 3v12" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M4 21h16" />
-              </svg>
-            </IconButton>
-            <IconButton
-              size="icon-sm"
-              :label="t('shell.docker.logsClear')"
-              data-testid="docker-logs-clear"
-              @click="clearLogs"
-            >
-              <svg
-                class="size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 6h18" />
-                <path d="M8 6V4h8v2" />
-                <path d="M19 6l-1 14H6L5 6" />
-              </svg>
-            </IconButton>
+              {{ t('shell.docker.logsDownload') }}
+            </QtermButton>
+            <QtermButton size="sm" variant="outline" data-testid="docker-logs-clear" @click="clearLogs">
+              {{ t('shell.docker.logsClear') }}
+            </QtermButton>
             <QtermButton size="sm" variant="outline" data-testid="docker-logs-terminal" @click="emit('terminal')">
               {{ t('shell.docker.logsInTerminal') }}
             </QtermButton>
@@ -327,13 +288,19 @@ async function downloadLogs(): Promise<void> {
         </div>
         <QtermFormMessage v-if="error" variant="error">{{ error }}</QtermFormMessage>
 
-        <div ref="viewport" class="docker-logs-view" data-testid="docker-logs-viewport" @scroll.passive="onScroll">
+        <ScrollArea
+          ref="scrollRef"
+          class="docker-logs-view"
+          type="hover"
+          data-testid="docker-logs-scroll"
+          @scroll.capture="onScroll"
+        >
           <pre v-if="logs" class="docker-logs-text m-0 p-2 text-xs text-qt-text" data-testid="docker-logs-text">{{
             logs
           }}</pre>
           <p v-else-if="loading" class="m-0 p-2 text-xs text-qt-muted">{{ t('shell.docker.logsLoading') }}</p>
           <p v-else class="m-0 p-2 text-xs text-qt-muted">{{ t('shell.docker.logsSnapshotEmpty') }}</p>
-        </div>
+        </ScrollArea>
       </div>
       <QtermDialogFooter>
         <QtermButton variant="outline" data-testid="docker-logs-copy" :disabled="!logs" @click="copyLogs">
@@ -348,7 +315,6 @@ async function downloadLogs(): Promise<void> {
 <style scoped>
 .docker-logs-view {
   height: min(56vh, 520px);
-  overflow: auto;
   border: 1px solid var(--qt-border);
   border-radius: 6px;
   background: color-mix(in srgb, var(--qt-panel) 60%, transparent);
