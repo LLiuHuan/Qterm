@@ -38,15 +38,61 @@ const stateLabel = computed(() => {
   return key ? t(key) : state
 })
 
-const basicItems = computed<QtermInfoItem[]>(() => [
-  { label: t('shell.docker.detailName'), value: detail.value?.name },
-  { label: t('shell.docker.detailId'), value: detail.value?.id, mono: true },
-  { label: t('shell.docker.detailImage'), value: detail.value?.image },
-  { label: t('shell.docker.detailCreated'), value: detail.value ? formatDateTime(detail.value.created) : '' },
-  { label: t('shell.docker.detailState'), value: stateLabel.value },
-  { label: t('shell.docker.detailEntrypoint'), value: detail.value?.entrypoint, mono: true },
-  { label: t('shell.docker.detailCommand'), value: detail.value?.command, mono: true },
-])
+function isZeroTime(value: string | undefined): boolean {
+  return !value || value.startsWith('0001-01-01')
+}
+
+function isTerminalState(state: string | undefined): boolean {
+  return state === 'exited' || state === 'dead' || state === 'created'
+}
+
+const basicItems = computed<QtermInfoItem[]>(() => {
+  const current = detail.value
+  const items: QtermInfoItem[] = [
+    { label: t('shell.docker.detailName'), value: current?.name },
+    { label: t('shell.docker.detailId'), value: current?.id, mono: true },
+    { label: t('shell.docker.detailImage'), value: current?.image },
+    { label: t('shell.docker.detailCreated'), value: current ? formatDateTime(current.created) : '' },
+    { label: t('shell.docker.detailState'), value: stateLabel.value },
+  ]
+  if (!current) return items
+  if (current.health) {
+    items.push({ label: t('shell.docker.detailHealth'), value: current.health })
+  }
+  if (current.exitCode !== 0 || isTerminalState(current.state)) {
+    items.push({ label: t('shell.docker.detailExitCode'), value: String(current.exitCode), mono: true })
+  }
+  if (current.restartPolicy) {
+    items.push({ label: t('shell.docker.detailRestartPolicy'), value: current.restartPolicy })
+  }
+  if (current.restartCount > 0) {
+    items.push({ label: t('shell.docker.detailRestartCount'), value: String(current.restartCount) })
+  }
+  if (current.platform) {
+    items.push({ label: t('shell.docker.detailPlatform'), value: current.platform })
+  }
+  if (!isZeroTime(current.startedAt)) {
+    items.push({ label: t('shell.docker.detailStartedAt'), value: formatDateTime(current.startedAt) })
+  }
+  if (isTerminalState(current.state) && !isZeroTime(current.finishedAt)) {
+    items.push({ label: t('shell.docker.detailFinishedAt'), value: formatDateTime(current.finishedAt) })
+  }
+  items.push(
+    { label: t('shell.docker.detailEntrypoint'), value: current.entrypoint, mono: true },
+    { label: t('shell.docker.detailCommand'), value: current.command, mono: true },
+  )
+  return items
+})
+
+const networkItems = computed<QtermInfoItem[]>(() =>
+  (detail.value?.networks ?? []).map((network) => ({
+    label: network.name,
+    value: [network.ipAddress, network.gateway].filter(Boolean).join(' · '),
+    mono: true,
+    truncate: true,
+    ...(network.aliases.length ? { badge: network.aliases.join(', ') } : {}),
+  })),
+)
 
 const portItems = computed<QtermInfoItem[]>(() =>
   (detail.value?.ports ?? []).map((port) => ({
@@ -165,6 +211,12 @@ watch(
               <section class="grid gap-2">
                 <h3 class="m-0 text-sm font-medium text-qt-text">{{ t('shell.docker.detailBasic') }}</h3>
                 <QtermInfoList :items="basicItems" />
+              </section>
+
+              <section class="grid gap-2">
+                <h3 class="m-0 text-sm font-medium text-qt-text">{{ t('shell.docker.detailNetworks') }}</h3>
+                <QtermInfoList v-if="networkItems.length" :items="networkItems" />
+                <span v-else class="block text-xs text-qt-muted">{{ t('shell.docker.detailNetworksEmpty') }}</span>
               </section>
 
               <section class="grid gap-2">

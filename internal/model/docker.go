@@ -109,10 +109,45 @@ type DockerContainerDetail struct {
 
 	Status string `json:"status"`
 
+	Health string `json:"health"`
+
+	ExitCode int `json:"exitCode"`
+
+	StartedAt  string `json:"startedAt"`
+	FinishedAt string `json:"finishedAt"`
+
+	RestartPolicy string `json:"restartPolicy"`
+
+	RestartCount int `json:"restartCount"`
+
+	Platform string `json:"platform"`
+
+	Networks []DockerContainerNetwork `json:"networks"`
+
 	Ports       []DockerPortMapping `json:"ports"`
 	Mounts      []DockerMount       `json:"mounts"`
 	Environment []string            `json:"environment"`
 	Labels      []DockerLabel       `json:"labels"`
+}
+
+type DockerContainerNetwork struct {
+	Name string `json:"name"`
+
+	IPAddress  string `json:"ipAddress"`
+	Gateway    string `json:"gateway"`
+	MacAddress string `json:"macAddress"`
+
+	Aliases []string `json:"aliases"`
+}
+
+type DockerDiskUsageEntry struct {
+	Type string `json:"type"`
+
+	TotalCount  int `json:"totalCount"`
+	ActiveCount int `json:"activeCount"`
+
+	Size        string `json:"size"`
+	Reclaimable string `json:"reclaimable"`
 }
 
 type DockerImageDetail struct {

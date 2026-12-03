@@ -86,6 +86,26 @@ export interface DockerLabel {
   value: string
 }
 
+export interface DockerContainerNetwork {
+  name: string
+
+  ipAddress: string
+  gateway: string
+  macAddress: string
+
+  aliases: string[]
+}
+
+export interface DockerDiskUsageEntry {
+  type: string
+  totalCount: number
+  activeCount: number
+
+  size: string
+
+  reclaimable: string
+}
+
 export interface DockerContainerDetail {
   id: string
   name: string
@@ -97,8 +117,24 @@ export interface DockerContainerDetail {
   created: string
   state: string
   status: string
+
+  health: string
+
+  exitCode: number
+
+  startedAt: string
+
+  finishedAt: string
+
+  restartPolicy: string
+
+  restartCount: number
+
+  platform: string
   ports: DockerPortMapping[]
   mounts: DockerMount[]
+
+  networks: DockerContainerNetwork[]
   environment: string[]
   labels: DockerLabel[]
 }
@@ -157,6 +193,8 @@ export interface DockerGateway {
 
   networks(sessionId: string): Promise<DockerNetwork[]>
 
+  diskUsage?(sessionId: string): Promise<DockerDiskUsageEntry[]>
+
   removeImage(sessionId: string, target: string): Promise<void>
 
   removeVolume(sessionId: string, volumeName: string): Promise<void>
@@ -206,6 +244,7 @@ class WailsDockerGateway implements DockerGateway {
       ...detail,
       ports: detail.ports ?? [],
       mounts: detail.mounts ?? [],
+      networks: (detail.networks ?? []).map((network) => ({ ...network, aliases: network.aliases ?? [] })),
       environment: detail.environment ?? [],
       labels: detail.labels ?? [],
     }
@@ -318,6 +357,11 @@ class WailsDockerGateway implements DockerGateway {
   async networks(sessionId: string): Promise<DockerNetwork[]> {
     const { DockerNetworks } = await import('../../bindings/changeme/internal/app/service')
     return (await DockerNetworks(sessionId)) ?? []
+  }
+
+  async diskUsage(sessionId: string): Promise<DockerDiskUsageEntry[]> {
+    const { DockerDiskUsage } = await import('../../bindings/changeme/internal/app/service')
+    return (await DockerDiskUsage(sessionId)) ?? []
   }
 
   async removeImage(sessionId: string, target: string): Promise<void> {

@@ -23,6 +23,8 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import SftpPanel from '../../features/sftp/SftpPanel.vue'
 import DockerPanel from '../../features/docker/DockerPanel.vue'
+import DockerDiskUsageBadge from '../../features/docker/DockerDiskUsageBadge.vue'
+import { emptyDiskUsageState, type DockerDiskUsageState } from '../../features/docker/diskUsage'
 import TmuxPanel from '../../features/tmux/TmuxPanel.vue'
 import TmuxHelp from '../../features/tmux/TmuxHelp.vue'
 import { createTmuxGateway } from '../../services/tmux'
@@ -178,6 +180,17 @@ const emit = defineEmits<{
 
   'focus-terminal': []
 }>()
+
+const dockerDiskUsage = ref<DockerDiskUsageState>(emptyDiskUsageState())
+const dockerPanelRef = ref<InstanceType<typeof DockerPanel> | null>(null)
+
+function handleDockerDiskUsage(state: DockerDiskUsageState): void {
+  dockerDiskUsage.value = state
+}
+
+function retryDockerDiskUsage(): void {
+  dockerPanelRef.value?.retryDiskUsage()
+}
 
 const resourceLease = shallowRef<ResourceFeedLease | null>(null)
 const emptyResourceHistory = createResourceHistory()
@@ -583,6 +596,10 @@ function handleAssetsImported(): void {
     <header class="tool-panel-header">
       <strong class="text-sm">
         {{ displayedTitle }}
+
+        <span v-if="props.tool === 'docker'" class="ml-1 inline-flex align-middle">
+          <DockerDiskUsageBadge :state="dockerDiskUsage" @retry="retryDockerDiskUsage" />
+        </span>
         <span v-if="props.tool === 'otp'" class="ml-2 text-xs font-normal text-qt-muted">
           {{ t('shell.otp.quickHint') }}
         </span>
@@ -1067,9 +1084,11 @@ function handleAssetsImported(): void {
 
       <DockerPanel
         v-else-if="props.tool === 'docker'"
+        ref="dockerPanelRef"
         :gateway="props.dockerGateway"
         :session-id="props.activeSession?.id ?? ''"
         :host-id="props.activeHost?.id ?? ''"
+        @disk-usage="handleDockerDiskUsage"
       />
 
       <TmuxPanel

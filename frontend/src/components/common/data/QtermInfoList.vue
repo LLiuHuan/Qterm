@@ -11,6 +11,8 @@ export interface QtermInfoItem {
   badge?: string
 
   badgeTone?: 'neutral' | 'warning'
+
+  truncate?: boolean
 }
 </script>
 
@@ -34,7 +36,9 @@ const LABEL_CLASS = 'max-w-[50vw] pr-5 py-3 text-qt-muted [overflow-wrap:anywher
 const ROOT_CLASS = 'grid grid-cols-[max-content_minmax(0,1fr)] rounded-lg border-d px-4 text-xs'
 
 const VALUE_CLASS = 'flex min-w-0 items-start gap-2 py-3 [overflow-wrap:anywhere]'
-const BADGE_CLASS = 'shrink-0 rounded-sm border px-1 text-xs'
+const BADGE_CLASS = 'rounded-sm border px-1 text-xs'
+
+const BADGE_TRUNCATE_CLASS = 'min-w-0 max-w-[45%] shrink truncate'
 const BADGE_TONE_CLASS = {
   neutral: 'border-qt-border text-qt-muted',
   warning: 'border-qt-warning/45 text-qt-warning',
@@ -47,6 +51,7 @@ const rows = computed(() =>
     values: (item.values ?? []).filter((value) => value.trim() !== ''),
     value: item.value?.trim() ? item.value : props.placeholder,
     mono: item.mono === true,
+    truncate: item.truncate === true,
     badge: item.badge ?? '',
     badgeClass: BADGE_TONE_CLASS[item.badgeTone ?? 'neutral'],
     divider: index < props.items.length - 1,
@@ -66,10 +71,20 @@ const rows = computed(() =>
         >
           <span v-for="(entry, entryIndex) in row.values" :key="entryIndex" class="min-w-0">{{ entry }}</span>
         </span>
-        <span v-else class="min-w-0 text-qt-text" :class="{ 'font-mono': row.mono }">
+        <span
+          v-else
+          class="min-w-0 text-qt-text"
+          :class="{ 'font-mono': row.mono, truncate: row.truncate }"
+          :title="row.truncate ? row.value : undefined"
+        >
           {{ row.value }}
         </span>
-        <span v-if="row.badge" :class="[BADGE_CLASS, row.badgeClass]">{{ row.badge }}</span>
+        <span
+          v-if="row.badge"
+          :class="[BADGE_CLASS, row.badgeClass, row.truncate ? BADGE_TRUNCATE_CLASS : 'shrink-0']"
+          :title="row.truncate ? row.badge : undefined"
+          >{{ row.badge }}</span
+        >
       </div>
     </template>
   </div>

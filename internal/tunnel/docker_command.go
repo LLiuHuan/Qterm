@@ -150,6 +150,8 @@ var dockerAllowedSubcommands = map[string]struct{}{
 	"network": {},
 
 	"rmi": {},
+
+	"system": {},
 }
 
 const dockerVolumeNamePattern = `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$`
@@ -247,6 +249,9 @@ var dockerArgumentRules = []dockerArgumentRule{
 		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
 	{tokens: []string{"network", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+
+	{tokens: []string{"system", "df", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
 }
 
 func validateDockerArgumentFamilies(args []string) error {
@@ -258,7 +263,7 @@ func validateDockerArgumentFamilies(args []string) error {
 			return nil
 		}
 		return ErrInvalidDockerArguments
-	case "image", "volume", "compose", "network", "rmi":
+	case "image", "volume", "compose", "network", "system", "rmi":
 		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
 			return validateDockerComposeUpdate(args)
 		}

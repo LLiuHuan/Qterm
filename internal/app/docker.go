@@ -396,6 +396,22 @@ func (s *Service) DockerPruneImages(ctx context.Context, sessionID string, all b
 	return count, nil
 }
 
+func (s *Service) DockerDiskUsage(
+	ctx context.Context,
+	sessionID string,
+) ([]model.DockerDiskUsageEntry, error) {
+	if err := s.requireDockerPanel(ctx, sessionID); err != nil {
+		return nil, err
+	}
+	runner, err := s.dockerRunner(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, dockerQueryTimeout)
+	defer cancel()
+	return publicValue(docker.NewService(runner).DiskUsage(callCtx))
+}
+
 func (s *Service) DockerOpenContainerTerminal(
 	ctx context.Context,
 	sessionID string,

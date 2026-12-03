@@ -424,6 +424,12 @@ func dockerPruneImagesCommand(all bool) []string {
 	return []string{"image", "prune", pruneForceFlag}
 }
 
+const diskUsageFormat = "{{json .}}"
+
+func dockerDiskUsageCommand() []string {
+	return []string{"system", "df", "--format", diskUsageFormat}
+}
+
 func quotePOSIXShellArgument(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }

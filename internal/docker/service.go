@@ -475,6 +475,18 @@ func (s *Service) PruneImages(ctx context.Context, all bool) (int, error) {
 	return pruneEntryCount(output, "Deleted Images", true), nil
 }
 
+func (s *Service) DiskUsage(ctx context.Context) ([]model.DockerDiskUsageEntry, error) {
+	output, err := s.execute(ctx, dockerDiskUsageCommand())
+	if err != nil {
+		return nil, MapError(err)
+	}
+	entries, parseErr := parseDiskUsage(output)
+	if parseErr != nil {
+		return nil, MapError(parseErr)
+	}
+	return entries, nil
+}
+
 func pruneEntryCount(output []byte, section string, onlyDeleted bool) int {
 	count := 0
 	inSection := false

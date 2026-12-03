@@ -439,6 +439,10 @@ export function DockerContainers(sessionID: string): $CancellablePromise<model$0
   return $Call.ByID(2277021438, sessionID)
 }
 
+export function DockerDiskUsage(sessionID: string): $CancellablePromise<model$0.DockerDiskUsageEntry[] | null> {
+  return $Call.ByID(237764158, sessionID)
+}
+
 export function DockerEnvironment(sessionID: string): $CancellablePromise<model$0.DockerEnvironment> {
   return $Call.ByID(3841656887, sessionID)
 }

@@ -139,10 +139,45 @@ export interface DockerContainerDetail {
 
   status: string
 
+  health: string
+
+  exitCode: number
+
+  startedAt: string
+  finishedAt: string
+
+  restartPolicy: string
+
+  restartCount: number
+
+  platform: string
+
+  networks: DockerContainerNetwork[] | null
+
   ports: DockerPortMapping[] | null
   mounts: DockerMount[] | null
   environment: string[] | null
   labels: DockerLabel[] | null
+}
+
+export interface DockerContainerNetwork {
+  name: string
+
+  ipAddress: string
+  gateway: string
+  macAddress: string
+
+  aliases: string[] | null
+}
+
+export interface DockerDiskUsageEntry {
+  type: string
+
+  totalCount: number
+  activeCount: number
+
+  size: string
+  reclaimable: string
 }
 
 export interface DockerEnvironment {

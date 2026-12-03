@@ -26,6 +26,8 @@ export type {
   DiskResource,
   DockerContainer,
   DockerContainerDetail,
+  DockerContainerNetwork,
+  DockerDiskUsageEntry,
   DockerEnvironment,
   DockerImage,
   DockerImageDetail,

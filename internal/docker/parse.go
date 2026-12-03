@@ -80,7 +80,11 @@ type inspectContainer struct {
 	ID      string `json:"Id"`
 	Name    string `json:"Name"`
 	Created string `json:"Created"`
-	Config  struct {
+
+	Platform string `json:"Platform"`
+
+	RestartCount int `json:"RestartCount"`
+	Config       struct {
 		Image      string            `json:"Image"`
 		Entrypoint []string          `json:"Entrypoint"`
 		Cmd        []string          `json:"Cmd"`
@@ -88,15 +92,27 @@ type inspectContainer struct {
 		Labels     map[string]string `json:"Labels"`
 	} `json:"Config"`
 	State struct {
-		Status string `json:"Status"`
+		Status     string `json:"Status"`
+		ExitCode   int    `json:"ExitCode"`
+		StartedAt  string `json:"StartedAt"`
+		FinishedAt string `json:"FinishedAt"`
+
+		Health *struct {
+			Status string `json:"Status"`
+		} `json:"Health"`
 	} `json:"State"`
 	NetworkSettings struct {
-		Ports map[string][]portBinding `json:"Ports"`
+		Ports    map[string][]portBinding           `json:"Ports"`
+		Networks map[string]inspectContainerNetwork `json:"Networks"`
 	} `json:"NetworkSettings"`
 
 	HostConfig struct {
-		PortBindings map[string][]portBinding `json:"PortBindings"`
-		Binds        []string                 `json:"Binds"`
+		PortBindings  map[string][]portBinding `json:"PortBindings"`
+		Binds         []string                 `json:"Binds"`
+		RestartPolicy struct {
+			Name              string `json:"Name"`
+			MaximumRetryCount int    `json:"MaximumRetryCount"`
+		} `json:"RestartPolicy"`
 	} `json:"HostConfig"`
 	Mounts []struct {
 		Type        string `json:"Type"`
@@ -105,6 +121,13 @@ type inspectContainer struct {
 		Destination string `json:"Destination"`
 		RW          bool   `json:"RW"`
 	} `json:"Mounts"`
+}
+
+type inspectContainerNetwork struct {
+	IPAddress  string   `json:"IPAddress"`
+	Gateway    string   `json:"Gateway"`
+	MacAddress string   `json:"MacAddress"`
+	Aliases    []string `json:"Aliases"`
 }
 
 func parseContainerLabels(data []byte) (map[string]string, error) {
@@ -145,16 +168,61 @@ func parseContainerDetail(data []byte) (model.DockerContainerDetail, error) {
 		Name:  strings.TrimPrefix(item.Name, "/"),
 		Image: item.Config.Image,
 
-		Entrypoint:  strings.Join(item.Config.Entrypoint, " "),
-		Command:     strings.Join(item.Config.Cmd, " "),
-		Created:     item.Created,
-		State:       item.State.Status,
-		Status:      item.State.Status,
-		Ports:       ports,
-		Mounts:      mounts,
-		Environment: cloneStrings(item.Config.Env),
-		Labels:      parseLabels(item.Config.Labels),
+		Entrypoint: strings.Join(item.Config.Entrypoint, " "),
+		Command:    strings.Join(item.Config.Cmd, " "),
+		Created:    item.Created,
+		State:      item.State.Status,
+		Status:     item.State.Status,
+		Health:     containerHealth(item.State.Health),
+		ExitCode:   item.State.ExitCode,
+		StartedAt:  item.State.StartedAt,
+		FinishedAt: item.State.FinishedAt,
+		RestartPolicy: restartPolicyLabel(
+			item.HostConfig.RestartPolicy.Name,
+			item.HostConfig.RestartPolicy.MaximumRetryCount,
+		),
+		RestartCount: item.RestartCount,
+		Platform:     item.Platform,
+		Networks:     parseContainerNetworks(item.NetworkSettings.Networks),
+		Ports:        ports,
+		Mounts:       mounts,
+		Environment:  cloneStrings(item.Config.Env),
+		Labels:       parseLabels(item.Config.Labels),
 	}, nil
+}
+
+func containerHealth(health *struct {
+	Status string `json:"Status"`
+}) string {
+	if health == nil {
+		return ""
+	}
+	return health.Status
+}
+
+func restartPolicyLabel(name string, maximumRetryCount int) string {
+	if name == "" {
+		return ""
+	}
+	if name == "on-failure" && maximumRetryCount > 0 {
+		return name + ":" + strconv.Itoa(maximumRetryCount)
+	}
+	return name
+}
+
+func parseContainerNetworks(networks map[string]inspectContainerNetwork) []model.DockerContainerNetwork {
+	result := make([]model.DockerContainerNetwork, 0, len(networks))
+	for name, network := range networks {
+		result = append(result, model.DockerContainerNetwork{
+			Name:       name,
+			IPAddress:  network.IPAddress,
+			Gateway:    network.Gateway,
+			MacAddress: network.MacAddress,
+			Aliases:    cloneStrings(network.Aliases),
+		})
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+	return result
 }
 
 type portBinding struct {
@@ -638,4 +706,88 @@ func parseNetworkDetail(data []byte) (model.DockerNetworkDetail, error) {
 		Labels:     parseLabels(item.Labels),
 		Options:    parseLabels(item.Options),
 	}, nil
+}
+
+type diskUsageRow struct {
+	Type        string      `json:"Type"`
+	TotalCount  dockerCount `json:"TotalCount"`
+	ActiveCount dockerCount `json:"ActiveCount"`
+	Total       dockerCount `json:"Total"`
+	Active      dockerCount `json:"Active"`
+	Size        string      `json:"Size"`
+	Reclaimable string      `json:"Reclaimable"`
+}
+
+type dockerCount string
+
+func (c *dockerCount) UnmarshalJSON(data []byte) error {
+	value := strings.TrimSpace(string(data))
+	if value == "null" {
+		*c = ""
+		return nil
+	}
+	value = strings.Trim(value, `"`)
+	*c = dockerCount(value)
+	return nil
+}
+
+func parseDiskUsage(data []byte) ([]model.DockerDiskUsageEntry, error) {
+	rows, ok := decodeDiskUsageRows(data)
+	if !ok {
+		return nil, errInvalidOutput
+	}
+	entries := make([]model.DockerDiskUsageEntry, 0, len(rows))
+	for _, row := range rows {
+		if row.Type == "" {
+			continue
+		}
+		total, totalErr := strconv.Atoi(firstNonEmpty(string(row.TotalCount), string(row.Total)))
+		active, activeErr := strconv.Atoi(firstNonEmpty(string(row.ActiveCount), string(row.Active)))
+		if totalErr != nil || activeErr != nil {
+			continue
+		}
+		entries = append(entries, model.DockerDiskUsageEntry{
+			Type:        row.Type,
+			TotalCount:  total,
+			ActiveCount: active,
+			Size:        row.Size,
+			Reclaimable: row.Reclaimable,
+		})
+	}
+	return entries, nil
+}
+
+func decodeDiskUsageRows(data []byte) ([]diskUsageRow, bool) {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" {
+		return nil, true
+	}
+	if strings.HasPrefix(trimmed, "[") {
+		var rows []diskUsageRow
+		if err := json.Unmarshal([]byte(trimmed), &rows); err != nil {
+			return nil, false
+		}
+		return rows, true
+	}
+	rows := make([]diskUsageRow, 0, 4)
+	for _, line := range splitDockerLines(data) {
+		if line == "" {
+			continue
+		}
+		var row diskUsageRow
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			return nil, false
+		}
+		rows = append(rows, row)
+	}
+	return rows, true
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }

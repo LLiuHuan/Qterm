@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
-import { ChevronDown, ChevronRight, Container, Database, Loader2, Network, Package, RefreshCw } from '@lucide/vue'
-import { IconButton, QtermButton, QtermEmptyState, SegmentedTabs } from '../../components/common'
+import {
+  ChevronDown,
+  ChevronRight,
+  Container,
+  Database,
+  Loader2,
+  Network,
+  Package,
+  RefreshCw,
+  Search,
+} from '@lucide/vue'
+import { IconButton, QtermButton, QtermEmptyState, QtermSearchToolbar, SegmentedTabs } from '../../components/common'
 import {
   Accordion,
   AccordionContent,
@@ -33,6 +43,7 @@ import {
   type DockerComposeAction,
   type DockerComposeUpdate,
   type DockerContainerAction,
+  type DockerDiskUsageEntry,
   type DockerEnvironment,
   type DockerGateway,
   type DockerImage,
@@ -41,6 +52,7 @@ import {
 } from '../../services/docker'
 import { decodeAppError, errorMessage } from '../../services/errors'
 import { requestRemoteTextEditor } from '../remoteedit/useRemoteEdits'
+import type { DockerDiskUsageState } from './diskUsage'
 import { useI18n } from '@/locales'
 
 const props = defineProps<{
@@ -49,6 +61,10 @@ const props = defineProps<{
   sessionId: string
 
   hostId: string
+}>()
+
+const emit = defineEmits<{
+  'disk-usage': [state: DockerDiskUsageState]
 }>()
 
 const { t } = useI18n()
@@ -79,7 +95,57 @@ const imageTab = createTabState<DockerImage>()
 const volumeTab = createTabState<DockerVolume>()
 const networkTab = createTabState<DockerNetwork>()
 
-const containers = computed(() => containerTab.items)
+const searchQuery = ref('')
+
+const searchOpen = ref(false)
+
+function toggleSearch(): void {
+  searchOpen.value = !searchOpen.value
+  if (!searchOpen.value) searchQuery.value = ''
+}
+
+const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
+
+const searchActive = computed(() => normalizedQuery.value !== '')
+
+function matchesQuery(query: string, ...fields: (string | undefined)[]): boolean {
+  if (!query) return true
+  return fields.some((field) => (field ?? '').toLowerCase().includes(query))
+}
+
+function containerMatches(container: DockerContainer, query: string): boolean {
+  return matchesQuery(
+    query,
+    container.name,
+    container.image,
+    container.status,
+    container.state,
+    container.ports,
+    container.project,
+    container.service,
+    container.id,
+  )
+}
+
+function paginateExpanded(expanded: boolean): boolean {
+  return expanded || searchActive.value
+}
+
+const containers = computed(() => containerTab.items.filter((item) => containerMatches(item, normalizedQuery.value)))
+
+const filteredImages = computed(() =>
+  imageTab.items.filter((item) => matchesQuery(normalizedQuery.value, item.id, item.repository, item.tag, item.digest)),
+)
+
+const filteredVolumes = computed(() =>
+  volumeTab.items.filter((item) =>
+    matchesQuery(normalizedQuery.value, item.name, item.driver, item.mountpoint, item.scope),
+  ),
+)
+
+const filteredNetworks = computed(() =>
+  networkTab.items.filter((item) => matchesQuery(normalizedQuery.value, item.id, item.name, item.driver, item.scope)),
+)
 
 const environment = ref<DockerEnvironment | null>(null)
 
@@ -233,22 +299,26 @@ const tabOptions = computed(() => [
 
 const imageGroups = computed(() =>
   [
-    { id: 'in-use', title: t('shell.docker.inUse'), items: imageTab.items.filter((image) => image.inUse) },
-    { id: 'unused', title: t('shell.docker.unused'), items: imageTab.items.filter((image) => !image.inUse) },
+    { id: 'in-use', title: t('shell.docker.inUse'), items: filteredImages.value.filter((image) => image.inUse) },
+    { id: 'unused', title: t('shell.docker.unused'), items: filteredImages.value.filter((image) => !image.inUse) },
   ].filter((group) => group.items.length > 0),
 )
 
 const volumeGroups = computed(() =>
   [
-    { id: 'in-use', title: t('shell.docker.inUse'), items: volumeTab.items.filter((volume) => volume.inUse) },
-    { id: 'unused', title: t('shell.docker.unused'), items: volumeTab.items.filter((volume) => !volume.inUse) },
+    { id: 'in-use', title: t('shell.docker.inUse'), items: filteredVolumes.value.filter((volume) => volume.inUse) },
+    { id: 'unused', title: t('shell.docker.unused'), items: filteredVolumes.value.filter((volume) => !volume.inUse) },
   ].filter((group) => group.items.length > 0),
 )
 
 const networkGroups = computed(() =>
   [
-    { id: 'in-use', title: t('shell.docker.inUse'), items: networkTab.items.filter((network) => network.inUse) },
-    { id: 'unused', title: t('shell.docker.unused'), items: networkTab.items.filter((network) => !network.inUse) },
+    { id: 'in-use', title: t('shell.docker.inUse'), items: filteredNetworks.value.filter((network) => network.inUse) },
+    {
+      id: 'unused',
+      title: t('shell.docker.unused'),
+      items: filteredNetworks.value.filter((network) => !network.inUse),
+    },
   ].filter((group) => group.items.length > 0),
 )
 
@@ -326,13 +396,8 @@ function composeBusyAction(group: DockerContainerGroup): DockerComposeAction | '
   return action === 'up' || action === 'stop' || action === 'restart' || action === 'down' ? action : ''
 }
 
-function isCurrentComposeUpdatesRequest(sequence: number, sessionId: string, groupId: string): boolean {
-  return (
-    sequence === composeUpdatesSequence &&
-    props.sessionId === sessionId &&
-    composeUpdatesTarget.value?.id === groupId &&
-    composeUpdatesOpen.value
-  )
+function isCurrentComposeUpdatesRequest(sequence: number, sessionId: string): boolean {
+  return sequence === composeUpdatesSequence && props.sessionId === sessionId
 }
 
 function currentComposeGroup(groupId: string): DockerContainerGroup | undefined {
@@ -348,49 +413,47 @@ function closeComposeUpdates(): void {
   composeApplyingService.value = ''
 }
 
-async function checkComposeUpdates(force = false, quiet = false): Promise<void> {
-  const target = composeUpdatesTarget.value
+async function checkComposeUpdates(
+  target = composeUpdatesTarget.value,
+  { force = false, quiet = false } = {},
+): Promise<void> {
   if (!target || !props.sessionId || (!force && composeUpdatesLoading.value)) return
 
   const sessionId = props.sessionId
-  const groupId = target.id
-  const anchor = currentComposeGroup(groupId)?.containers[0]
+  const anchor = currentComposeGroup(target.id)?.containers[0]
   const sequence = ++composeUpdatesSequence
   composeUpdatesLoading.value = true
   composeUpdatesCheckFailed.value = false
   try {
-    if (!props.gateway.checkComposeUpdates) {
-      composeUpdatesCheckFailed.value = true
-      if (!quiet) toast.error(t('shell.docker.composeUpdates.unavailable'))
-      return
-    }
-    if (!anchor) {
-      composeUpdatesCheckFailed.value = true
-      if (!quiet) toast.error(t('shell.docker.actionFailed'))
+    if (!anchor || !props.gateway.checkComposeUpdates) {
+      composeUpdatesCheckFailed.value = composeUpdatesOpen.value
+      const messageKey = props.gateway.checkComposeUpdates
+        ? 'shell.docker.actionFailed'
+        : 'shell.docker.composeUpdates.unavailable'
+      if (!quiet) toast.error(t(messageKey))
       return
     }
     const next = await props.gateway.checkComposeUpdates(sessionId, anchor.id)
-    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId)) return
     composeUpdates.value = next ?? []
+
+    composeUpdatesTarget.value = target
   } catch (cause) {
-    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId)) return
     if (isNotEnabled(cause)) {
       showEnableCard()
       return
     }
-    composeUpdatesCheckFailed.value = true
+    composeUpdatesCheckFailed.value = composeUpdatesOpen.value
     if (!quiet) toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
-    if (isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) composeUpdatesLoading.value = false
+    if (isCurrentComposeUpdatesRequest(sequence, sessionId)) composeUpdatesLoading.value = false
   }
 }
 
-function openComposeUpdates(group: DockerContainerGroup): void {
-  if (busyId.value || composeUpdatesBusy.value) return
-  composeUpdatesTarget.value = { id: group.id, name: group.name }
-  composeUpdates.value = []
-  composeUpdatesCheckFailed.value = false
-  void checkComposeUpdates()
+function requestComposeUpdates(group: DockerContainerGroup): void {
+  if (busyId.value || composeUpdatesBusy.value || composeUpdatesOpen.value) return
+  void checkComposeUpdates({ id: group.id, name: group.name })
 }
 
 async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
@@ -414,13 +477,13 @@ async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
   composeUpdatesCheckFailed.value = false
   try {
     await props.gateway.applyComposeUpdate(sessionId, anchor.id, update.service, update.image)
-    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId)) return
 
     await loadContainers()
     if (props.sessionId !== sessionId || composeUpdatesTarget.value?.id !== groupId) return
-    await checkComposeUpdates(true)
+    await checkComposeUpdates(target, { force: true })
   } catch (cause) {
-    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId)) return
     if (isNotEnabled(cause)) {
       showEnableCard()
       return
@@ -429,7 +492,7 @@ async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
     toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
     await loadContainers(true)
     if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
-      await checkComposeUpdates(true, true)
+      await checkComposeUpdates(target, { force: true, quiet: true })
     }
   } finally {
     if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
@@ -457,6 +520,10 @@ function resetTabs(): void {
   resetTab(imageTab)
   resetTab(volumeTab)
   resetTab(networkTab)
+
+  diskUsage.value = []
+  diskUsageFailed.value = false
+  diskUsageLoading.value = false
 
   reset()
 }
@@ -511,6 +578,45 @@ function loadVolumes(quiet = false): Promise<void> {
 
 function loadNetworks(quiet = false): Promise<void> {
   return loadTab(networkTab, () => props.gateway.networks(props.sessionId), quiet)
+}
+
+const diskUsage = ref<DockerDiskUsageEntry[]>([])
+const diskUsageLoading = ref(false)
+
+const diskUsageFailed = ref(false)
+
+const diskUsageAvailable = computed(() => typeof props.gateway.diskUsage === 'function')
+
+const diskUsageState = computed<DockerDiskUsageState>(() => ({
+  entries: diskUsage.value,
+  loading: diskUsageLoading.value,
+  failed: diskUsageFailed.value,
+  available: diskUsageAvailable.value,
+}))
+
+watch(diskUsageState, (state) => emit('disk-usage', state), { immediate: true })
+
+async function loadDiskUsage(quiet = false): Promise<void> {
+  const gateway = props.gateway
+  const sessionId = props.sessionId
+  if (!gateway.diskUsage || !sessionId || !ready.value) return
+  if (!quiet) diskUsageLoading.value = true
+  try {
+    const next = await gateway.diskUsage(sessionId)
+    if (props.sessionId !== sessionId) return
+    diskUsage.value = next
+    diskUsageFailed.value = false
+  } catch (cause) {
+    if (props.sessionId !== sessionId) return
+    if (isNotEnabled(cause)) {
+      showEnableCard()
+      return
+    }
+    diskUsage.value = []
+    diskUsageFailed.value = true
+  } finally {
+    if (props.sessionId === sessionId) diskUsageLoading.value = false
+  }
 }
 
 function isLoaded(tab: DockerTab): boolean {
@@ -574,6 +680,8 @@ async function initialize(): Promise<void> {
 
     await loadContainers()
     if (props.sessionId === sessionId && activeTab.value !== 'containers') await ensureLoaded(activeTab.value)
+
+    if (props.sessionId === sessionId) void loadDiskUsage()
   } catch (cause) {
     if (props.sessionId !== sessionId) return
     if (isNotEnabled(cause)) {
@@ -609,8 +717,11 @@ async function refresh(): Promise<void> {
     await initialize()
     return
   }
-  await reload(activeTab.value)
+
+  await Promise.all([reload(activeTab.value), loadDiskUsage()])
 }
+
+defineExpose({ retryDiskUsage: () => loadDiskUsage() })
 
 const AUTO_REFRESH_MS = 5000
 let autoRefreshTimer: number | undefined
@@ -900,6 +1011,8 @@ async function confirmDelete(): Promise<void> {
     deleteTarget.value = null
     toast.success(t('shell.docker.containerRemoved'))
     await loadContainers()
+
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       deleteTarget.value = null
@@ -928,6 +1041,7 @@ async function confirmRemoveImage(): Promise<void> {
     toast.success(t('shell.docker.imageRemoved'))
 
     await loadImages()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       imageTarget.value = null
@@ -956,6 +1070,7 @@ async function confirmRemoveVolume(): Promise<void> {
     volumeTarget.value = null
     toast.success(t('shell.docker.volumeRemoved'))
     await loadVolumes()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       volumeTarget.value = null
@@ -984,6 +1099,7 @@ async function confirmPrune(): Promise<void> {
 
     toast.success(removed > 0 ? t('shell.docker.pruneDone', { count: removed }) : t('shell.docker.pruneEmpty'))
     await loadImages()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       pruneMode.value = ''
@@ -1012,6 +1128,7 @@ async function confirmRemoveNetwork(): Promise<void> {
     toast.success(t('shell.docker.networkRemoved'))
 
     await loadNetworks()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       networkTarget.value = null
@@ -1040,6 +1157,7 @@ async function confirmPruneVolumes(): Promise<void> {
       removed > 0 ? t('shell.docker.volumePruneDone', { count: removed }) : t('shell.docker.volumePruneEmpty'),
     )
     await loadVolumes()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       pruneVolumesOpen.value = false
@@ -1067,6 +1185,7 @@ async function confirmPruneNetworks(): Promise<void> {
       removed > 0 ? t('shell.docker.networkPruneDone', { count: removed }) : t('shell.docker.networkPruneEmpty'),
     )
     await loadNetworks()
+    void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       pruneNetworksOpen.value = false
@@ -1111,15 +1230,28 @@ onBeforeUnmount(() => {
     <header class="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-qt-border px-2">
       <p class="m-0 min-w-0 truncate text-xs text-qt-muted" data-testid="docker-subtitle">{{ subtitle }}</p>
 
-      <IconButton
-        size="icon"
-        :label="t('shell.docker.refresh')"
-        :disabled="refreshing || !props.sessionId"
-        :aria-busy="refreshing"
-        @click="refresh"
-      >
-        <RefreshCw :size="16" class="size-4" aria-hidden="true" />
-      </IconButton>
+      <div class="flex shrink-0 items-center gap-1">
+        <IconButton
+          size="icon"
+          :label="searchOpen ? t('shell.docker.searchClear') : t('shell.docker.searchToggle')"
+          :pressed="searchOpen"
+          :disabled="!props.sessionId"
+          data-testid="docker-search-toggle"
+          @click="toggleSearch"
+        >
+          <Search :size="16" class="size-4" aria-hidden="true" />
+        </IconButton>
+
+        <IconButton
+          size="icon"
+          :label="t('shell.docker.refresh')"
+          :disabled="refreshing || !props.sessionId"
+          :aria-busy="refreshing"
+          @click="refresh"
+        >
+          <RefreshCw :size="16" class="size-4" aria-hidden="true" />
+        </IconButton>
+      </div>
     </header>
 
     <div
@@ -1132,6 +1264,19 @@ onBeforeUnmount(() => {
         :options="tabOptions"
         :label="t('shell.docker.tabs')"
         @update:model-value="selectTab"
+      />
+    </div>
+
+    <div
+      v-if="ready && searchOpen"
+      class="w-full shrink-0 border-b border-qt-border px-2 py-1.5"
+      data-testid="docker-search"
+    >
+      <QtermSearchToolbar
+        v-model="searchQuery"
+        :placeholder="t('shell.docker.search')"
+        :search-aria-label="t('shell.docker.search')"
+        :clear-aria-label="t('shell.docker.searchClear')"
       />
     </div>
 
@@ -1193,6 +1338,16 @@ onBeforeUnmount(() => {
           >
             <QtermButton variant="outline" size="sm" @click="refresh">{{ t('shell.docker.retry') }}</QtermButton>
           </div>
+
+          <QtermEmptyState
+            v-else-if="!groups.length && searchActive"
+            variant="outlined"
+            :icon="Search"
+            :title="t('shell.docker.searchEmpty')"
+            :description="t('shell.docker.searchEmptyHint')"
+            class="mx-1 my-2 px-3"
+            data-testid="docker-search-empty"
+          />
 
           <QtermEmptyState
             v-else-if="!groups.length"
@@ -1264,7 +1419,7 @@ onBeforeUnmount(() => {
                     @start="runComposeAction(group, 'up')"
                     @stop="runComposeAction(group, 'stop')"
                     @restart="runComposeAction(group, 'restart')"
-                    @updates="openComposeUpdates(group)"
+                    @updates="requestComposeUpdates(group)"
                     @logs="openGroupLogs(group)"
                     @stats="openGroupStats(group)"
                     @compose="editComposeFile(group)"
@@ -1273,7 +1428,11 @@ onBeforeUnmount(() => {
                 </ContextMenu>
                 <AccordionContent class="pt-1 pb-1">
                   <DockerContainerMenu
-                    v-for="container in visibleItems(group.id, group.containers, isComposeGroupExpanded(group))"
+                    v-for="container in visibleItems(
+                      group.id,
+                      group.containers,
+                      paginateExpanded(isComposeGroupExpanded(group)),
+                    )"
                     :key="container.id"
                     :container="container"
                     :busy="busyId === container.id || busyId === group.id"
@@ -1286,7 +1445,9 @@ onBeforeUnmount(() => {
                   />
                   <QtermLoadMore
                     class="px-2.5 py-1.5"
-                    :visible="visibleCount(group.id, group.containers.length, isComposeGroupExpanded(group))"
+                    :visible="
+                      visibleCount(group.id, group.containers.length, paginateExpanded(isComposeGroupExpanded(group)))
+                    "
                     :total="group.containers.length"
                     :load-more-label="t('shell.common.loadMore')"
                     @load-more="loadMore(group.id, group.containers.length)"
@@ -1305,7 +1466,11 @@ onBeforeUnmount(() => {
 
               <div>
                 <DockerContainerMenu
-                  v-for="container in visibleItems(groupKeyOfStandalone, standaloneGroup.containers, true)"
+                  v-for="container in visibleItems(
+                    groupKeyOfStandalone,
+                    standaloneGroup.containers,
+                    paginateExpanded(true),
+                  )"
                   :key="container.id"
                   :container="container"
                   :busy="busyId === container.id"
@@ -1318,7 +1483,9 @@ onBeforeUnmount(() => {
                 />
                 <QtermLoadMore
                   class="px-2.5 py-1.5"
-                  :visible="visibleCount(groupKeyOfStandalone, standaloneGroup.containers.length, true)"
+                  :visible="
+                    visibleCount(groupKeyOfStandalone, standaloneGroup.containers.length, paginateExpanded(true))
+                  "
                   :total="standaloneGroup.containers.length"
                   :load-more-label="t('shell.common.loadMore')"
                   @load-more="loadMore(groupKeyOfStandalone, standaloneGroup.containers.length)"
@@ -1392,6 +1559,15 @@ onBeforeUnmount(() => {
           </QtermEmptyState>
 
           <div v-else data-testid="docker-images">
+            <QtermEmptyState
+              v-if="searchActive && !imageGroups.length"
+              variant="outlined"
+              :icon="Search"
+              :title="t('shell.docker.searchEmpty')"
+              :description="t('shell.docker.searchEmptyHint')"
+              class="mx-1 my-2 px-3"
+              data-testid="docker-images-search-empty"
+            />
             <section
               v-for="group in imageGroups"
               :key="group.id"
@@ -1406,7 +1582,7 @@ onBeforeUnmount(() => {
               </header>
 
               <DockerImageRow
-                v-for="image in visibleItems(imageGroupKey(group.id), group.items, true)"
+                v-for="image in visibleItems(imageGroupKey(group.id), group.items, paginateExpanded(true))"
                 :key="`${image.id}:${image.repository}:${image.tag}`"
                 :image="image"
                 :busy="busyId === image.id"
@@ -1415,7 +1591,7 @@ onBeforeUnmount(() => {
               />
               <QtermLoadMore
                 class="px-2.5 py-1.5"
-                :visible="visibleCount(imageGroupKey(group.id), group.items.length, true)"
+                :visible="visibleCount(imageGroupKey(group.id), group.items.length, paginateExpanded(true))"
                 :total="group.items.length"
                 :load-more-label="t('shell.common.loadMore')"
                 @load-more="loadMore(imageGroupKey(group.id), group.items.length)"
@@ -1481,6 +1657,15 @@ onBeforeUnmount(() => {
             </div>
 
             <div data-testid="docker-volumes">
+              <QtermEmptyState
+                v-if="searchActive && !volumeGroups.length"
+                variant="outlined"
+                :icon="Search"
+                :title="t('shell.docker.searchEmpty')"
+                :description="t('shell.docker.searchEmptyHint')"
+                class="mx-1 my-2 px-3"
+                data-testid="docker-volumes-search-empty"
+              />
               <section
                 v-for="group in volumeGroups"
                 :key="group.id"
@@ -1494,7 +1679,7 @@ onBeforeUnmount(() => {
                   }}</small>
                 </header>
                 <DockerVolumeRow
-                  v-for="volume in visibleItems(volumeGroupKey(group.id), group.items, true)"
+                  v-for="volume in visibleItems(volumeGroupKey(group.id), group.items, paginateExpanded(true))"
                   :key="volume.name"
                   :volume="volume"
                   :busy="busyId === volume.name"
@@ -1503,7 +1688,7 @@ onBeforeUnmount(() => {
                 />
                 <QtermLoadMore
                   class="px-2.5 py-1.5"
-                  :visible="visibleCount(volumeGroupKey(group.id), group.items.length, true)"
+                  :visible="visibleCount(volumeGroupKey(group.id), group.items.length, paginateExpanded(true))"
                   :total="group.items.length"
                   :load-more-label="t('shell.common.loadMore')"
                   @load-more="loadMore(volumeGroupKey(group.id), group.items.length)"
@@ -1570,6 +1755,15 @@ onBeforeUnmount(() => {
             </div>
 
             <div data-testid="docker-networks">
+              <QtermEmptyState
+                v-if="searchActive && !networkGroups.length"
+                variant="outlined"
+                :icon="Search"
+                :title="t('shell.docker.searchEmpty')"
+                :description="t('shell.docker.searchEmptyHint')"
+                class="mx-1 my-2 px-3"
+                data-testid="docker-networks-search-empty"
+              />
               <section
                 v-for="group in networkGroups"
                 :key="group.id"
@@ -1583,7 +1777,7 @@ onBeforeUnmount(() => {
                   }}</small>
                 </header>
                 <DockerNetworkRow
-                  v-for="network in visibleItems(networkGroupKey(group.id), group.items, true)"
+                  v-for="network in visibleItems(networkGroupKey(group.id), group.items, paginateExpanded(true))"
                   :key="network.id || network.name"
                   :network="network"
                   :busy="busyId === network.id"
@@ -1592,7 +1786,7 @@ onBeforeUnmount(() => {
                 />
                 <QtermLoadMore
                   class="px-2.5 py-1.5"
-                  :visible="visibleCount(networkGroupKey(group.id), group.items.length, true)"
+                  :visible="visibleCount(networkGroupKey(group.id), group.items.length, paginateExpanded(true))"
                   :total="group.items.length"
                   :load-more-label="t('shell.common.loadMore')"
                   @load-more="loadMore(networkGroupKey(group.id), group.items.length)"
