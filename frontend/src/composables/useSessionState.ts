@@ -743,7 +743,7 @@ export function useSessionState(options: SessionStateOptions) {
 
           tab.autoReconnectSuppressed = true
           cancelAutoReconnect(tab)
-          tab.error = `${tab.error} ${t('shell.session.authRetryHint')}`
+          tab.error = appendSessionHint(tab.error, t('shell.session.authRetryHint'))
           sessionActionError.value = tab.error
           toast.error(tab.error)
         }
@@ -788,6 +788,10 @@ export function useSessionState(options: SessionStateOptions) {
     } catch {}
     if (!detail) return title
     return t('shell.error.connectionFailedDetail', { title, detail })
+  }
+
+  function appendSessionHint(message: string, hint: string): string {
+    return message.includes('\n') ? `${message}\n${hint}` : `${message} ${hint}`
   }
 
   const AUTHENTICATION_FAILURE_KEYS = new Set([
