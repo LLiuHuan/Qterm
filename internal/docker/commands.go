@@ -409,6 +409,10 @@ func dockerImagesCommand() []string {
 	return []string{"images", "--no-trunc", "--format", imageListFormat}
 }
 
+func dockerImageIDsCommand() []string {
+	return []string{"images", "--no-trunc", "--quiet"}
+}
+
 func dockerDanglingImagesCommand() []string {
 	return []string{"images", "-f", "dangling=true", "--no-trunc", "--format", imageListFormat}
 }

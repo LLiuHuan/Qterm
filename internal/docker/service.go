@@ -521,12 +521,66 @@ func isBuiltInNetwork(name string) bool {
 }
 
 func (s *Service) PruneImages(ctx context.Context, all bool) (int, error) {
+
+	before, beforeErr := s.imageIDSet(ctx)
 	output, err := s.execute(ctx, dockerPruneImagesCommand(all))
 	if err != nil {
 		return 0, MapError(err)
 	}
+	if beforeErr == nil {
+		if after, afterErr := s.imageIDSet(ctx); afterErr == nil {
+			removed := 0
+			for id := range before {
+				if _, kept := after[id]; !kept {
+					removed++
+				}
+			}
+			return removed, nil
+		}
+	}
 
-	return pruneEntryCount(output, "Deleted Images", true), nil
+	if count, ok := countUntaggedImages(output); ok {
+		return count, nil
+	}
+	return -1, nil
+}
+
+func (s *Service) imageIDSet(ctx context.Context) (map[string]struct{}, error) {
+	output, err := s.execute(ctx, dockerImageIDsCommand())
+	if err != nil {
+		return nil, MapError(err)
+	}
+	ids := make(map[string]struct{})
+	for _, raw := range strings.Split(string(output), "\n") {
+		id := strings.TrimSpace(raw)
+		if id != "" {
+			ids[id] = struct{}{}
+		}
+	}
+	return ids, nil
+}
+
+func countUntaggedImages(output []byte) (int, bool) {
+	count := 0
+	inSection := false
+	seen := false
+	for _, raw := range strings.Split(string(output), "\n") {
+		line := strings.TrimSpace(strings.TrimRight(raw, "\r"))
+		if !inSection {
+			if line == "Deleted Images:" {
+				inSection = true
+				seen = true
+			}
+			continue
+		}
+		if line == "" || strings.HasPrefix(line, "Total reclaimed space") {
+			break
+		}
+		if strings.HasPrefix(line, "untagged:") {
+			count++
+		}
+	}
+	return count, seen
 }
 
 func (s *Service) DiskUsage(ctx context.Context) ([]model.DockerDiskUsageEntry, error) {
