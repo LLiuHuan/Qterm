@@ -189,7 +189,7 @@ type Connector struct {
 	mu                  sync.RWMutex
 	pending             map[string][]*sshclient.HostKeyError
 	pendingAuth         map[string]*authenticationRequest
-	failures            map[string]string
+	failures            map[string]connectionFailure
 	directoryFollowMode string
 
 	ephemeral *ephemeralSecrets
@@ -405,7 +405,7 @@ func newConnectorWithFactory(
 		newDialer:   newDialer,
 		pending:     make(map[string][]*sshclient.HostKeyError),
 		pendingAuth: make(map[string]*authenticationRequest),
-		failures:    make(map[string]string),
+		failures:    make(map[string]connectionFailure),
 		ephemeral:   newEphemeralSecrets(),
 	}
 	return connector
@@ -427,7 +427,7 @@ func (c *Connector) Connect(
 	c.Forget(sessionID)
 	host, err := c.hosts.SessionHost(ctx, hostID)
 	if err != nil {
-		c.rememberFailure(sessionID, "session.host_unavailable")
+		c.rememberFailure(sessionID, "session.host_unavailable", err)
 		return nil, err
 	}
 	if host.CredentialID == "" && !host.PasswordConfigured && host.PasswordSource != "prompt" {
@@ -487,7 +487,7 @@ func (c *Connector) Connect(
 		reportState: reportState,
 	})
 	if routeErr != nil {
-		c.rememberFailure(sessionID, sessionRouteFailureKey(routeErr))
+		c.rememberFailure(sessionID, sessionRouteFailureKey(routeErr), routeErr)
 		return nil, routeErr
 	}
 
@@ -522,7 +522,7 @@ func (c *Connector) Connect(
 					Err:   hostKeyErr,
 				}
 			}
-			c.rememberFailure(sessionID, SessionConnectionFailureKey(probeErr))
+			c.rememberFailure(sessionID, SessionConnectionFailureKey(probeErr), probeErr)
 			return nil, probeErr
 		}
 		if len(challenges) > 0 {
@@ -648,7 +648,7 @@ func (c *Connector) Connect(
 				Err:   hostKeyErr,
 			}
 		}
-		c.rememberFailure(sessionID, SessionConnectionFailureKey(err))
+		c.rememberFailure(sessionID, SessionConnectionFailureKey(err), err)
 		return nil, err
 	}
 	if connection == nil {
@@ -1579,8 +1579,18 @@ func (c *Connector) Challenge(sessionID string) (model.HostKeyChallenge, bool) {
 func (c *Connector) Failure(sessionID string) (string, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	message, ok := c.failures[sessionID]
-	return message, ok
+	record, ok := c.failures[sessionID]
+	return record.messageKey, ok
+}
+
+func (c *Connector) FailureDetail(sessionID string) (string, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	record, ok := c.failures[sessionID]
+	if !ok {
+		return "", false
+	}
+	return record.detail, true
 }
 
 func (c *Connector) TrustUnknown(sessionID string) error {
@@ -1614,10 +1624,14 @@ func (c *Connector) rememberAll(sessionID string, pending []*sshclient.HostKeyEr
 	c.pending[sessionID] = copied
 }
 
-func (c *Connector) rememberFailure(sessionID string, message string) {
+func (c *Connector) rememberFailure(sessionID string, message string, cause ...error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.failures[sessionID] = message
+	record := connectionFailure{messageKey: message}
+	if len(cause) > 0 {
+		record.detail = describeFailureCause(cause[0])
+	}
+	c.failures[sessionID] = record
 }
 
 func (c *Connector) Forget(sessionID string) {

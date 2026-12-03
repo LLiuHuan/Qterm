@@ -1298,6 +1298,10 @@ func (s *Service) GetSessionFailure(id string) (string, error) {
 	return publicValue(s.sessions.GetSessionFailure(id))
 }
 
+func (s *Service) GetSessionFailureDetail(id string) (string, error) {
+	return publicValue(s.sessions.GetSessionFailureDetail(id))
+}
+
 func (s *Service) TrustSessionHostKey(
 	ctx context.Context,
 	id string,

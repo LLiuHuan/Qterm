@@ -16,6 +16,9 @@ import * as clitool$0 from '../clitool/models.js'
 import * as credential$0 from '../credential/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as docker$0 from '../docker/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as fonts$0 from '../fonts/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -392,6 +395,22 @@ export function DiscardLocalEdit(editID: string): $CancellablePromise<void> {
   return $Call.ByID(1354879359, editID)
 }
 
+export function DockerApplyComposeUpdate(
+  sessionID: string,
+  containerID: string,
+  service: string,
+  expectedImage: string,
+): $CancellablePromise<void> {
+  return $Call.ByID(1906249379, sessionID, containerID, service, expectedImage)
+}
+
+export function DockerCheckComposeUpdates(
+  sessionID: string,
+  containerID: string,
+): $CancellablePromise<docker$0.ComposeServiceUpdate[] | null> {
+  return $Call.ByID(2370849496, sessionID, containerID)
+}
+
 export function DockerComposeAction(sessionID: string, containerID: string, action: string): $CancellablePromise<void> {
   return $Call.ByID(3442158080, sessionID, containerID, action)
 }
@@ -619,6 +638,10 @@ export function GetSessionAuthenticationChallenge(id: string): $CancellablePromi
 
 export function GetSessionFailure(id: string): $CancellablePromise<string> {
   return $Call.ByID(2487557140, id)
+}
+
+export function GetSessionFailureDetail(id: string): $CancellablePromise<string> {
+  return $Call.ByID(1359288869, id)
 }
 
 export function GetSessionHostKeyChallenge(id: string): $CancellablePromise<model$0.HostKeyChallenge> {

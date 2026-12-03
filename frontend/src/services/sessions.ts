@@ -209,6 +209,8 @@ export interface SessionGateway {
   get(id: string): Promise<SessionRecord>
   readResources?(id: string): Promise<ResourceSnapshot>
   getFailure(id: string): Promise<string>
+
+  getFailureDetail?(id: string): Promise<string>
   close(id: string): Promise<void>
   getHostKeyChallenge(id: string): Promise<HostKeyChallenge>
 
@@ -282,6 +284,10 @@ class MemorySessionGateway implements SessionGateway {
     return '浏览器预览没有真实 SSH 连接错误'
   }
 
+  async getFailureDetail(): Promise<string> {
+    return ''
+  }
+
   async getHostKeyChallenge(): Promise<HostKeyChallenge> {
     throw new Error('浏览器预览没有真实主机密钥')
   }
@@ -347,6 +353,11 @@ class WailsSessionGateway implements SessionGateway {
   async getFailure(id: string): Promise<string> {
     const { GetSessionFailure } = await import('../../bindings/changeme/internal/app/service')
     return GetSessionFailure(id)
+  }
+
+  async getFailureDetail(id: string): Promise<string> {
+    const { GetSessionFailureDetail } = await import('../../bindings/changeme/internal/app/service')
+    return GetSessionFailureDetail(id)
   }
 
   async close(id: string): Promise<void> {
@@ -502,6 +513,9 @@ class DeferredSessionGateway implements SessionGateway {
   }
   getFailure(id: string): Promise<string> {
     return this.target.getFailure(id)
+  }
+  getFailureDetail(id: string): Promise<string> {
+    return this.target.getFailureDetail?.(id) ?? Promise.resolve('')
   }
   close(id: string): Promise<void> {
     return this.target.close(id)

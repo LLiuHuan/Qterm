@@ -1945,6 +1945,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.error.disconnect': 'Не удалось отключить сессию SSH',
   'shell.error.reconnect': 'Не удалось переподключить сессию SSH',
   'shell.error.connectionFailed': 'Не удалось подключиться по SSH. Проверьте настройки хоста и повторите попытку.',
+  'shell.error.connectionFailedDetail': '{title} — {detail}',
   'shell.error.sessionState': 'Не удалось прочитать состояние сессии SSH',
   'shell.error.invalidHostChallenge': 'У сессии нет действительного запроса ключа хоста',
   'shell.error.saveHostKey': 'Не удалось сохранить ключ хоста',

@@ -1926,6 +1926,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.error.disconnect': 'Could not disconnect the SSH session',
   'shell.error.reconnect': 'Could not reconnect the SSH session',
   'shell.error.connectionFailed': 'Could not connect over SSH. Check the host settings and try again.',
+  'shell.error.connectionFailedDetail': '{title}: {detail}',
   'shell.error.sessionState': 'Could not read the SSH session status',
   'shell.error.invalidHostChallenge': 'The session has no valid host key challenge',
   'shell.error.saveHostKey': 'Could not save the host key',

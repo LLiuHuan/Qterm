@@ -1904,6 +1904,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.error.disconnect': 'SSH 세션 연결을 끊지 못했습니다',
   'shell.error.reconnect': 'SSH 세션에 다시 연결하지 못했습니다',
   'shell.error.connectionFailed': 'SSH에 연결하지 못했습니다. 호스트 설정을 확인한 후 다시 시도하세요.',
+  'shell.error.connectionFailedDetail': '{title} — {detail}',
   'shell.error.sessionState': 'SSH 세션 상태를 읽지 못했습니다',
   'shell.error.invalidHostChallenge': '세션에 유효한 호스트 키 확인 요청이 없습니다',
   'shell.error.saveHostKey': '호스트 키를 저장하지 못했습니다',

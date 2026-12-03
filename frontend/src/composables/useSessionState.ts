@@ -696,8 +696,7 @@ export function useSessionState(options: SessionStateOptions) {
         let failureKey = ''
         try {
           failureKey = await sessionGateway.getFailure(sessionID)
-          if (isCurrentSessionTab(tab, sessionID))
-            tab.error = translateErrorKey(failureKey, t('shell.error.connectionFailed'))
+          if (isCurrentSessionTab(tab, sessionID)) tab.error = await connectionFailureMessage(sessionID, failureKey)
         } catch {
           if (isCurrentSessionTab(tab, sessionID)) tab.error = t('shell.error.connectionFailed')
         }
@@ -748,6 +747,14 @@ export function useSessionState(options: SessionStateOptions) {
           sessionActionError.value = tab.error
           toast.error(tab.error)
         }
+        if (
+          isCurrentSessionTab(tab, sessionID) &&
+          !isAuthenticationFailure(failureKey) &&
+          (tab.autoReconnectFailures ?? 0) === 0
+        ) {
+          sessionActionError.value = tab.error
+          toast.error(tab.error)
+        }
         if (recordsSessionHistory(tab.kind)) void finishSessionHistorySafely(sessionID, 'failed', tab.error)
         if (!isCurrentSessionTab(tab, sessionID)) return
 
@@ -771,6 +778,16 @@ export function useSessionState(options: SessionStateOptions) {
       tab.error = sessionErrorMessage(error, t('shell.error.sessionState'))
       if (recordsSessionHistory(tab.kind)) void finishSessionHistorySafely(sessionID, 'failed', tab.error)
     }
+  }
+
+  async function connectionFailureMessage(sessionID: string, failureKey: string): Promise<string> {
+    const title = translateErrorKey(failureKey, t('shell.error.connectionFailed'))
+    let detail = ''
+    try {
+      detail = (await sessionGateway.getFailureDetail?.(sessionID))?.trim() ?? ''
+    } catch {}
+    if (!detail) return title
+    return t('shell.error.connectionFailedDetail', { title, detail })
   }
 
   const AUTHENTICATION_FAILURE_KEYS = new Set([

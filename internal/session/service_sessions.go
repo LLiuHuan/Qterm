@@ -374,6 +374,27 @@ func (s *Service) GetSessionFailure(id string) (string, error) {
 	return message, nil
 }
 
+func (s *Service) GetSessionFailureDetail(id string) (string, error) {
+	_, connector, err := s.ready()
+	if err != nil {
+		return "", err
+	}
+	id = strings.TrimSpace(id)
+	if detail, ok := connector.FailureDetail(id); ok {
+		return detail, nil
+	}
+
+	s.mu.RLock()
+	telnetConnector := s.telnetConnector
+	s.mu.RUnlock()
+	if telnetConnector != nil {
+		if detail, ok := telnetConnector.FailureDetail(id); ok {
+			return detail, nil
+		}
+	}
+	return "", nil
+}
+
 func (s *Service) TrustSessionHostKey(
 	ctx context.Context,
 	id string,

@@ -1825,6 +1825,7 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.error.disconnect': '中斷 SSH 會話失敗',
   'shell.error.reconnect': '重新連線 SSH 會話失敗',
   'shell.error.connectionFailed': 'SSH 連線失敗，請檢查主機設定後重試。',
+  'shell.error.connectionFailedDetail': '{title}：{detail}',
   'shell.error.sessionState': '讀取 SSH 會話狀態失敗',
   'shell.error.invalidHostChallenge': '會話沒有有效的主機金鑰挑戰',
   'shell.error.saveHostKey': '儲存主機金鑰失敗',

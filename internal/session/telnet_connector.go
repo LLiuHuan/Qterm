@@ -16,11 +16,11 @@ type TelnetConnector struct {
 
 	mu sync.RWMutex
 
-	failures map[string]string
+	failures map[string]connectionFailure
 }
 
 func NewTelnetConnector(hosts SessionHostSource) *TelnetConnector {
-	return &TelnetConnector{hosts: hosts, failures: make(map[string]string)}
+	return &TelnetConnector{hosts: hosts, failures: make(map[string]connectionFailure)}
 }
 
 func (c *TelnetConnector) SessionKind() model.SessionKind {
@@ -41,7 +41,7 @@ func (c *TelnetConnector) Connect(
 	}
 	host, err := c.hosts.SessionHost(ctx, hostID)
 	if err != nil {
-		c.rememberFailure(sessionID, "session.host_unavailable")
+		c.rememberFailure(sessionID, "session.host_unavailable", err)
 		return nil, err
 	}
 	if host.Protocol != model.ProtocolTelnet {
@@ -67,7 +67,7 @@ func (c *TelnetConnector) Connect(
 		if errors.As(err, &connectErr) && connectErr.Stage == sshclient.StageTCP {
 			key = "session.telnet_unreachable"
 		}
-		c.rememberFailure(sessionID, key)
+		c.rememberFailure(sessionID, key, err)
 		return nil, err
 	}
 	return &telnetConnection{terminal: terminal, encoding: host.Encoding}, nil
@@ -79,8 +79,21 @@ func (c *TelnetConnector) Failure(sessionID string) (string, bool) {
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	message, ok := c.failures[sessionID]
-	return message, ok
+	record, ok := c.failures[sessionID]
+	return record.messageKey, ok
+}
+
+func (c *TelnetConnector) FailureDetail(sessionID string) (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	record, ok := c.failures[sessionID]
+	if !ok {
+		return "", false
+	}
+	return record.detail, true
 }
 
 func (c *TelnetConnector) Forget(sessionID string) {
@@ -92,13 +105,17 @@ func (c *TelnetConnector) Forget(sessionID string) {
 	delete(c.failures, sessionID)
 }
 
-func (c *TelnetConnector) rememberFailure(sessionID string, message string) {
+func (c *TelnetConnector) rememberFailure(sessionID string, message string, cause ...error) {
 	if c == nil || sessionID == "" || message == "" {
 		return
 	}
+	record := connectionFailure{messageKey: message}
+	if len(cause) > 0 {
+		record.detail = describeFailureCause(cause[0])
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.failures[sessionID] = message
+	c.failures[sessionID] = record
 }
 
 const (
