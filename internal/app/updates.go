@@ -74,9 +74,6 @@ func (s *Service) UpdateInstall(ctx context.Context) error {
 		return publicError(updateUnavailable())
 	}
 
-	if s.portable {
-		return publicError(errno.New(errno.CodeUnsupported, "update.portable", ""))
-	}
 	err := s.updates.Install(ctx)
 	logUpdateFailure("update install failed", "update.install.failed", err)
 	return publicError(err)

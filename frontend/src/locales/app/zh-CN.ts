@@ -191,7 +191,6 @@ export const appZh: Record<string, string> = {
   'about.update.downloading': '正在下载 {percent}%',
   'about.update.install': '重启并安装',
   'about.update.installing': '正在安装…',
-  'about.update.portable': '便携版不支持自动安装更新：请下载新版本压缩包，解压后覆盖程序文件（数据文件夹保持不动）。',
   'about.update.restarting': '应用即将重启完成更新。',
   'about.update.releaseNotes': '更新说明',
   'about.update.openPage': '打开 Release 页面',

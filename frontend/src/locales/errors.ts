@@ -4715,15 +4715,6 @@ export const errorMessages = {
     ru: 'Каталог данных ещё не готов. Повторите попытку позже.',
     fr: "Le répertoire de données n'est pas encore prêt. Réessayez dans un instant.",
   },
-  'update.portable': {
-    zh: '便携版不支持自动安装更新：请下载新版本压缩包，解压后覆盖程序文件。',
-    zhHant: '可攜版不支援自動安裝更新：請下載新版本壓縮檔，解壓後覆蓋程式檔案。',
-    en: 'The portable build cannot install updates automatically. Download the new archive and extract it over the program files.',
-    ko: '포터블 버전은 자동 업데이트를 설치할 수 없습니다. 새 압축 파일을 내려받아 프로그램 파일에 덮어쓰세요.',
-    ja: 'ポータブル版は更新を自動インストールできません。新しいアーカイブをダウンロードし、プログラムのファイルに上書きしてください。',
-    ru: 'Портативная сборка не может устанавливать обновления автоматически. Скачайте новый архив и распакуйте его поверх файлов программы.',
-    fr: 'La version portable ne peut pas installer les mises à jour automatiquement. Téléchargez la nouvelle archive et extrayez-la par-dessus les fichiers du programme.',
-  },
   'update.downloadFailed': {
     zh: '下载更新失败，请重试。',
     zhHant: '下載更新失敗，請重試。',

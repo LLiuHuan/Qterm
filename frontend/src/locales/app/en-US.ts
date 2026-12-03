@@ -201,8 +201,6 @@ export const appEn: Record<string, string> = {
   'about.update.downloading': 'Downloading {percent}%',
   'about.update.install': 'Restart and install',
   'about.update.installing': 'Installing…',
-  'about.update.portable':
-    'The portable build cannot install updates automatically. Download the new archive, then extract it over the program files; your data folder stays where it is.',
   'about.update.restarting': 'The app will restart to finish updating.',
   'about.update.releaseNotes': 'Release notes',
   'about.update.openPage': 'Open release page',

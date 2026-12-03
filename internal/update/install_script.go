@@ -29,6 +29,7 @@ bundle="$2"
 archive="$3"
 archive_dir=$(dirname "$archive")
 archive_root=$(dirname "$archive_dir")
+app=$(basename "$bundle")
 while kill -0 "$pid" 2>/dev/null; do
   sleep 0.2
 done
@@ -40,7 +41,7 @@ if ! mv "$bundle" "$backup"; then
   open "$bundle" 2>/dev/null || true
   exit 1
 fi
-if unzip -q -o "$archive" -d "$parent" >/dev/null 2>&1; then
+if unzip -q -o "$archive" "$app/*" -d "$parent" >/dev/null 2>&1; then
   xattr -dr com.apple.quarantine "$bundle" >/dev/null 2>&1 || true
   open "$bundle" 2>/dev/null || true
   rm -rf "$backup"

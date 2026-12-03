@@ -182,7 +182,6 @@ export const appZhHant: Record<string, string> = {
   'about.update.downloading': '正在下載 {percent}%',
   'about.update.install': '重新啟動並安裝',
   'about.update.installing': '正在安裝…',
-  'about.update.portable': '可攜版不支援自動安裝更新：請下載新版本壓縮檔，解壓後覆蓋程式檔案（資料夾保持不動）。',
   'about.update.restarting': '應用程式即將重新啟動以完成更新。',
   'about.update.releaseNotes': '更新說明',
   'about.update.openPage': '開啟 Release 頁面',
