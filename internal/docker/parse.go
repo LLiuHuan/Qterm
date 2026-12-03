@@ -523,6 +523,77 @@ func parseInUseIndex(data []byte) (map[string]struct{}, map[string]struct{}) {
 	return imageIDs, volumes
 }
 
+func normalizeImageReference(ref string) string {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return ""
+	}
+
+	if strings.HasPrefix(ref, "sha256:") {
+		return ref
+	}
+
+	tail := ref[strings.LastIndex(ref, "/")+1:]
+	if strings.Contains(tail, ":") {
+		return ref
+	}
+	return ref + ":latest"
+}
+
+type inUseSummary struct {
+	volumeContainerIDs []string
+
+	imageRefs map[string]struct{}
+
+	networks map[string]struct{}
+}
+
+func parseInUseSummary(data []byte) inUseSummary {
+	summary := inUseSummary{
+		volumeContainerIDs: make([]string, 0, 8),
+		imageRefs:          make(map[string]struct{}, 16),
+		networks:           make(map[string]struct{}, 8),
+	}
+	for _, line := range splitDockerLines(data) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		columns := splitDockerListLine(line, inUseSummaryColumns)
+		if len(columns) != inUseSummaryColumns {
+			continue
+		}
+		id := strings.TrimSpace(columns[0])
+		if !containerIDRegexp.MatchString(id) {
+			continue
+		}
+		if ref := normalizeImageReference(columns[1]); ref != "" {
+			summary.imageRefs[ref] = struct{}{}
+		}
+		for _, name := range strings.Split(columns[2], ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				summary.networks[name] = struct{}{}
+			}
+		}
+
+		if count, err := strconv.Atoi(strings.TrimSpace(columns[3])); err == nil && count > 0 {
+			summary.volumeContainerIDs = append(summary.volumeContainerIDs, id)
+		}
+	}
+	return summary
+}
+
+func splitDockerListLine(line string, limit int) []string {
+	normalized := line
+	for _, separator := range inUseSeparators {
+		normalized = strings.ReplaceAll(normalized, separator, "\t")
+	}
+	columns := strings.SplitN(normalized, "\t", limit)
+	for index := range columns {
+		columns[index] = strings.TrimSpace(columns[index])
+	}
+	return columns
+}
+
 type inspectImage struct {
 	ID           string   `json:"Id"`
 	RepoTags     []string `json:"RepoTags"`

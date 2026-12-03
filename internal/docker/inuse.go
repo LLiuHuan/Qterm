@@ -7,29 +7,40 @@ import (
 )
 
 type inUseIndex struct {
-	imageIDs map[string]struct{}
-
 	volumes map[string]struct{}
 }
 
 func emptyInUseIndex() inUseIndex {
-	return inUseIndex{
-		imageIDs: make(map[string]struct{}),
-		volumes:  make(map[string]struct{}),
+	return inUseIndex{volumes: make(map[string]struct{})}
+}
+
+func emptyInUseSummary() inUseSummary {
+	return inUseSummary{
+		volumeContainerIDs: make([]string, 0, 8),
+		imageRefs:          make(map[string]struct{}, 8),
+		networks:           make(map[string]struct{}, 8),
 	}
 }
 
-func (s *Service) containerInUseIndex(ctx context.Context) (inUseIndex, error) {
-	output, err := s.execute(ctx, dockerContainerIDsCommand())
+func (s *Service) containerInUseRefs(ctx context.Context) (inUseSummary, error) {
+	output, err := s.execute(ctx, dockerInUseSummaryCommand())
 	if err != nil {
-		return emptyInUseIndex(), inUseFailure(ctx)
+		return emptyInUseSummary(), inUseFailure(ctx)
 	}
-	containerIDs := parseContainerIDs(output)
-	if len(containerIDs) == 0 {
+	return parseInUseSummary(output), nil
+}
 
-		return emptyInUseIndex(), nil
+func (s *Service) containerInUseIndex(ctx context.Context) (inUseIndex, error) {
+	summary, err := s.containerInUseRefs(ctx)
+	if err != nil {
+		return emptyInUseIndex(), err
 	}
 	index := emptyInUseIndex()
+	containerIDs := summary.volumeContainerIDs
+	if len(containerIDs) == 0 {
+
+		return index, nil
+	}
 	for start := 0; start < len(containerIDs); start += inUseInspectBatchSize {
 		end := start + inUseInspectBatchSize
 		if end > len(containerIDs) {
@@ -44,10 +55,7 @@ func (s *Service) containerInUseIndex(ctx context.Context) (inUseIndex, error) {
 		if err != nil {
 			return emptyInUseIndex(), inUseFailure(ctx)
 		}
-		batchImages, batchVolumes := parseInUseIndex(batchOutput)
-		for id := range batchImages {
-			index.imageIDs[id] = struct{}{}
-		}
+		_, batchVolumes := parseInUseIndex(batchOutput)
 		for name := range batchVolumes {
 			index.volumes[name] = struct{}{}
 		}
@@ -60,34 +68,14 @@ func emptyNetworkInUseIndex() map[string]struct{} {
 }
 
 func (s *Service) containerNetworkInUseIndex(ctx context.Context) (map[string]struct{}, error) {
-	output, err := s.execute(ctx, dockerContainerIDsCommand())
+	summary, err := s.containerInUseRefs(ctx)
 	if err != nil {
-		return emptyNetworkInUseIndex(), inUseFailure(ctx)
+		return emptyNetworkInUseIndex(), err
 	}
-	containerIDs := parseContainerIDs(output)
-	if len(containerIDs) == 0 {
+	if len(summary.networks) == 0 {
 		return emptyNetworkInUseIndex(), nil
 	}
-	names := emptyNetworkInUseIndex()
-	for start := 0; start < len(containerIDs); start += inUseInspectBatchSize {
-		end := start + inUseInspectBatchSize
-		if end > len(containerIDs) {
-			end = len(containerIDs)
-		}
-		args, err := dockerNetworkInUseInspectCommand(containerIDs[start:end])
-		if err != nil {
-
-			return emptyNetworkInUseIndex(), inUseFailure(ctx)
-		}
-		batchOutput, err := s.execute(ctx, args)
-		if err != nil {
-			return emptyNetworkInUseIndex(), inUseFailure(ctx)
-		}
-		for name := range parseNetworkInUse(batchOutput) {
-			names[name] = struct{}{}
-		}
-	}
-	return names, nil
+	return summary.networks, nil
 }
 
 func inUseFailure(ctx context.Context) error {
@@ -97,11 +85,32 @@ func inUseFailure(ctx context.Context) error {
 	return nil
 }
 
-func markImageInUse(images []model.DockerImage, index inUseIndex) {
+func markImageInUse(images []model.DockerImage, summary inUseSummary) {
 	for position := range images {
 		id := normalizeImageID(images[position].ID)
-		_, inUse := index.imageIDs[id]
-		images[position].InUse = id != "" && inUse
+		if id == "" {
+			images[position].InUse = false
+			continue
+		}
+		candidates := make([]string, 0, 4)
+		candidates = append(candidates, id)
+		if len(id) > 12 {
+			candidates = append(candidates, id[:12])
+		}
+		if images[position].Repository != "" && images[position].Repository != "<none>" {
+			if images[position].Tag != "" && images[position].Tag != "<none>" {
+				candidates = append(candidates, images[position].Repository+":"+images[position].Tag)
+			}
+			candidates = append(candidates, images[position].Repository)
+		}
+		inUse := false
+		for _, candidate := range candidates {
+			if _, hit := summary.imageRefs[candidate]; hit {
+				inUse = true
+				break
+			}
+		}
+		images[position].InUse = inUse
 	}
 }
 

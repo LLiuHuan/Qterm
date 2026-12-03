@@ -514,6 +514,14 @@ export function DockerRemoveVolume(sessionID: string, volumeName: string): $Canc
   return $Call.ByID(1541434352, sessionID, volumeName)
 }
 
+export function DockerRenameContainer(
+  sessionID: string,
+  containerID: string,
+  newName: string,
+): $CancellablePromise<void> {
+  return $Call.ByID(659214843, sessionID, containerID, newName)
+}
+
 export function DockerVolumeDetail(
   sessionID: string,
   volumeName: string,

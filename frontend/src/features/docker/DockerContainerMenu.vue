@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Activity, Info, Play, RotateCw, ScrollText, Square, SquareTerminal, Trash2 } from '@lucide/vue'
+import {
+  Activity,
+  Copy,
+  Info,
+  Pause,
+  Pencil,
+  Play,
+  RotateCw,
+  ScrollText,
+  Square,
+  SquareTerminal,
+  Trash2,
+} from '@lucide/vue'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -25,11 +37,19 @@ const emit = defineEmits<{
   stats: []
   terminal: []
   remove: []
+
+  rename: []
+
+  copy: [target: 'id' | 'name']
 }>()
 
 const { t } = useI18n()
 
 const running = computed(() => props.container.state === 'running')
+
+const paused = computed(() => props.container.state === 'paused')
+
+const canStop = computed(() => running.value || paused.value)
 
 const stateLabel = computed(() => {
   const key = dockerStateLabelKey(props.container.state)
@@ -78,14 +98,33 @@ const secondary = computed(() => props.container.ports || props.container.status
       </ContextMenuItem>
       <ContextMenuSeparator />
 
-      <ContextMenuItem v-if="running" :disabled="props.busy" @select="emit('action', 'stop')">
+      <ContextMenuItem v-if="canStop" :disabled="props.busy" @select="emit('action', 'stop')">
         <Square :size="14" aria-hidden="true" />{{ t('shell.docker.stop') }}
       </ContextMenuItem>
       <ContextMenuItem v-else :disabled="props.busy" @select="emit('action', 'start')">
         <Play :size="14" aria-hidden="true" />{{ t('shell.docker.start') }}
       </ContextMenuItem>
+
+      <ContextMenuItem v-if="running" :disabled="props.busy" @select="emit('action', 'pause')">
+        <Pause :size="14" aria-hidden="true" />{{ t('shell.docker.pause') }}
+      </ContextMenuItem>
+      <ContextMenuItem v-else-if="paused" :disabled="props.busy" @select="emit('action', 'unpause')">
+        <Play :size="14" aria-hidden="true" />{{ t('shell.docker.unpause') }}
+      </ContextMenuItem>
       <ContextMenuItem :disabled="props.busy" @select="emit('action', 'restart')">
         <RotateCw :size="14" aria-hidden="true" />{{ t('shell.docker.restart') }}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+
+      <ContextMenuItem :disabled="props.busy" @select="emit('rename')">
+        <Pencil :size="14" aria-hidden="true" />{{ t('shell.docker.rename') }}
+      </ContextMenuItem>
+
+      <ContextMenuItem :disabled="props.busy" @select="emit('copy', 'id')">
+        <Copy :size="14" aria-hidden="true" />{{ t('shell.docker.copyId') }}
+      </ContextMenuItem>
+      <ContextMenuItem :disabled="props.busy" @select="emit('copy', 'name')">
+        <Copy :size="14" aria-hidden="true" />{{ t('shell.docker.copyName') }}
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" :disabled="props.busy" @select="emit('remove')">

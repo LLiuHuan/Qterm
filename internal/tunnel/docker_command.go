@@ -143,6 +143,9 @@ var dockerAllowedSubcommands = map[string]struct{}{
 	"start":   {},
 	"stop":    {},
 	"restart": {},
+	"pause":   {},
+	"unpause": {},
+	"rename":  {},
 	"rm":      {},
 	"images":  {},
 	"image":   {},
@@ -166,6 +169,10 @@ const (
 	dockerImageTagRefPattern    = `^[a-z0-9][a-z0-9._:/-]*:[a-zA-Z0-9_.-]{1,128}$`
 
 	dockerImageRefSizeLimit = 255
+
+	dockerContainerIDPattern = `^[a-f0-9]{12,64}$`
+
+	dockerContainerNamePattern = `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`
 )
 
 var dockerComposeProjectRegexp = regexp.MustCompile(dockerComposeProjectPattern)
@@ -175,6 +182,10 @@ var dockerComposeServiceRegexp = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*
 var dockerVolumeNameRegexp = regexp.MustCompile(dockerVolumeNamePattern)
 
 var dockerNetworkIDRegexp = regexp.MustCompile(dockerNetworkIDPattern)
+
+var dockerContainerIDRegexp = regexp.MustCompile(dockerContainerIDPattern)
+
+var dockerContainerNameRegexp = regexp.MustCompile(dockerContainerNamePattern)
 
 var (
 	dockerImageDigestRefRegexp = regexp.MustCompile(dockerImageDigestRefPattern)
@@ -209,49 +220,57 @@ type dockerArgumentRule struct {
 	composeFileIndex    int
 
 	imageRefIndex int
+
+	containerIDIndex int
+
+	containerNameIndex int
 }
 
 var dockerArgumentRules = []dockerArgumentRule{
 	{tokens: []string{"image", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"image", "prune", "-a", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"volume", "rm", ""}, volumeNameIndex: 2, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"volume", "ls", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 
 	{tokens: []string{"image", "inspect", ""}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: 2},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: 2, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"volume", "inspect", ""}, volumeNameIndex: 2, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"network", "inspect", ""}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 
 	{tokens: []string{"rmi", ""}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: 1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: 1, containerIDIndex: -1, containerNameIndex: -1},
 
 	{tokens: []string{"compose", "version", "--short"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"compose", "-p", "", "-f", "", "up", "-d"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"compose", "-p", "", "-f", "", "up", "-d", "--force-recreate"}, volumeNameIndex: -1,
-		freeformIndex: -1, networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1},
+		freeformIndex: -1, networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"compose", "-p", "", "-f", "", "stop"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 
 	{tokens: []string{"compose", "-p", "", "-f", "", "down"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: 2, composeFileIndex: 4, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 
 	{tokens: []string{"network", "ls", "--no-trunc", "--format", ""}, volumeNameIndex: -1, freeformIndex: 4,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"network", "rm", ""}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"network", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
+
+	{tokens: []string{"rename", "", ""}, volumeNameIndex: -1, freeformIndex: -1,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1,
+		containerIDIndex: 1, containerNameIndex: 2},
 
 	{tokens: []string{"system", "df", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
-		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1},
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 }
 
 func validateDockerArgumentFamilies(args []string) error {
@@ -263,7 +282,8 @@ func validateDockerArgumentFamilies(args []string) error {
 			return nil
 		}
 		return ErrInvalidDockerArguments
-	case "image", "volume", "compose", "network", "system", "rmi":
+
+	case "image", "volume", "compose", "network", "system", "rmi", "rename":
 		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
 			return validateDockerComposeUpdate(args)
 		}
@@ -328,6 +348,18 @@ func matchesDockerArgumentRule(rule dockerArgumentRule, args []string) bool {
 		}
 		if index == rule.networkIDIndex {
 			if !dockerNetworkIDRegexp.MatchString(args[index]) {
+				return false
+			}
+			continue
+		}
+		if index == rule.containerIDIndex {
+			if !dockerContainerIDRegexp.MatchString(args[index]) {
+				return false
+			}
+			continue
+		}
+		if index == rule.containerNameIndex {
+			if !dockerContainerNameRegexp.MatchString(args[index]) {
 				return false
 			}
 			continue

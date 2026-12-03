@@ -20,6 +20,7 @@ import { ContextMenu, ContextMenuTrigger } from '../../components/common/overlay
 import QtermLoadMore from '../../components/common/layout/QtermLoadMore.vue'
 import DeleteConfirmDialog from '../../components/dialogs/DeleteConfirmDialog.vue'
 import DockerContainerMenu from './DockerContainerMenu.vue'
+import DockerRenameDialog from './DockerRenameDialog.vue'
 import DockerGroupMenu from './DockerGroupMenu.vue'
 import DockerComposeUpdatesDialog from './DockerComposeUpdatesDialog.vue'
 import DockerContainerDetailDialog from './DockerContainerDetailDialog.vue'
@@ -31,6 +32,7 @@ import DockerNetworkRow from './DockerNetworkRow.vue'
 import DockerVolumeRow from './DockerVolumeRow.vue'
 import { useSnippetGroupPagination } from '../snippets/useSnippetGroupPagination'
 import { toast } from '../../services/toast'
+import { writeClipboardText } from '../../services/clipboard'
 import {
   dockerImageName,
   dockerRemoveTarget,
@@ -160,6 +162,10 @@ const imageDetailTarget = ref<DockerImage | null>(null)
 const volumeDetailTarget = ref<DockerVolume | null>(null)
 const networkDetailTarget = ref<DockerNetwork | null>(null)
 const deleteTarget = ref<DockerContainer | null>(null)
+
+const renameTarget = ref<DockerContainer | null>(null)
+const renaming = ref(false)
+const renameError = ref('')
 const deleting = ref(false)
 
 const groupDeleteTarget = ref<DockerContainerGroup | null>(null)
@@ -724,7 +730,7 @@ async function refresh(): Promise<void> {
 
 defineExpose({ retryDiskUsage: () => loadDiskUsage() })
 
-const AUTO_REFRESH_MS = 5000
+const AUTO_REFRESH_MS = 15_000
 let autoRefreshTimer: number | undefined
 
 let autoRefreshInFlight = false
@@ -1012,6 +1018,59 @@ async function confirmDeleteGroup(): Promise<void> {
 
 function requestDelete(container: DockerContainer): void {
   deleteTarget.value = container
+}
+
+function requestRename(container: DockerContainer): void {
+  if (!props.gateway.renameContainer) {
+    toast.error(t('shell.docker.renameUnavailable'))
+    return
+  }
+  renameError.value = ''
+  renameTarget.value = container
+}
+
+function closeRename(): void {
+  if (renaming.value) return
+  renameTarget.value = null
+  renameError.value = ''
+}
+
+async function confirmRename(name: string): Promise<void> {
+  const container = renameTarget.value
+  if (!container || renaming.value) return
+  const rename = props.gateway.renameContainer
+  if (!rename) {
+    renameError.value = t('shell.docker.renameUnavailable')
+    return
+  }
+  renaming.value = true
+  renameError.value = ''
+  try {
+    await rename.call(props.gateway, props.sessionId, container.id, name)
+    renameTarget.value = null
+    toast.success(t('shell.docker.renamed'))
+    await loadContainers()
+  } catch (cause) {
+    if (isNotEnabled(cause)) {
+      renameTarget.value = null
+      showEnableCard()
+      return
+    }
+
+    renameError.value = errorMessage(cause, t('shell.docker.renameFailed'))
+  } finally {
+    renaming.value = false
+  }
+}
+
+async function copyContainerValue(container: DockerContainer, target: 'id' | 'name'): Promise<void> {
+  const value = target === 'id' ? container.id : container.name
+  try {
+    await writeClipboardText(value)
+    toast.success(t('shell.docker.copied'))
+  } catch (cause) {
+    toast.error(errorMessage(cause, t('shell.docker.copyFailed')))
+  }
 }
 
 async function confirmDelete(): Promise<void> {
@@ -1455,6 +1514,8 @@ onBeforeUnmount(() => {
                     @stats="openStats(container)"
                     @terminal="openTerminal(container)"
                     @remove="requestDelete(container)"
+                    @rename="requestRename(container)"
+                    @copy="(target) => copyContainerValue(container, target)"
                   />
                   <QtermLoadMore
                     class="px-2.5 py-1.5"
@@ -1493,6 +1554,8 @@ onBeforeUnmount(() => {
                   @stats="openStats(container)"
                   @terminal="openTerminal(container)"
                   @remove="requestDelete(container)"
+                  @rename="requestRename(container)"
+                  @copy="(target) => copyContainerValue(container, target)"
                 />
                 <QtermLoadMore
                   class="px-2.5 py-1.5"
@@ -1863,6 +1926,15 @@ onBeforeUnmount(() => {
       :loading="deleting"
       @close="deleteTarget = null"
       @confirm="confirmDelete"
+    />
+
+    <DockerRenameDialog
+      :open="!!renameTarget"
+      :current-name="renameTarget?.name ?? ''"
+      :loading="renaming"
+      :error="renameError"
+      @close="closeRename"
+      @confirm="confirmRename"
     />
 
     <DeleteConfirmDialog

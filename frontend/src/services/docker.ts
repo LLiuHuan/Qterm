@@ -139,7 +139,7 @@ export interface DockerContainerDetail {
   labels: DockerLabel[]
 }
 
-export type DockerContainerAction = 'start' | 'stop' | 'restart' | 'remove'
+export type DockerContainerAction = 'start' | 'stop' | 'restart' | 'pause' | 'unpause' | 'remove'
 
 export type DockerComposeAction = 'up' | 'stop' | 'restart' | 'down'
 
@@ -184,6 +184,8 @@ export interface DockerGateway {
   composeFilePath(sessionId: string, containerId: string): Promise<string>
 
   containerAction(sessionId: string, containerId: string, action: DockerContainerAction, force: boolean): Promise<void>
+
+  renameContainer?(sessionId: string, containerId: string, newName: string): Promise<void>
 
   openContainerTerminal(sessionId: string, containerId: string): Promise<void>
 
@@ -338,6 +340,11 @@ class WailsDockerGateway implements DockerGateway {
     await DockerContainerAction(sessionId, containerId, action, force)
   }
 
+  async renameContainer(sessionId: string, containerId: string, newName: string): Promise<void> {
+    const { DockerRenameContainer } = await import('../../bindings/changeme/internal/app/service')
+    await DockerRenameContainer(sessionId, containerId, newName)
+  }
+
   async openContainerTerminal(sessionId: string, containerId: string): Promise<void> {
     const { DockerOpenContainerTerminal } = await import('../../bindings/changeme/internal/app/service')
     await DockerOpenContainerTerminal(sessionId, containerId)
@@ -474,6 +481,10 @@ class MemoryDockerGateway implements DockerGateway {
 
   async containerAction(): Promise<void> {
     throw missingBinding('DockerContainerAction')
+  }
+
+  async renameContainer(): Promise<void> {
+    throw missingBinding('DockerRenameContainer')
   }
 
   async openContainerTerminal(): Promise<void> {

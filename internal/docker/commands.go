@@ -18,6 +18,11 @@ const (
 	actionRestart = "restart"
 	actionRemove  = "remove"
 
+	actionPause   = "pause"
+	actionUnpause = "unpause"
+
+	containerNamePattern = `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`
+
 	removeForceFlag = "-f"
 
 	containerListFormat = `{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{.CreatedAt}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.project.working_dir"}}`
@@ -44,6 +49,9 @@ const (
 
 	containerInUseFormat = `{{.Image}}\t{{json .Mounts}}`
 
+	inUseSummaryFormat  = `{{.ID}}\t{{.Image}}\t{{.Networks}}\t{{.LocalVolumes}}`
+	inUseSummaryColumns = 4
+
 	inUseInspectBatchSize = 100
 
 	pruneAllFlag   = "-a"
@@ -51,6 +59,8 @@ const (
 )
 
 var containerIDRegexp = regexp.MustCompile(containerIDPattern)
+
+var containerNameRegexp = regexp.MustCompile(containerNamePattern)
 
 var (
 	imageDigestRefRegexp = regexp.MustCompile(imageDigestRefPattern)
@@ -66,6 +76,8 @@ var (
 	ErrInvalidContainerID = errors.New("invalid docker container id")
 
 	ErrInvalidAction = errors.New("invalid docker container action")
+
+	ErrInvalidContainerName = errors.New("invalid docker container name")
 
 	ErrInvalidImageRef = errors.New("invalid docker image reference")
 
@@ -236,7 +248,8 @@ func dockerActionCommand(id string, action string, force bool) ([]string, error)
 		return nil, err
 	}
 	switch action {
-	case actionStart, actionStop, actionRestart:
+	case actionStart, actionStop, actionRestart, actionPause, actionUnpause:
+
 		return []string{action, id}, nil
 	case actionRemove:
 		if force {
@@ -246,6 +259,23 @@ func dockerActionCommand(id string, action string, force bool) ([]string, error)
 	default:
 		return nil, ErrInvalidAction
 	}
+}
+
+func ValidateContainerName(name string) error {
+	if !containerNameRegexp.MatchString(name) {
+		return ErrInvalidContainerName
+	}
+	return nil
+}
+
+func dockerRenameCommand(id string, name string) ([]string, error) {
+	if err := ValidateContainerID(id); err != nil {
+		return nil, err
+	}
+	if err := ValidateContainerName(name); err != nil {
+		return nil, err
+	}
+	return []string{"rename", id, name}, nil
 }
 
 func ValidateImageRef(ref string) error {
@@ -350,6 +380,10 @@ func dockerNetworksCommand() []string {
 
 func dockerContainerIDsCommand() []string {
 	return []string{"ps", "-a", "-q"}
+}
+
+func dockerInUseSummaryCommand() []string {
+	return []string{"ps", "-a", "--format", inUseSummaryFormat}
 }
 
 func dockerInUseInspectCommand(ids []string) ([]string, error) {

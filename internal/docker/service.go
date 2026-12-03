@@ -280,6 +280,17 @@ func (s *Service) ContainerAction(ctx context.Context, id string, action string,
 	return nil
 }
 
+func (s *Service) RenameContainer(ctx context.Context, id string, name string) error {
+	args, err := dockerRenameCommand(id, name)
+	if err != nil {
+		return MapError(err)
+	}
+	if _, err := s.execute(ctx, args); err != nil {
+		return MapError(err)
+	}
+	return nil
+}
+
 func (s *Service) Images(ctx context.Context) ([]model.DockerImage, error) {
 	output, err := s.execute(ctx, dockerImagesCommand())
 	if err != nil {
@@ -296,11 +307,11 @@ func (s *Service) Images(ctx context.Context) ([]model.DockerImage, error) {
 		dangling, _ := parseImageList(danglingOutput)
 		images = mergeImages(images, dangling)
 	}
-	index, err := s.containerInUseIndex(ctx)
+	summary, err := s.containerInUseRefs(ctx)
 	if err != nil {
 		return nil, MapError(err)
 	}
-	markImageInUse(images, index)
+	markImageInUse(images, summary)
 	return images, nil
 }
 
