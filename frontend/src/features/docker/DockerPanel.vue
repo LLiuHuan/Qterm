@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
+import { ChevronDown, ChevronRight, Container, Database, Loader2, Network, Package, Search } from '@lucide/vue'
 import {
-  ChevronDown,
-  ChevronRight,
-  Container,
-  Database,
-  Loader2,
-  Network,
-  Package,
-  RefreshCw,
-  Search,
-} from '@lucide/vue'
-import { IconButton, QtermButton, QtermEmptyState, QtermSearchToolbar, SegmentedTabs } from '../../components/common'
+  IconButton,
+  QtermButton,
+  QtermEmptyState,
+  QtermSearchToolbar,
+  RefreshIconButton,
+  SegmentedTabs,
+} from '../../components/common'
 import {
   Accordion,
   AccordionContent,
@@ -770,9 +767,16 @@ async function autoRefresh(): Promise<void> {
   }
 }
 
+function refreshWhenVisible(): void {
+  if (typeof document === 'undefined' || document.hidden) return
+  void autoRefresh()
+}
+
 function startAutoRefresh(): void {
   stopAutoRefresh()
+  if (typeof document === 'undefined') return
   autoRefreshTimer = window.setInterval(() => void autoRefresh(), AUTO_REFRESH_MS)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
 }
 
 function stopAutoRefresh(): void {
@@ -780,6 +784,8 @@ function stopAutoRefresh(): void {
     window.clearInterval(autoRefreshTimer)
     autoRefreshTimer = undefined
   }
+  if (typeof document === 'undefined') return
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
 }
 
 function selectTab(value: string): void {
@@ -1234,6 +1240,7 @@ onBeforeUnmount(() => {
         <IconButton
           size="icon"
           :label="searchOpen ? t('shell.docker.searchClear') : t('shell.docker.searchToggle')"
+          :active="searchOpen"
           :pressed="searchOpen"
           :disabled="!props.sessionId"
           data-testid="docker-search-toggle"
@@ -1242,15 +1249,15 @@ onBeforeUnmount(() => {
           <Search :size="16" class="size-4" aria-hidden="true" />
         </IconButton>
 
-        <IconButton
+        <RefreshIconButton
           size="icon"
+          icon-class="size-4"
           :label="t('shell.docker.refresh')"
-          :disabled="refreshing || !props.sessionId"
-          :aria-busy="refreshing"
+          :spinning="refreshing"
+          :disabled="!props.sessionId"
+          data-testid="docker-refresh"
           @click="refresh"
-        >
-          <RefreshCw :size="16" class="size-4" aria-hidden="true" />
-        </IconButton>
+        />
       </div>
     </header>
 

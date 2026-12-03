@@ -87,7 +87,7 @@ const basicItems = computed<QtermInfoItem[]>(() => {
 const networkItems = computed<QtermInfoItem[]>(() =>
   (detail.value?.networks ?? []).map((network) => ({
     label: network.name,
-    value: [network.ipAddress, network.gateway].filter(Boolean).join(' · '),
+    value: network.ipAddress,
     mono: true,
     truncate: true,
     ...(network.aliases.length ? { badge: network.aliases.join(', ') } : {}),

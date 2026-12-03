@@ -65,8 +65,38 @@
   color-scheme: light dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  user-select: none;
+}
+
+:root,
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+button,
+[role='button'],
+[role='tab'],
+[role='menuitem'],
+[role='switch'],
+[role='checkbox'],
+[role='radio'],
+.icon-button,
+.tool-rail,
+.session-tab,
+.dialog-header,
+.dialog-footer,
+.settings-nav,
+.asset-library-tools,
+.sidebar-tools {
   -webkit-user-select: none;
+  user-select: none;
+}
+
+a,
+button {
+  -webkit-user-drag: none;
 }
 
 .no-select {

@@ -19,6 +19,7 @@ export interface QtermInfoItem {
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 import { computed } from 'vue'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 import { cn } from '@/lib/utils'
 
 const props = withDefaults(
@@ -61,31 +62,35 @@ const rows = computed(() =>
 
 <template>
   <div :class="[ROOT_CLASS, cn(props.class)]" data-slot="info-list">
-    <template v-for="(row, index) in rows" :key="`${row.label}-${index}`">
-      <div :class="[LABEL_CLASS, row.divider && 'border-b border-qt-border/50']">{{ row.label }}</div>
-      <div :class="[VALUE_CLASS, row.divider && 'border-b border-qt-border/50']">
-        <span
-          v-if="row.values.length"
-          class="flex min-w-0 flex-col gap-0.5 text-qt-text"
-          :class="{ 'font-mono': row.mono }"
-        >
-          <span v-for="(entry, entryIndex) in row.values" :key="entryIndex" class="min-w-0">{{ entry }}</span>
-        </span>
-        <span
-          v-else
-          class="min-w-0 text-qt-text"
-          :class="{ 'font-mono': row.mono, truncate: row.truncate }"
-          :title="row.truncate ? row.value : undefined"
-        >
-          {{ row.value }}
-        </span>
-        <span
-          v-if="row.badge"
-          :class="[BADGE_CLASS, row.badgeClass, row.truncate ? BADGE_TRUNCATE_CLASS : 'shrink-0']"
-          :title="row.truncate ? row.badge : undefined"
-          >{{ row.badge }}</span
-        >
-      </div>
-    </template>
+    <TooltipProvider :delay-duration="200">
+      <template v-for="(row, index) in rows" :key="`${row.label}-${index}`">
+        <div :class="[LABEL_CLASS, row.divider && 'border-b border-qt-border/50']">{{ row.label }}</div>
+        <div :class="[VALUE_CLASS, row.divider && 'border-b border-qt-border/50']">
+          <span
+            v-if="row.values.length"
+            class="flex min-w-0 flex-col gap-0.5 text-qt-text"
+            :class="{ 'font-mono': row.mono }"
+          >
+            <span v-for="(entry, entryIndex) in row.values" :key="entryIndex" class="min-w-0">{{ entry }}</span>
+          </span>
+          <Tooltip v-if="row.truncate" :delay-duration="200">
+            <TooltipTrigger as-child>
+              <span class="min-w-0 truncate text-qt-text" :class="{ 'font-mono': row.mono }">{{ row.value }}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{{ row.value }}</TooltipContent>
+          </Tooltip>
+          <span v-else class="min-w-0 text-qt-text" :class="{ 'font-mono': row.mono }">
+            {{ row.value }}
+          </span>
+          <Tooltip v-if="row.badge && row.truncate" :delay-duration="200">
+            <TooltipTrigger as-child>
+              <span :class="[BADGE_CLASS, row.badgeClass, BADGE_TRUNCATE_CLASS]">{{ row.badge }}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{{ row.badge }}</TooltipContent>
+          </Tooltip>
+          <span v-else-if="row.badge" :class="[BADGE_CLASS, row.badgeClass, 'shrink-0']">{{ row.badge }}</span>
+        </div>
+      </template>
+    </TooltipProvider>
   </div>
 </template>
