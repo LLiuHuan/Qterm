@@ -529,7 +529,7 @@ func normalizeImageReference(ref string) string {
 		return ""
 	}
 
-	if strings.HasPrefix(ref, "sha256:") {
+	if strings.HasPrefix(ref, "sha256:") || containerIDRegexp.MatchString(ref) {
 		return ref
 	}
 
