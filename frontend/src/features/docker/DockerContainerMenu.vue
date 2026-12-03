@@ -27,6 +27,8 @@ const props = defineProps<{
   container: DockerContainer
 
   busy: boolean
+
+  pending?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -66,11 +68,12 @@ const secondary = computed(() => props.container.ports || props.container.status
         class="mx-1 flex min-w-0 cursor-default items-center gap-2 rounded-md px-1.5 py-2 transition-colors [&:not(:first-child)]:mt-0.5 hover:bg-qt-hover focus-visible:bg-qt-hover focus-visible:outline-none"
         :data-container-id="props.container.id"
         :data-container-state="props.container.state"
+        :aria-busy="props.pending || undefined"
         @dblclick="emit('detail')"
       >
         <span
           class="size-1.5 shrink-0 rounded-full"
-          :class="running ? 'bg-qt-success' : 'bg-qt-muted/70'"
+          :class="[running ? 'bg-qt-success' : 'bg-qt-muted/70', props.pending ? 'animate-pulse' : '']"
           role="img"
           :aria-label="stateLabel"
           :title="stateLabel"

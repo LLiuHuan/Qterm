@@ -927,6 +927,33 @@ watch(activeTab, (tab) => {
   void ensureLoaded(tab)
 })
 
+const ACTION_EXPECTED_STATES: Record<DockerContainerAction, string[]> = {
+  start: ['running'],
+  stop: ['exited', 'dead'],
+  restart: ['running'],
+  pause: ['paused'],
+  unpause: ['running'],
+  remove: [],
+}
+
+const settlingId = ref('')
+
+function containerState(id: string): string {
+  return containers.value.find((item) => item.id === id)?.state ?? ''
+}
+
+async function settleContainerState(id: string, action: DockerContainerAction): Promise<void> {
+  const expected = ACTION_EXPECTED_STATES[action]
+  if (expected.length === 0) return
+  const matches = (): boolean => expected.includes(containerState(id).toLowerCase())
+  for (const delay of [200, 400, 700, 1000]) {
+    if (matches()) return
+    await new Promise<void>((resolve) => window.setTimeout(resolve, delay))
+    await loadContainers(true)
+    if (matches()) return
+  }
+}
+
 async function runAction(container: DockerContainer, action: DockerContainerAction): Promise<void> {
   if (busyId.value) return
   busyId.value = container.id
@@ -934,7 +961,9 @@ async function runAction(container: DockerContainer, action: DockerContainerActi
   try {
     await props.gateway.containerAction(props.sessionId, container.id, action, false)
 
+    settlingId.value = container.id
     await loadContainers()
+    await settleContainerState(container.id, action)
   } catch (cause) {
     if (isNotEnabled(cause)) {
       showEnableCard()
@@ -944,6 +973,7 @@ async function runAction(container: DockerContainer, action: DockerContainerActi
   } finally {
     busyId.value = ''
     busyAction.value = ''
+    settlingId.value = ''
   }
 }
 
@@ -1606,6 +1636,7 @@ onBeforeUnmount(() => {
                     :key="container.id"
                     :container="container"
                     :busy="busyId === container.id || busyId === group.id"
+                    :pending="busyId === container.id || settlingId === container.id"
                     @action="(action) => runAction(container, action)"
                     @detail="detailTarget = container"
                     @logs="openLogs(container)"
@@ -1646,6 +1677,7 @@ onBeforeUnmount(() => {
                   :key="container.id"
                   :container="container"
                   :busy="busyId === container.id"
+                  :pending="busyId === container.id || settlingId === container.id"
                   @action="(action) => runAction(container, action)"
                   @detail="detailTarget = container"
                   @logs="openLogs(container)"
