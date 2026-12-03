@@ -23,6 +23,8 @@ const (
 
 	dockerComposePullMaxDuration = 10 * time.Minute
 
+	dockerPruneMaxDuration = 30 * time.Minute
+
 	dockerUnavailableExitCode = 127
 
 	dockerArgumentCountLimit = 128
@@ -52,6 +54,29 @@ func (e *DockerCommandError) Error() string {
 	return fmt.Sprintf("remote docker command failed with exit status %d", e.ExitCode)
 }
 
+func dockerCommandTimeout(args []string) time.Duration {
+	if isDockerPruneArgs(args) {
+		return dockerPruneMaxDuration
+	}
+	if len(args) >= 8 && args[0] == "compose" && args[1] == "--project-directory" &&
+		slices.Equal(args[len(args)-4:len(args)-1], []string{"pull", "--policy", "always"}) {
+		return dockerComposePullMaxDuration
+	}
+	return dockerCommandMaxDuration
+}
+
+func isDockerPruneArgs(args []string) bool {
+	if len(args) < 2 || args[1] != "prune" {
+		return false
+	}
+	switch args[0] {
+	case "image", "container", "volume", "network", "builder":
+		return true
+	default:
+		return false
+	}
+}
+
 func (c *Connection) RunDockerCommand(ctx context.Context, args []string) ([]byte, int, error) {
 	if ctx == nil {
 		return nil, -1, errors.New("docker command context is nil")
@@ -67,12 +92,7 @@ func (c *Connection) RunDockerCommand(ctx context.Context, args []string) ([]byt
 		return nil, -1, errors.New("SSH connection is not ready")
 	}
 	command := buildDockerCommand(args)
-	timeout := dockerCommandMaxDuration
-	if len(args) >= 8 && args[0] == "compose" && args[1] == "--project-directory" &&
-		slices.Equal(args[len(args)-4:len(args)-1], []string{"pull", "--policy", "always"}) {
-		timeout = dockerComposePullMaxDuration
-	}
-	commandCtx, cancel := context.WithTimeout(ctx, timeout)
+	commandCtx, cancel := context.WithTimeout(ctx, dockerCommandTimeout(args))
 	defer cancel()
 
 	session, err := openCommandChannel(commandCtx, c.client)

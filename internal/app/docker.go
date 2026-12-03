@@ -19,9 +19,9 @@ const (
 
 	dockerQueryTimeout = 20 * time.Second
 
-	dockerPruneTimeout = 30 * time.Second
+	dockerPruneTimeout = 5 * time.Minute
 
-	dockerPruneCacheTimeout = 3 * time.Minute
+	dockerPruneCacheTimeout = 25 * time.Minute
 
 	dockerComposeTimeout = 110 * time.Second
 

@@ -494,7 +494,8 @@ export const shellUiFr: Record<string, string> = {
   'shell.docker.diskRelease': 'Libérer',
   'shell.docker.diskReleaseTitle': 'Libérer de l’espace disque',
   'shell.docker.diskReleaseMessage': 'Libère l’espace récupérable dans « {type} » (environ {size}).',
-  'shell.docker.diskReleaseWarning': 'Cette action est irréversible, les données sont supprimées immédiatement.',
+  'shell.docker.diskReleaseWarning':
+    'Cette action est irréversible. Les données sont supprimées immédiatement. Cela peut prendre quelques minutes si le volume est important.',
   'shell.docker.diskReleaseDone': '{count} élément(s) libéré(s)',
   'shell.docker.diskReleaseEmpty': 'Rien à libérer',
   'shell.docker.diskReleaseDoneUnknown': 'Nettoyage terminé',

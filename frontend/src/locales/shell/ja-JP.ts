@@ -478,7 +478,8 @@ export const shellUiJa: Record<string, string> = {
   'shell.docker.diskRelease': '解放',
   'shell.docker.diskReleaseTitle': 'ディスク容量を解放',
   'shell.docker.diskReleaseMessage': '「{type}」から解放できる容量（約 {size}）を削除します。',
-  'shell.docker.diskReleaseWarning': 'この操作は元に戻せません。データはすぐに削除されます。',
+  'shell.docker.diskReleaseWarning':
+    'この操作は取り消せません。データは直ちに削除されます。量が多いと数分かかることがあります。',
   'shell.docker.diskReleaseDone': '{count} 件を解放しました',
   'shell.docker.diskReleaseEmpty': '解放できるものはありません',
   'shell.docker.diskReleaseDoneUnknown': 'クリーンアップが完了しました',

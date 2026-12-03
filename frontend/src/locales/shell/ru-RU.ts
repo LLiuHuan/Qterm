@@ -486,7 +486,8 @@ export const shellUiRu: Record<string, string> = {
   'shell.docker.diskRelease': 'Освободить',
   'shell.docker.diskReleaseTitle': 'Освободить место на диске',
   'shell.docker.diskReleaseMessage': 'Освобождает то, что можно вернуть из «{type}» (около {size}).',
-  'shell.docker.diskReleaseWarning': 'Действие необратимо: данные удаляются сразу.',
+  'shell.docker.diskReleaseWarning':
+    'Действие необратимо. Данные удаляются сразу. При большом объёме это может занять несколько минут.',
   'shell.docker.diskReleaseDone': 'Освобождено: {count}',
   'shell.docker.diskReleaseEmpty': 'Освобождать нечего',
   'shell.docker.diskReleaseDoneUnknown': 'Очистка завершена',

@@ -469,7 +469,8 @@ export const shellUiKo: Record<string, string> = {
   'shell.docker.diskRelease': '해제',
   'shell.docker.diskReleaseTitle': '디스크 공간 확보',
   'shell.docker.diskReleaseMessage': '“{type}”에서 확보할 수 있는 공간(약 {size})을 정리합니다.',
-  'shell.docker.diskReleaseWarning': '이 작업은 되돌릴 수 없으며 데이터가 즉시 삭제됩니다.',
+  'shell.docker.diskReleaseWarning':
+    '이 작업은 되돌릴 수 없으며 데이터가 즉시 삭제됩니다. 양이 많으면 몇 분 걸릴 수 있습니다.',
   'shell.docker.diskReleaseDone': '{count}개 정리됨',
   'shell.docker.diskReleaseEmpty': '정리할 항목이 없습니다',
   'shell.docker.diskReleaseDoneUnknown': '정리가 완료되었습니다',

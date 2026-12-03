@@ -483,7 +483,8 @@ export const shellUiEn: Record<string, string> = {
   'shell.docker.diskRelease': 'Release',
   'shell.docker.diskReleaseTitle': 'Release disk space',
   'shell.docker.diskReleaseMessage': 'Releases what can be reclaimed from “{type}” (about {size}).',
-  'shell.docker.diskReleaseWarning': 'This cannot be undone. The data is deleted immediately.',
+  'shell.docker.diskReleaseWarning':
+    'This cannot be undone. The data is deleted immediately. It can take a few minutes when there is a lot to remove.',
   'shell.docker.diskReleaseDone': 'Released {count} items',
   'shell.docker.diskReleaseEmpty': 'Nothing to release',
   'shell.docker.diskReleaseDoneUnknown': 'Cleanup finished',

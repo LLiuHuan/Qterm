@@ -456,7 +456,7 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.docker.diskRelease': '釋放',
   'shell.docker.diskReleaseTitle': '釋放磁碟空間',
   'shell.docker.diskReleaseMessage': '將清理「{type}」中可釋放的空間（約 {size}）。',
-  'shell.docker.diskReleaseWarning': '此操作無法復原，相關資料會被直接刪除。',
+  'shell.docker.diskReleaseWarning': '該操作不可恢復，相關資料會被直接刪除。資料量大時可能要等幾分鐘。',
   'shell.docker.diskReleaseDone': '已釋放 {count} 項',
   'shell.docker.diskReleaseEmpty': '沒有可釋放的內容',
   'shell.docker.diskReleaseDoneUnknown': '已清理完成',
