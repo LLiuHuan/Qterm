@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -47,7 +48,13 @@ func (s *Service) launchReplacer(ctx context.Context, stagedPath, executable str
 }
 
 func relaunchExecutable(executable string) {
-	command := exec.Command("explorer.exe", executable)
+	script := fmt.Sprintf(`ping -n 5 127.0.0.1 >nul & start "" "%s"`, executable)
+	command := exec.Command("cmd.exe", "/c", script)
+
+	command.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP,
+	}
 	if err := command.Start(); err != nil {
 		return
 	}
