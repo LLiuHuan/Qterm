@@ -96,7 +96,8 @@ function afterClearAnchor(text: string): string {
     clearAnchor = ''
     return text
   }
-  return text.slice(index + clearAnchor.length).replace(/^\r?\n/, '')
+  const remaining = text.slice(index + clearAnchor.length).replace(/^\r?\n/, '')
+  return remaining.trim() ? remaining : ''
 }
 
 async function load(): Promise<void> {
@@ -185,7 +186,7 @@ async function copyLogs(): Promise<void> {
 }
 
 function clearLogs(): void {
-  const lines = logs.value.split('\n')
+  const lines = logs.value.replace(/(?:\r?\n)+$/, '').split('\n')
   clearAnchor = logs.value.trim() === '' ? '' : (lines.at(-1) ?? '')
   logs.value = ''
   error.value = ''

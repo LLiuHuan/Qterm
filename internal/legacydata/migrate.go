@@ -2,6 +2,8 @@ package legacydata
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"changeme/internal/security"
@@ -29,6 +32,8 @@ type Manifest struct {
 	Skipped []string `json:"skipped,omitempty"`
 
 	Sizes map[string]int64 `json:"sizes,omitempty"`
+
+	Hashes map[string]string `json:"hashes,omitempty"`
 }
 
 func Stage(ctx context.Context, options Options, legacyKey func(context.Context, string) ([]byte, error)) (Manifest, error) {
@@ -59,6 +64,7 @@ func Stage(ctx context.Context, options Options, legacyKey func(context.Context,
 		Source:    detection.Root,
 		CreatedAt: options.now().UTC().Format(time.RFC3339),
 		Sizes:     make(map[string]int64, len(applyOrder)),
+		Hashes:    make(map[string]string, len(applyOrder)),
 	}
 	if err := copyTree(destination, detection.Root, "", &manifest, options); err != nil {
 		return Manifest{}, err
@@ -69,6 +75,9 @@ func Stage(ctx context.Context, options Options, legacyKey func(context.Context,
 		case keyErr == nil && len(dek) > 0:
 			if writeErr := writeStagedKey(destination, dek); writeErr != nil {
 				return Manifest{}, writeErr
+			}
+			if err := recordStagedFile(&manifest, destination, filepath.Join("security", LegacyKeyEncodedFileName)); err != nil {
+				return Manifest{}, err
 			}
 			manifest.KeyImported = true
 		case keyErr == nil:
@@ -145,24 +154,30 @@ func copyTree(destination, source, relative string, manifest *Manifest, options 
 
 			continue
 		}
-		copied, copyErr := copyFile(target, filepath.Join(source, childRelative), info.Mode().Perm())
+		if isIgnorableAppleDouble(entry, filepath.Join(source, childRelative)) {
+
+			continue
+		}
+		copied, digest, copyErr := copyFile(target, filepath.Join(source, childRelative), info.Mode().Perm())
 		if copyErr != nil {
 			return copyErr
 		}
 		manifest.Files++
 		manifest.Bytes += copied
-		manifest.Sizes[filepath.ToSlash(childRelative)] = copied
+		relativePath := filepath.ToSlash(childRelative)
+		manifest.Sizes[relativePath] = copied
+		manifest.Hashes[relativePath] = digest
 	}
 	return nil
 }
 
-func copyFile(target, source string, mode os.FileMode) (int64, error) {
+func copyFile(target, source string, mode os.FileMode) (int64, string, error) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-		return 0, fmt.Errorf("create directory for %s: %w", target, err)
+		return 0, "", fmt.Errorf("create directory for %s: %w", target, err)
 	}
 	from, err := os.Open(source)
 	if err != nil {
-		return 0, fmt.Errorf("open %s: %w", source, err)
+		return 0, "", fmt.Errorf("open %s: %w", source, err)
 	}
 	defer from.Close()
 
@@ -172,21 +187,61 @@ func copyFile(target, source string, mode os.FileMode) (int64, error) {
 	}
 	to, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, permissions)
 	if err != nil {
-		return 0, fmt.Errorf("create %s: %w", target, err)
+		return 0, "", fmt.Errorf("create %s: %w", target, err)
 	}
-	written, copyErr := io.Copy(to, from)
+	digest := sha256.New()
+	written, copyErr := io.Copy(io.MultiWriter(to, digest), from)
 	syncErr := to.Sync()
 	closeErr := to.Close()
 	if copyErr != nil {
-		return 0, fmt.Errorf("copy %s -> %s: %w", source, target, copyErr)
+		return 0, "", fmt.Errorf("copy %s -> %s: %w", source, target, copyErr)
 	}
 	if syncErr != nil {
-		return 0, fmt.Errorf("sync %s: %w", target, syncErr)
+		return 0, "", fmt.Errorf("sync %s: %w", target, syncErr)
 	}
 	if closeErr != nil {
-		return 0, fmt.Errorf("close %s: %w", target, closeErr)
+		return 0, "", fmt.Errorf("close %s: %w", target, closeErr)
 	}
-	return written, nil
+	return written, hex.EncodeToString(digest.Sum(nil)), nil
+}
+
+func recordStagedFile(manifest *Manifest, destination, relative string) error {
+	path := filepath.Join(destination, filepath.FromSlash(relative))
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("stat staged file %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("staged file %s is not regular", path)
+	}
+	digest, err := hashRegularFile(path)
+	if err != nil {
+		return fmt.Errorf("hash staged file %s: %w", path, err)
+	}
+	key := filepath.ToSlash(relative)
+	manifest.Sizes[key] = info.Size()
+	manifest.Hashes[key] = digest
+	return nil
+}
+
+func hashRegularFile(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", path)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 var applyOrder = []string{
@@ -205,14 +260,10 @@ func ApplyPending(options Options) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	targetDatabase := filepath.Join(options.DataRoot, "qterm.db")
-	if existing, statErr := options.stat()(targetDatabase); statErr == nil {
-
-		if !stagedAlreadyApplied(manifest, existing) {
-			return nil, ErrTargetNotEmpty
-		}
+	if err := preflightStaged(manifest, data, options.DataRoot); err != nil {
+		return nil, err
 	}
-	moved, moveErr := moveStaged(data, options.DataRoot)
+	moved, moveErr := moveStaged(data, options.DataRoot, manifest)
 	if moveErr != nil {
 		return nil, moveErr
 	}
@@ -248,21 +299,235 @@ func readManifest(staging string) (Manifest, error) {
 	return manifest, nil
 }
 
-func stagedAlreadyApplied(manifest Manifest, target os.FileInfo) bool {
-	expected, ok := manifest.Sizes["qterm.db"]
-	if !ok {
-		return false
+func preflightStaged(manifest Manifest, data, dataRoot string) error {
+	if len(manifest.Hashes) == 0 {
+		if _, err := os.Lstat(filepath.Join(dataRoot, "qterm.db")); err == nil {
+			return fmt.Errorf("%w: %s", ErrTargetNotEmpty, filepath.Join(dataRoot, "qterm.db"))
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("stat target database: %w", err)
+		}
+		return preflightLegacyFiles(data, dataRoot)
 	}
-	return target.Size() == expected
+	if err := preflightManagedTargets(manifest, dataRoot); err != nil {
+		return err
+	}
+
+	actual, err := stagedFiles(data)
+	if err != nil {
+		return err
+	}
+	for relative := range actual {
+		if _, ok := manifest.Hashes[relative]; !ok {
+			return fmt.Errorf("%w: unexpected staged file %s", ErrTargetNotEmpty, relative)
+		}
+	}
+	for relative, expected := range manifest.Hashes {
+		clean, err := cleanRelativePath(relative)
+		if err != nil {
+			return err
+		}
+		source := filepath.Join(data, clean)
+		target := filepath.Join(dataRoot, clean)
+		sourceInfo, sourceErr := os.Lstat(source)
+		targetInfo, targetErr := os.Lstat(target)
+		switch {
+		case sourceErr == nil:
+			if !sourceInfo.Mode().IsRegular() {
+				return fmt.Errorf("%w: staged file %s is not regular", ErrTargetNotEmpty, relative)
+			}
+			actualDigest, hashErr := hashRegularFile(source)
+			if hashErr != nil {
+				return fmt.Errorf("hash staged file %s: %w", source, hashErr)
+			}
+			if actualDigest != expected {
+				return fmt.Errorf("%w: staged file %s changed", ErrTargetNotEmpty, relative)
+			}
+			if targetErr == nil {
+				if err := verifyTargetFile(target, targetInfo, expected); err != nil {
+					return err
+				}
+			} else if !errors.Is(targetErr, os.ErrNotExist) {
+				return fmt.Errorf("stat target file %s: %w", target, targetErr)
+			}
+		case errors.Is(sourceErr, os.ErrNotExist):
+
+			if targetErr != nil {
+				if errors.Is(targetErr, os.ErrNotExist) {
+					return fmt.Errorf("%w: staged file %s is missing", ErrTargetNotEmpty, relative)
+				}
+				return fmt.Errorf("stat target file %s: %w", target, targetErr)
+			}
+			if err := verifyTargetFile(target, targetInfo, expected); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("stat staged file %s: %w", source, sourceErr)
+		}
+	}
+	return nil
 }
 
-func moveStaged(data, dataRoot string) (int, error) {
+func preflightManagedTargets(manifest Manifest, dataRoot string) error {
+	for _, relative := range append([]string{filepath.Join("security", LegacyKeyEncodedFileName)}, applyOrder...) {
+		target := filepath.Join(dataRoot, relative)
+		if _, err := os.Lstat(target); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return fmt.Errorf("stat target file %s: %w", target, err)
+		}
+		expected, ok := manifest.Hashes[filepath.ToSlash(relative)]
+		if !ok || expected == "" {
+			return fmt.Errorf("%w: target %s is outside staged manifest", ErrTargetNotEmpty, target)
+		}
+	}
+	return nil
+}
+
+func preflightLegacyFiles(data, dataRoot string) error {
+	if err := preflightLegacyTarget(dataRoot); err != nil {
+		return err
+	}
+	files, err := stagedFiles(data)
+	if err != nil {
+		return err
+	}
+	for relative := range files {
+		target := filepath.Join(dataRoot, filepath.FromSlash(relative))
+		if _, err := os.Lstat(target); err == nil {
+			return fmt.Errorf("%w: %s", ErrTargetNotEmpty, target)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("stat target file %s: %w", target, err)
+		}
+	}
+	return nil
+}
+
+func preflightLegacyTarget(dataRoot string) error {
+	staging := stagingPath(dataRoot)
+	walkErr := filepath.WalkDir(dataRoot, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == dataRoot {
+			return nil
+		}
+		if path == staging {
+			return filepath.SkipDir
+		}
+
+		if isIgnorableAppleDouble(entry, path) {
+			return nil
+		}
+		relative, relErr := filepath.Rel(dataRoot, path)
+		if relErr != nil {
+			return relErr
+		}
+		if skipTopLevel[relative] || shouldSkip(relative, entry.IsDir()) {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		return fmt.Errorf("%w: target already contains %s", ErrTargetNotEmpty, path)
+	})
+	if walkErr != nil {
+		return fmt.Errorf("scan target data root: %w", walkErr)
+	}
+	return nil
+}
+
+func isAppleDoubleMetadata(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	var header [8]byte
+	_, readErr := io.ReadFull(file, header[:])
+	closeErr := file.Close()
+	return readErr == nil && closeErr == nil && header == [8]byte{0, 5, 22, 7, 0, 2, 0, 0}
+}
+
+func isIgnorableAppleDouble(entry os.DirEntry, path string) bool {
+	if entry.IsDir() || !strings.HasPrefix(entry.Name(), "._") {
+		return false
+	}
+	return isAppleDoubleMetadata(path)
+}
+
+func stagedFiles(data string) (map[string]struct{}, error) {
+	files := make(map[string]struct{})
+	walkErr := filepath.WalkDir(data, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if isIgnorableAppleDouble(entry, path) {
+
+			return nil
+		}
+		relative, relErr := filepath.Rel(data, path)
+		if relErr != nil {
+			return relErr
+		}
+		clean, cleanErr := cleanRelativePath(filepath.ToSlash(relative))
+		if cleanErr != nil {
+			return cleanErr
+		}
+		info, infoErr := os.Lstat(path)
+		if infoErr != nil {
+			return infoErr
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%w: staged file %s is not regular", ErrTargetNotEmpty, relative)
+		}
+		files[filepath.ToSlash(clean)] = struct{}{}
+		return nil
+	})
+	if walkErr != nil {
+		return nil, fmt.Errorf("scan staging directory: %w", walkErr)
+	}
+	return files, nil
+}
+
+func cleanRelativePath(relative string) (string, error) {
+	path := filepath.Clean(filepath.FromSlash(relative))
+	if path == "." || filepath.IsAbs(path) || path == ".." || strings.HasPrefix(path, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%w: invalid staged path %q", ErrTargetNotEmpty, relative)
+	}
+	return path, nil
+}
+
+func verifyTargetFile(path string, info os.FileInfo, expected string) error {
+	if info == nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: target %s is not a regular file", ErrTargetNotEmpty, path)
+	}
+	actual, err := hashRegularFile(path)
+	if err != nil {
+		return fmt.Errorf("hash target file %s: %w", path, err)
+	}
+	if actual != expected {
+		return fmt.Errorf("%w: target file %s does not match staged data", ErrTargetNotEmpty, path)
+	}
+	return nil
+}
+
+func moveStaged(data, dataRoot string, manifest Manifest) (int, error) {
 	var files []string
 	walkErr := filepath.WalkDir(data, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
+			return nil
+		}
+		if isIgnorableAppleDouble(entry, path) {
+
 			return nil
 		}
 		relative, relErr := filepath.Rel(data, path)
@@ -294,26 +559,107 @@ func moveStaged(data, dataRoot string) (int, error) {
 	for _, relative := range files {
 		source := filepath.Join(data, relative)
 		target := filepath.Join(dataRoot, relative)
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		if err := ensureTargetParent(dataRoot, relative); err != nil {
 			return moved, fmt.Errorf("create directory for %s: %w", target, err)
 		}
-		if targetInfo, statErr := os.Lstat(target); statErr == nil {
-
-			sourceInfo, sourceErr := os.Lstat(source)
-			if sourceErr == nil && targetInfo.Size() == sourceInfo.Size() {
-				_ = os.Remove(source)
-				continue
-			}
-			return moved, fmt.Errorf("%w: %s", ErrTargetNotEmpty, target)
+		expected := manifest.Hashes[filepath.ToSlash(relative)]
+		sourceInfo, sourceErr := os.Lstat(source)
+		if errors.Is(sourceErr, os.ErrNotExist) {
+			continue
 		}
-		if err := os.Rename(source, target); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+		if sourceErr != nil {
+			return moved, fmt.Errorf("stat staged file %s: %w", source, sourceErr)
+		}
+		if !sourceInfo.Mode().IsRegular() {
+			return moved, fmt.Errorf("%w: staged file %s is not regular", ErrTargetNotEmpty, source)
+		}
+		if expected != "" {
+			actual, hashErr := hashRegularFile(source)
+			if hashErr != nil {
+				return moved, fmt.Errorf("hash staged file %s: %w", source, hashErr)
+			}
+			if actual != expected {
+				return moved, fmt.Errorf("%w: staged file %s changed", ErrTargetNotEmpty, source)
+			}
+		}
+		if targetInfo, statErr := os.Lstat(target); statErr == nil {
+			if expected == "" {
+				return moved, fmt.Errorf("%w: %s", ErrTargetNotEmpty, target)
+			}
+			if err := verifyTargetFile(target, targetInfo, expected); err != nil {
+				return moved, err
+			}
+			if err := os.Remove(source); err != nil {
+				return moved, fmt.Errorf("remove duplicate staged file %s: %w", source, err)
+			}
+			continue
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return moved, fmt.Errorf("stat target file %s: %w", target, statErr)
+		}
 
+		moveErr := renameNoReplace(source, target)
+		if errors.Is(moveErr, errors.ErrUnsupported) {
+			moveErr = copyStagedNoReplace(source, target, expected)
+		}
+		if err := moveErr; err != nil {
+			if errors.Is(err, os.ErrExist) {
+				if expected == "" {
+					return moved, fmt.Errorf("%w: %s", ErrTargetNotEmpty, target)
+				}
+				info, statErr := os.Lstat(target)
+				if statErr != nil {
+					return moved, fmt.Errorf("stat target file %s: %w", target, statErr)
+				}
+				if verifyErr := verifyTargetFile(target, info, expected); verifyErr != nil {
+					return moved, verifyErr
+				}
+				if removeErr := os.Remove(source); removeErr != nil {
+					return moved, fmt.Errorf("remove duplicate staged file %s: %w", source, removeErr)
+				}
 				continue
 			}
-			return moved, fmt.Errorf("move %s -> %s: %w", source, target, err)
+			return moved, fmt.Errorf("move staged file %s -> %s: %w", source, target, err)
 		}
 		moved++
 	}
 	return moved, nil
+}
+
+func ensureTargetParent(dataRoot, relative string) error {
+	rootInfo, err := os.Lstat(dataRoot)
+	if err != nil {
+		return err
+	}
+	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%w: data root is not a real directory", ErrTargetNotEmpty)
+	}
+	parent := filepath.Dir(filepath.Join(dataRoot, relative))
+	relativeParent, err := filepath.Rel(dataRoot, parent)
+	if err != nil {
+		return err
+	}
+	if relativeParent == "." {
+		return nil
+	}
+	current := dataRoot
+	for _, part := range strings.Split(relativeParent, string(filepath.Separator)) {
+		if part == "" || part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, statErr := os.Lstat(current)
+		if errors.Is(statErr, os.ErrNotExist) {
+			if mkdirErr := os.Mkdir(current, 0o700); mkdirErr != nil && !errors.Is(mkdirErr, os.ErrExist) {
+				return mkdirErr
+			}
+			info, statErr = os.Lstat(current)
+		}
+		if statErr != nil {
+			return statErr
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: target parent %s is not a real directory", ErrTargetNotEmpty, current)
+		}
+	}
+	return nil
 }
