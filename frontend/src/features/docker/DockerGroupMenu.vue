@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { FileCode, LoaderCircle, Play, RotateCw, ScrollText, Square, SquareActivity, Trash2 } from '@lucide/vue'
+import {
+  FileCode,
+  LoaderCircle,
+  Play,
+  RefreshCw,
+  RotateCw,
+  ScrollText,
+  Square,
+  SquareActivity,
+  Trash2,
+} from '@lucide/vue'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '../../components/common/overlay-controls'
 import type { DockerComposeAction } from '../../services/docker'
 import { useI18n } from '@/locales'
@@ -16,6 +26,7 @@ const emit = defineEmits<{
   start: []
   stop: []
   restart: []
+  updates: []
   logs: []
   stats: []
   compose: []
@@ -47,6 +58,10 @@ function runningAction(action: DockerComposeAction): boolean {
       <LoaderCircle v-if="runningAction('restart')" :size="14" class="animate-spin" aria-hidden="true" />
       <RotateCw v-else :size="14" aria-hidden="true" />
       {{ t('shell.docker.restartGroup') }}
+    </ContextMenuItem>
+    <ContextMenuItem :disabled="props.busy" @select="emit('updates')">
+      <RefreshCw :size="14" aria-hidden="true" />
+      {{ t('shell.docker.composeUpdates.check') }}
     </ContextMenuItem>
 
     <ContextMenuItem :disabled="props.busy" @select="emit('logs')">

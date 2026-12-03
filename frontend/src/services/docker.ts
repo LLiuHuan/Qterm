@@ -107,6 +107,14 @@ export type DockerContainerAction = 'start' | 'stop' | 'restart' | 'remove'
 
 export type DockerComposeAction = 'up' | 'stop' | 'restart' | 'down'
 
+export type DockerComposeUpdateStatus = 'current' | 'available' | 'pending' | 'unknown' | 'pinned' | 'build'
+
+export interface DockerComposeUpdate {
+  service: string
+  image: string
+  status: DockerComposeUpdateStatus
+}
+
 export interface DockerGateway {
   readonly persistent: boolean
 
@@ -132,6 +140,10 @@ export interface DockerGateway {
   openComposeStats(sessionId: string, containerId: string): Promise<void>
 
   composeAction(sessionId: string, containerId: string, action: DockerComposeAction): Promise<void>
+
+  checkComposeUpdates?(sessionId: string, containerId: string): Promise<DockerComposeUpdate[]>
+
+  applyComposeUpdate?(sessionId: string, containerId: string, service: string, expectedImage: string): Promise<void>
 
   composeFilePath(sessionId: string, containerId: string): Promise<string>
 
@@ -254,6 +266,22 @@ class WailsDockerGateway implements DockerGateway {
   async composeAction(sessionId: string, containerId: string, action: DockerComposeAction): Promise<void> {
     const { DockerComposeAction } = await import('../../bindings/changeme/internal/app/service')
     await DockerComposeAction(sessionId, containerId, action)
+  }
+
+  async checkComposeUpdates(sessionId: string, containerId: string): Promise<DockerComposeUpdate[]> {
+    const { DockerCheckComposeUpdates } = await import('../../bindings/changeme/internal/app/service')
+
+    return ((await DockerCheckComposeUpdates(sessionId, containerId)) ?? []) as DockerComposeUpdate[]
+  }
+
+  async applyComposeUpdate(
+    sessionId: string,
+    containerId: string,
+    service: string,
+    expectedImage: string,
+  ): Promise<void> {
+    const { DockerApplyComposeUpdate } = await import('../../bindings/changeme/internal/app/service')
+    await DockerApplyComposeUpdate(sessionId, containerId, service, expectedImage)
   }
 
   async composeFilePath(sessionId: string, containerId: string): Promise<string> {

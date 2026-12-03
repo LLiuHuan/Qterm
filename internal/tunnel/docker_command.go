@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +20,8 @@ const (
 	dockerCommandStderrLimit = 4 * 1024
 
 	dockerCommandMaxDuration = 2 * time.Minute
+
+	dockerComposePullMaxDuration = 10 * time.Minute
 
 	dockerUnavailableExitCode = 127
 
@@ -64,7 +67,12 @@ func (c *Connection) RunDockerCommand(ctx context.Context, args []string) ([]byt
 		return nil, -1, errors.New("SSH connection is not ready")
 	}
 	command := buildDockerCommand(args)
-	commandCtx, cancel := context.WithTimeout(ctx, dockerCommandMaxDuration)
+	timeout := dockerCommandMaxDuration
+	if len(args) >= 8 && args[0] == "compose" && args[1] == "--project-directory" &&
+		slices.Equal(args[len(args)-4:len(args)-1], []string{"pull", "--policy", "always"}) {
+		timeout = dockerComposePullMaxDuration
+	}
+	commandCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	session, err := openCommandChannel(commandCtx, c.client)
@@ -128,6 +136,7 @@ func validateDockerArguments(args []string) error {
 var dockerAllowedSubcommands = map[string]struct{}{
 	"version": {},
 	"compose": {},
+	"buildx":  {},
 	"ps":      {},
 	"inspect": {},
 	"logs":    {},
@@ -158,6 +167,8 @@ const (
 )
 
 var dockerComposeProjectRegexp = regexp.MustCompile(dockerComposeProjectPattern)
+
+var dockerComposeServiceRegexp = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 var dockerVolumeNameRegexp = regexp.MustCompile(dockerVolumeNamePattern)
 
@@ -240,7 +251,17 @@ var dockerArgumentRules = []dockerArgumentRule{
 
 func validateDockerArgumentFamilies(args []string) error {
 	switch args[0] {
+	case "buildx":
+
+		if len(args) == 6 && slices.Equal(args[:5], []string{"buildx", "imagetools", "inspect", "--format", "{{json .Manifest}}"}) &&
+			dockerImageRefValid(args[5]) {
+			return nil
+		}
+		return ErrInvalidDockerArguments
 	case "image", "volume", "compose", "network", "rmi":
+		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
+			return validateDockerComposeUpdate(args)
+		}
 		for _, rule := range dockerArgumentRules {
 			if matchesDockerArgumentRule(rule, args) {
 				return nil
@@ -250,6 +271,37 @@ func validateDockerArgumentFamilies(args []string) error {
 	default:
 		return nil
 	}
+}
+
+func validateDockerComposeUpdate(args []string) error {
+	if len(args) < 8 || !strings.HasPrefix(args[2], "/") || args[3] != "-p" ||
+		!dockerComposeProjectRegexp.MatchString(args[4]) || args[5] != "-f" {
+		return ErrInvalidDockerArguments
+	}
+	index := 5
+	for index+1 < len(args) && args[index] == "-f" && strings.HasPrefix(args[index+1], "/") {
+		index += 2
+	}
+	if index == 5 {
+		return ErrInvalidDockerArguments
+	}
+	for index+1 < len(args) && args[index] == "--env-file" && strings.HasPrefix(args[index+1], "/") {
+		index += 2
+	}
+	tail := args[index:]
+	if slices.Equal(tail, []string{"config", "--format", "json"}) ||
+		slices.Equal(tail, []string{"--profile", "*", "config", "--format", "json"}) {
+		return nil
+	}
+	if len(tail) == 0 || !dockerComposeServiceRegexp.MatchString(tail[len(tail)-1]) {
+		return ErrInvalidDockerArguments
+	}
+	command := tail[:len(tail)-1]
+	if slices.Equal(command, []string{"pull", "--policy", "always"}) ||
+		slices.Equal(command, []string{"up", "-d", "--no-deps", "--no-build", "--pull", "never"}) {
+		return nil
+	}
+	return ErrInvalidDockerArguments
 }
 
 func matchesDockerArgumentRule(rule dockerArgumentRule, args []string) bool {

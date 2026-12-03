@@ -24,6 +24,7 @@ import QtermLoadMore from '../../components/common/layout/QtermLoadMore.vue'
 import DeleteConfirmDialog from '../../components/dialogs/DeleteConfirmDialog.vue'
 import DockerContainerMenu from './DockerContainerMenu.vue'
 import DockerGroupMenu from './DockerGroupMenu.vue'
+import DockerComposeUpdatesDialog from './DockerComposeUpdatesDialog.vue'
 import DockerContainerDetailDialog from './DockerContainerDetailDialog.vue'
 import DockerImageDetailDialog from './DockerImageDetailDialog.vue'
 import DockerNetworkDetailDialog from './DockerNetworkDetailDialog.vue'
@@ -40,6 +41,7 @@ import {
   isDanglingImage,
   type DockerContainer,
   type DockerComposeAction,
+  type DockerComposeUpdate,
   type DockerContainerAction,
   type DockerEnvironment,
   type DockerGateway,
@@ -113,6 +115,15 @@ const deleting = ref(false)
 const groupDeleteTarget = ref<DockerContainerGroup | null>(null)
 const groupDeleteError = ref('')
 const deletingGroup = ref(false)
+
+const composeUpdatesTarget = ref<{ id: string; name: string } | null>(null)
+const composeUpdates = ref<DockerComposeUpdate[]>([])
+const composeUpdatesLoading = ref(false)
+const composeUpdatesError = ref('')
+const composeApplyingService = ref('')
+let composeUpdatesSequence = 0
+const composeUpdatesOpen = computed(() => composeUpdatesTarget.value !== null)
+const composeUpdatesBusy = computed(() => composeUpdatesLoading.value || !!composeApplyingService.value)
 
 const imageTarget = ref<DockerImage | null>(null)
 const volumeTarget = ref<DockerVolume | null>(null)
@@ -342,6 +353,118 @@ function composeBusyAction(group: DockerContainerGroup): DockerComposeAction | '
   return action === 'up' || action === 'stop' || action === 'restart' || action === 'down' ? action : ''
 }
 
+function isCurrentComposeUpdatesRequest(sequence: number, sessionId: string, groupId: string): boolean {
+  return (
+    sequence === composeUpdatesSequence &&
+    props.sessionId === sessionId &&
+    composeUpdatesTarget.value?.id === groupId &&
+    composeUpdatesOpen.value
+  )
+}
+
+function currentComposeGroup(groupId: string): DockerContainerGroup | undefined {
+  return groups.value.find((group) => group.compose && group.id === groupId)
+}
+
+function closeComposeUpdates(): void {
+  composeUpdatesSequence += 1
+  composeUpdatesTarget.value = null
+  composeUpdates.value = []
+  composeUpdatesLoading.value = false
+  composeUpdatesError.value = ''
+  composeApplyingService.value = ''
+}
+
+async function checkComposeUpdates(force = false): Promise<void> {
+  const target = composeUpdatesTarget.value
+  if (!target || !props.sessionId || (!force && composeUpdatesLoading.value)) return
+
+  const sessionId = props.sessionId
+  const groupId = target.id
+  const anchor = currentComposeGroup(groupId)?.containers[0]
+  const sequence = ++composeUpdatesSequence
+  composeUpdatesLoading.value = true
+  composeUpdatesError.value = ''
+  try {
+    if (!props.gateway.checkComposeUpdates) {
+      composeUpdatesError.value = t('shell.docker.composeUpdates.unavailable')
+      return
+    }
+    if (!anchor) {
+      composeUpdatesError.value = t('shell.docker.actionFailed')
+      return
+    }
+    const next = await props.gateway.checkComposeUpdates(sessionId, anchor.id)
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    composeUpdates.value = next ?? []
+  } catch (cause) {
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (isNotEnabled(cause)) {
+      showEnableCard()
+      return
+    }
+    composeUpdatesError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+  } finally {
+    if (isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) composeUpdatesLoading.value = false
+  }
+}
+
+function openComposeUpdates(group: DockerContainerGroup): void {
+  if (busyId.value || composeUpdatesBusy.value) return
+  composeUpdatesTarget.value = { id: group.id, name: group.name }
+  composeUpdates.value = []
+  composeUpdatesError.value = ''
+  void checkComposeUpdates()
+}
+
+async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
+  const target = composeUpdatesTarget.value
+  if (!target || busyId.value || composeUpdatesBusy.value) return
+
+  const sessionId = props.sessionId
+  const groupId = target.id
+  const anchor = currentComposeGroup(groupId)?.containers[0]
+  if (!anchor || !props.gateway.applyComposeUpdate) {
+    composeUpdatesError.value = props.gateway.applyComposeUpdate
+      ? t('shell.docker.actionFailed')
+      : t('shell.docker.composeUpdates.unavailable')
+    return
+  }
+
+  const sequence = ++composeUpdatesSequence
+  composeApplyingService.value = update.service
+  composeUpdatesLoading.value = true
+  composeUpdatesError.value = ''
+  try {
+    await props.gateway.applyComposeUpdate(sessionId, anchor.id, update.service, update.image)
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+
+    await loadContainers()
+    if (props.sessionId !== sessionId || composeUpdatesTarget.value?.id !== groupId) return
+    await checkComposeUpdates(true)
+  } catch (cause) {
+    if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
+    if (isNotEnabled(cause)) {
+      showEnableCard()
+      return
+    }
+
+    const applyError = errorMessage(cause, t('shell.docker.actionFailed'))
+    composeUpdatesError.value = applyError
+    await loadContainers()
+    if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
+      await checkComposeUpdates(true)
+
+      if (composeUpdatesTarget.value?.id === groupId) composeUpdatesError.value = applyError
+    }
+  } finally {
+    if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
+      composeApplyingService.value = ''
+      composeUpdatesLoading.value = false
+    }
+  }
+}
+
 const NOT_ENABLED_KEY = 'docker.not_enabled'
 
 function isNotEnabled(cause: unknown): boolean {
@@ -366,6 +489,7 @@ function resetTabs(): void {
 }
 
 function showEnableCard(): void {
+  closeComposeUpdates()
   enabled.value = false
   environment.value = null
   error.value = ''
@@ -515,6 +639,7 @@ async function autoRefresh(): Promise<void> {
   if (
     !ready.value ||
     busyId.value ||
+    composeUpdatesBusy.value ||
     deleting.value ||
     deletingGroup.value ||
     removing.value ||
@@ -531,6 +656,7 @@ async function autoRefresh(): Promise<void> {
     volumeTarget.value ||
     networkTarget.value ||
     groupDeleteTarget.value ||
+    composeUpdatesOpen.value ||
     pruneMode.value ||
     pruneNetworksOpen.value
   ) {
@@ -572,6 +698,7 @@ watch(
   () => {
     activeTab.value = 'containers'
     actionError.value = ''
+    closeComposeUpdates()
     detailTarget.value = null
     deleteTarget.value = null
     imageTarget.value = null
@@ -1008,6 +1135,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopAutoRefresh()
+  closeComposeUpdates()
   observer?.disconnect()
   observer = undefined
 })
@@ -1171,11 +1299,12 @@ onBeforeUnmount(() => {
 
                   <DockerGroupMenu
                     :running="group.running > 0"
-                    :busy="!!busyId"
+                    :busy="!!busyId || composeUpdatesBusy"
                     :busy-action="composeBusyAction(group)"
                     @start="runComposeAction(group, 'up')"
                     @stop="runComposeAction(group, 'stop')"
                     @restart="runComposeAction(group, 'restart')"
+                    @updates="openComposeUpdates(group)"
                     @logs="openGroupLogs(group)"
                     @stats="openGroupStats(group)"
                     @compose="editComposeFile(group)"
@@ -1520,6 +1649,18 @@ onBeforeUnmount(() => {
         </template>
       </template>
     </ScrollArea>
+
+    <DockerComposeUpdatesDialog
+      :open="composeUpdatesOpen"
+      :project-name="composeUpdatesTarget?.name ?? ''"
+      :updates="composeUpdates"
+      :loading="composeUpdatesLoading"
+      :applying-service="composeApplyingService"
+      :error="composeUpdatesError"
+      @close="closeComposeUpdates"
+      @retry="checkComposeUpdates()"
+      @apply="applyComposeUpdate"
+    />
 
     <DockerContainerDetailDialog
       :open="!!detailTarget"
