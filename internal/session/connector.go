@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	xssh "golang.org/x/crypto/ssh"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
@@ -1624,14 +1625,31 @@ func (c *Connector) rememberAll(sessionID string, pending []*sshclient.HostKeyEr
 	c.pending[sessionID] = copied
 }
 
+func logConnectFailure(protocol string, sessionID string, record connectionFailure) {
+	attrs := []any{
+		"event", "session.connect.failed",
+		"protocol", protocol,
+		"session", sessionID,
+		"key", record.messageKey,
+	}
+	if record.detail != "" {
+		attrs = append(attrs, "detail", record.detail)
+	}
+	slog.Warn("session connection failed", attrs...)
+}
+
 func (c *Connector) rememberFailure(sessionID string, message string, cause ...error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	if sessionID == "" || message == "" {
+		return
+	}
 	record := connectionFailure{messageKey: message}
 	if len(cause) > 0 {
 		record.detail = describeFailureCause(cause[0])
 	}
+	c.mu.Lock()
 	c.failures[sessionID] = record
+	c.mu.Unlock()
+	logConnectFailure("ssh", sessionID, record)
 }
 
 func (c *Connector) Forget(sessionID string) {

@@ -451,6 +451,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.sessionMenu.closeAll': 'Закрыть все вкладки',
   'shell.session.localTitle': 'Локально',
   'shell.session.authRetryHint': 'Нажмите «Переподключиться», чтобы ввести пароль или ключ заново.',
+  'shell.session.reconnectAttempt': 'Попытка переподключения {count} не удалась',
   'shell.session.sshTitle': 'Сессия SSH',
   'shell.commandMenu.addSnippet': 'Быстрая команда',
   'shell.commandMenu.delete': 'Удалить',

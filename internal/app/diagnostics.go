@@ -4,6 +4,8 @@ import (
 	"changeme/internal/diagnostics"
 	"changeme/internal/errno"
 	"errors"
+	"log/slog"
+	"strings"
 )
 
 type DebugLogStatus struct {
@@ -77,4 +79,16 @@ func (s *Service) ExportDebugLog() (bool, error) {
 		return false, publicError(err)
 	}
 	return true, nil
+}
+
+func (s *Service) LogClientFailure(message string, detail string) {
+	message = strings.TrimSpace(message)
+	if message == "" {
+		return
+	}
+	attrs := []any{"event", "client.failure", "message", truncateRunes(message, 300)}
+	if detail = strings.TrimSpace(detail); detail != "" {
+		attrs = append(attrs, "detail", truncateRunes(detail, 600))
+	}
+	slog.Warn("前端操作失败", attrs...)
 }

@@ -851,6 +851,10 @@ export function LockCredentialVault(): $CancellablePromise<void> {
   return $Call.ByID(760453592)
 }
 
+export function LogClientFailure(message: string, detail: string): $CancellablePromise<void> {
+  return $Call.ByID(3275496419, message, detail)
+}
+
 export function MoveGroup(id: string, parentID: string): $CancellablePromise<void> {
   return $Call.ByID(635579154, id, parentID)
 }

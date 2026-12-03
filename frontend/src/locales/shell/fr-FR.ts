@@ -459,6 +459,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.sessionMenu.closeAll': 'Fermer tous les onglets',
   'shell.session.localTitle': 'Local',
   'shell.session.authRetryHint': 'Cliquez sur « Reconnecter » pour saisir à nouveau le mot de passe ou la clé.',
+  'shell.session.reconnectAttempt': 'Échec de la reconnexion n° {count}',
   'shell.session.sshTitle': 'Session SSH',
   'shell.commandMenu.addSnippet': 'Extrait de commande',
   'shell.commandMenu.delete': 'Supprimer',

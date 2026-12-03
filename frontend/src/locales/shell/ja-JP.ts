@@ -443,6 +443,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.sessionMenu.closeAll': 'すべてのタブを閉じる',
   'shell.session.localTitle': 'ローカル',
   'shell.session.authRetryHint': '「再接続」を押してパスワードまたは鍵を入力し直してください。',
+  'shell.session.reconnectAttempt': '再接続 {count} 回目に失敗しました',
   'shell.session.sshTitle': 'SSH セッション',
   'shell.commandMenu.addSnippet': 'クイックコマンド',
   'shell.commandMenu.delete': '削除',

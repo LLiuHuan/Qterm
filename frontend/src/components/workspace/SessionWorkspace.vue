@@ -1765,9 +1765,6 @@ function finishSplitResize(): void {
             </QtermButton>
           </div>
         </div>
-        <p v-if="props.sessionActionError" class="session-action-error whitespace-pre-line text-sm" role="alert">
-          {{ props.sessionActionError }}
-        </p>
       </section>
 
       <div v-show="rdpActive()" class="rdp-workspace-stage" :aria-label="t('shell.workspace.rdp')">

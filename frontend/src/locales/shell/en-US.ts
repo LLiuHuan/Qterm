@@ -448,6 +448,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.sessionMenu.closeAll': 'Close all tabs',
   'shell.session.localTitle': 'Local',
   'shell.session.authRetryHint': 'Click "Reconnect" to enter the password or key again.',
+  'shell.session.reconnectAttempt': 'Reconnect attempt {count} failed',
   'shell.session.sshTitle': 'SSH session',
   'shell.commandMenu.addSnippet': 'Snippet',
   'shell.commandMenu.delete': 'Delete',

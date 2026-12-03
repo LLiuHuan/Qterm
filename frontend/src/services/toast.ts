@@ -1,4 +1,5 @@
 import { ref, type Ref } from 'vue'
+import { logClientFailure } from './diagnostics'
 import { toast as sonnerToast } from 'vue-sonner'
 import type { ExternalToast } from 'vue-sonner'
 
@@ -155,7 +156,12 @@ export function dismissToast(id?: ToastHandle): void {
 
 export const toast = {
   success: (message: string, options?: ToastOptions) => show('success', message, options),
-  error: (message: string, options?: ToastOptions) => show('error', message, options),
+
+  error: (message: string, options?: ToastOptions) => {
+    const description = options?.description
+    logClientFailure(message, typeof description === 'string' ? description : undefined)
+    return show('error', message, options)
+  },
   warning: (message: string, options?: ToastOptions) => show('warning', message, options),
   info: (message: string, options?: ToastOptions) => show('info', message, options),
   loading: (message: string, options?: ToastOptions) => show('loading', message, options),

@@ -276,7 +276,7 @@ export function useSessionState(options: SessionStateOptions) {
       attachOpenedSession(opened, title || fallbackTitle, opened.session.hostId || '')
       return true
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.adoptSession'))
+      reportSessionFailure(sessionErrorMessage(error, t('shell.error.adoptSession')))
       return false
     }
   }
@@ -293,7 +293,7 @@ export function useSessionState(options: SessionStateOptions) {
       }
       return openSessionWithResult(host, opened, origin)
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.openSession'))
+      reportSessionFailure(sessionErrorMessage(error, t('shell.error.openSession')))
       return null
     }
   }
@@ -339,7 +339,7 @@ export function useSessionState(options: SessionStateOptions) {
       }
       return session
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.openSession'))
+      reportSessionFailure(sessionErrorMessage(error, t('shell.error.openSession')))
       return null
     }
   }
@@ -386,7 +386,7 @@ export function useSessionState(options: SessionStateOptions) {
       if (sessionGateway.persistent) scheduleSessionPoll(session.id, 0)
       return session
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.openLocal'))
+      reportSessionFailure(sessionErrorMessage(error, t('shell.error.openLocal')))
       return null
     }
   }
@@ -443,7 +443,7 @@ export function useSessionState(options: SessionStateOptions) {
           tab.state = previousState
           scheduleSessionPoll(sessionID)
         }
-        sessionActionError.value = sessionErrorMessage(error, t('shell.error.closeSession'))
+        reportSessionFailure(sessionErrorMessage(error, t('shell.error.closeSession')))
         return
       }
     }
@@ -514,7 +514,7 @@ export function useSessionState(options: SessionStateOptions) {
       session.state = 'failed'
       session.streamState = 'failed'
       session.error = sessionErrorMessage(error, t('shell.error.disconnect'))
-      sessionActionError.value = session.error
+      reportSessionFailure(session.error)
     }
   }
 
@@ -588,7 +588,7 @@ export function useSessionState(options: SessionStateOptions) {
       session.state = 'failed'
       session.streamState = 'failed'
       session.error = sessionErrorMessage(error, t('shell.error.reconnect'))
-      sessionActionError.value = session.error
+      reportSessionFailure(reconnectFailureMessage(session, session.error))
 
       if (authenticationRetry.value?.hostId === session.hostId) authenticationRetry.value = null
     } finally {
@@ -686,7 +686,7 @@ export function useSessionState(options: SessionStateOptions) {
           }
         } catch (error) {
           if (isCurrentSessionTab(tab, sessionID)) {
-            sessionActionError.value = sessionErrorMessage(error, t('shell.error.authenticationChallenge'))
+            reportSessionFailure(sessionErrorMessage(error, t('shell.error.authenticationChallenge')))
           }
         }
         scheduleSessionPoll(sessionID, 350)
@@ -722,8 +722,7 @@ export function useSessionState(options: SessionStateOptions) {
               retrying: true,
             }
             tab.error = message
-            sessionActionError.value = message
-            toast.error(message)
+            reportSessionFailure(message)
 
             void reconnectSession(sessionID)
             return
@@ -731,8 +730,7 @@ export function useSessionState(options: SessionStateOptions) {
           const ended = t('shell.authDialog.tooManyAttempts', { attempts: MAX_AUTH_ATTEMPTS })
           authenticationRetry.value = { hostId: tab.hostId, attempt, error: ended, exhausted: true, retrying: false }
           tab.error = `${ended} ${t('shell.session.authRetryHint')}`
-          sessionActionError.value = tab.error
-          toast.error(ended)
+          reportSessionFailure(tab.error)
         } else if (authenticationRetry.value?.hostId === tab.hostId && authenticationRetry.value.retrying) {
           authenticationRetry.value = null
         }
@@ -744,16 +742,10 @@ export function useSessionState(options: SessionStateOptions) {
           tab.autoReconnectSuppressed = true
           cancelAutoReconnect(tab)
           tab.error = appendSessionHint(tab.error, t('shell.session.authRetryHint'))
-          sessionActionError.value = tab.error
-          toast.error(tab.error)
+          reportSessionFailure(tab.error)
         }
-        if (
-          isCurrentSessionTab(tab, sessionID) &&
-          !isAuthenticationFailure(failureKey) &&
-          (tab.autoReconnectFailures ?? 0) === 0
-        ) {
-          sessionActionError.value = tab.error
-          toast.error(tab.error)
+        if (isCurrentSessionTab(tab, sessionID) && !isAuthenticationFailure(failureKey)) {
+          reportSessionFailure(reconnectFailureMessage(tab, tab.error))
         }
         if (recordsSessionHistory(tab.kind)) void finishSessionHistorySafely(sessionID, 'failed', tab.error)
         if (!isCurrentSessionTab(tab, sessionID)) return
@@ -788,6 +780,17 @@ export function useSessionState(options: SessionStateOptions) {
     } catch {}
     if (!detail) return title
     return t('shell.error.connectionFailedDetail', { title, detail })
+  }
+
+  function reportSessionFailure(message: string): void {
+    sessionActionError.value = message
+    toast.error(message, { id: 'session-failure' })
+  }
+
+  function reconnectFailureMessage(tab: SessionTab, base: string): string {
+    const attempt = tab.autoReconnectFailures ?? 0
+    if (attempt <= 0) return base
+    return `${base}\n${t('shell.session.reconnectAttempt', { count: attempt })}`
   }
 
   function appendSessionHint(message: string, hint: string): string {
@@ -903,7 +906,7 @@ export function useSessionState(options: SessionStateOptions) {
         pendingAuthentication.value = null
       scheduleSessionPoll(pending.sessionId, 0)
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.authenticationFailed'))
+      reportSessionFailure(sessionErrorMessage(error, t('shell.error.authenticationFailed')))
 
       if (manualPassword && authenticationRetry.value?.retrying) {
         authenticationRetry.value = { ...authenticationRetry.value, retrying: false }

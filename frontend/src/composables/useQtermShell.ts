@@ -1,6 +1,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useCredentialState } from './useCredentialState'
 import { useSessionState, type SessionOpenOrigin } from './useSessionState'
+import { toast } from '../services/toast'
 import { createHostGateway, type GroupRecord, type HostRecord } from '../services/hosts'
 import { openRdpWindow } from '../services/remotedesktop'
 import { hostProtocolDefinition } from '../features/hosts/hostProtocols'
@@ -999,7 +1000,9 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     try {
       await openRdpWindow(host.id, host.name)
     } catch (error) {
-      sessionActionError.value = sessionErrorMessage(error, t('shell.error.openSession'))
+      const message = sessionErrorMessage(error, t('shell.error.openSession'))
+      sessionActionError.value = message
+      toast.error(message, { id: 'session-failure' })
     }
   }
 
@@ -1267,6 +1270,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
               if (openHostTimer) window.clearInterval(openHostTimer)
               openHostTimer = undefined
               sessionActionError.value = t('shell.error.targetHostMissing')
+              toast.error(t('shell.error.targetHostMissing'), { id: 'session-failure' })
             }
           }
           openRequestedHost()

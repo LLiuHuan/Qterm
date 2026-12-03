@@ -420,6 +420,7 @@ export const shellUiZhHant: Record<string, string> = {
   'shell.sessionMenu.closeAll': '關閉全部標籤',
   'shell.session.localTitle': '本地',
   'shell.session.authRetryHint': '請點「重新連線」重新輸入密碼或金鑰。',
+  'shell.session.reconnectAttempt': '第 {count} 次重連失敗',
   'shell.session.sshTitle': 'SSH 會話',
   'shell.commandMenu.addSnippet': '快捷命令',
   'shell.commandMenu.delete': '刪除',

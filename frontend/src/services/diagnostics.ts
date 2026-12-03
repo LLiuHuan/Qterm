@@ -29,6 +29,14 @@ export async function debugLogMode(): Promise<DebugLogMode> {
   return normalizeDebugLogMode(await readMode())
 }
 
+export function logClientFailure(message: string, detail?: string): void {
+  const text = message.trim()
+  if (!text || !hasNativeDiagnostics()) return
+  void import('../../bindings/changeme/internal/app/service')
+    .then(({ LogClientFailure }) => LogClientFailure(text, detail?.trim() ?? ''))
+    .catch(() => {})
+}
+
 export async function setDebugLogMode(mode: DebugLogMode): Promise<void> {
   if (!hasNativeDiagnostics()) return
   const { SetDebugLogMode } = await import('../../bindings/changeme/internal/app/service')

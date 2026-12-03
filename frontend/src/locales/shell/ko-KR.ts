@@ -434,6 +434,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.sessionMenu.closeAll': '모든 탭 닫기',
   'shell.session.localTitle': '로컬',
   'shell.session.authRetryHint': '"다시 연결"을 눌러 비밀번호나 키를 다시 입력하세요.',
+  'shell.session.reconnectAttempt': '재연결 {count}회 실패',
   'shell.session.sshTitle': 'SSH 세션',
   'shell.commandMenu.addSnippet': '빠른 명령',
   'shell.commandMenu.delete': '삭제',

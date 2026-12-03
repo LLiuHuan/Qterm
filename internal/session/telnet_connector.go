@@ -114,8 +114,9 @@ func (c *TelnetConnector) rememberFailure(sessionID string, message string, caus
 		record.detail = describeFailureCause(cause[0])
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.failures[sessionID] = record
+	c.mu.Unlock()
+	logConnectFailure("telnet", sessionID, record)
 }
 
 const (
