@@ -21,6 +21,7 @@ import QtermLoadMore from '../../components/common/layout/QtermLoadMore.vue'
 import DeleteConfirmDialog from '../../components/dialogs/DeleteConfirmDialog.vue'
 import DockerContainerMenu from './DockerContainerMenu.vue'
 import DockerRenameDialog from './DockerRenameDialog.vue'
+import DockerLogsDialog from './DockerLogsDialog.vue'
 import DockerGroupMenu from './DockerGroupMenu.vue'
 import DockerComposeUpdatesDialog from './DockerComposeUpdatesDialog.vue'
 import DockerContainerDetailDialog from './DockerContainerDetailDialog.vue'
@@ -162,6 +163,8 @@ const imageDetailTarget = ref<DockerImage | null>(null)
 const volumeDetailTarget = ref<DockerVolume | null>(null)
 const networkDetailTarget = ref<DockerNetwork | null>(null)
 const deleteTarget = ref<DockerContainer | null>(null)
+
+const logsTarget = ref<DockerContainer | null>(null)
 
 const renameTarget = ref<DockerContainer | null>(null)
 const renaming = ref(false)
@@ -909,8 +912,15 @@ function openTerminal(container: DockerContainer): Promise<void> {
   )
 }
 
-function openLogs(container: DockerContainer): Promise<void> {
-  return openTerminalCommand(
+function openLogs(container: DockerContainer): void {
+  logsTarget.value = container
+}
+
+async function openLogsInTerminal(): Promise<void> {
+  const container = logsTarget.value
+  if (!container) return
+  logsTarget.value = null
+  await openTerminalCommand(
     container,
     (sessionId, containerId) => props.gateway.openContainerLogs(sessionId, containerId),
     'shell.docker.logsFailed',
@@ -1926,6 +1936,15 @@ onBeforeUnmount(() => {
       :loading="deleting"
       @close="deleteTarget = null"
       @confirm="confirmDelete"
+    />
+
+    <DockerLogsDialog
+      :open="!!logsTarget"
+      :container="logsTarget"
+      :gateway="props.gateway"
+      :session-id="props.sessionId"
+      @close="logsTarget = null"
+      @terminal="openLogsInTerminal"
     />
 
     <DockerRenameDialog

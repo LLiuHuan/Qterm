@@ -169,6 +169,8 @@ export interface DockerGateway {
 
   openContainerLogs(sessionId: string, containerId: string): Promise<void>
 
+  containerLogs?(sessionId: string, containerId: string, tail: number): Promise<string>
+
   openContainerStats(sessionId: string, containerId: string): Promise<void>
 
   openComposeLogs(sessionId: string, containerId: string): Promise<void>
@@ -287,6 +289,11 @@ class WailsDockerGateway implements DockerGateway {
   async openContainerLogs(sessionId: string, containerId: string): Promise<void> {
     const { DockerOpenContainerLogs } = await import('../../bindings/changeme/internal/app/service')
     await DockerOpenContainerLogs(sessionId, containerId)
+  }
+
+  async containerLogs(sessionId: string, containerId: string, tail: number): Promise<string> {
+    const { DockerContainerLogs } = await import('../../bindings/changeme/internal/app/service')
+    return (await DockerContainerLogs(sessionId, containerId, tail)) ?? ''
   }
 
   async openContainerStats(sessionId: string, containerId: string): Promise<void> {
@@ -457,6 +464,10 @@ class MemoryDockerGateway implements DockerGateway {
 
   async openContainerLogs(): Promise<void> {
     throw missingBinding('DockerOpenContainerLogs')
+  }
+
+  async containerLogs(): Promise<string> {
+    throw missingBinding('DockerContainerLogs')
   }
 
   async openContainerStats(): Promise<void> {

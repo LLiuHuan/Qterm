@@ -280,6 +280,29 @@ func (s *Service) ContainerAction(ctx context.Context, id string, action string,
 	return nil
 }
 
+func (s *Service) ContainerLogs(ctx context.Context, id string, tail int) (string, error) {
+	args, err := dockerContainerLogsCommand(id, tail)
+	if err != nil {
+		return "", MapError(err)
+	}
+	output, err := s.execute(ctx, args)
+	if err != nil {
+		return "", MapError(err)
+	}
+	return truncateTail(string(output), maxContainerLogBytes), nil
+}
+
+func truncateTail(text string, limit int) string {
+	if limit <= 0 || len(text) <= limit {
+		return text
+	}
+	cut := text[len(text)-limit:]
+	if offset := strings.IndexByte(cut, '\n'); offset >= 0 && offset+1 < len(cut) {
+		cut = cut[offset+1:]
+	}
+	return "…\n" + cut
+}
+
 func (s *Service) RenameContainer(ctx context.Context, id string, name string) error {
 	args, err := dockerRenameCommand(id, name)
 	if err != nil {

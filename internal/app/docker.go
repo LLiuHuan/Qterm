@@ -234,6 +234,28 @@ func (s *Service) DockerRenameContainer(
 	return publicError(docker.NewService(runner).RenameContainer(callCtx, containerID, newName))
 }
 
+func (s *Service) DockerContainerLogs(
+	ctx context.Context,
+	sessionID string,
+	containerID string,
+	tail int,
+) (string, error) {
+	if err := s.requireDockerPanel(ctx, sessionID); err != nil {
+		return "", err
+	}
+	runner, err := s.dockerRunner(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, dockerQueryTimeout)
+	defer cancel()
+	logs, err := docker.NewService(runner).ContainerLogs(callCtx, containerID, tail)
+	if err != nil {
+		return "", publicError(err)
+	}
+	return logs, nil
+}
+
 func (s *Service) DockerImageDetail(
 	ctx context.Context,
 	sessionID string,

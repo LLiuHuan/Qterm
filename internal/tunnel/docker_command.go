@@ -269,6 +269,10 @@ var dockerArgumentRules = []dockerArgumentRule{
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1,
 		containerIDIndex: 1, containerNameIndex: 2},
 
+	{tokens: []string{"logs", "--tail", "", ""}, volumeNameIndex: -1, freeformIndex: 2,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1,
+		containerIDIndex: 3, containerNameIndex: -1},
+
 	{tokens: []string{"system", "df", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 }
@@ -283,7 +287,7 @@ func validateDockerArgumentFamilies(args []string) error {
 		}
 		return ErrInvalidDockerArguments
 
-	case "image", "volume", "compose", "network", "system", "rmi", "rename":
+	case "image", "volume", "compose", "network", "system", "rmi", "rename", "logs":
 		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
 			return validateDockerComposeUpdate(args)
 		}

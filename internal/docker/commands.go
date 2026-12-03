@@ -3,6 +3,7 @@ package docker
 import (
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -266,6 +267,24 @@ func ValidateContainerName(name string) error {
 		return ErrInvalidContainerName
 	}
 	return nil
+}
+
+const (
+	maxContainerLogTailLines = 2000
+	maxContainerLogBytes     = 512 * 1024
+)
+
+func dockerContainerLogsCommand(id string, tail int) ([]string, error) {
+	if !containerIDRegexp.MatchString(id) {
+		return nil, ErrInvalidContainerID
+	}
+	if tail <= 0 {
+		tail = 200
+	}
+	if tail > maxContainerLogTailLines {
+		tail = maxContainerLogTailLines
+	}
+	return []string{"logs", "--tail", strconv.Itoa(tail), id}, nil
 }
 
 func dockerRenameCommand(id string, name string) ([]string, error) {
