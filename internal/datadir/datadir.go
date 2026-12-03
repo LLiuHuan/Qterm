@@ -63,6 +63,10 @@ type Resolution struct {
 	MarkerPath string
 
 	Redirected bool
+
+	MarkerRestored bool
+
+	MarkerCleared bool
 }
 
 func DefaultRoot() (string, error) {
@@ -97,6 +101,10 @@ type Options struct {
 
 	Stat         func(string) (os.FileInfo, error)
 	EvalSymlinks func(string) (string, error)
+
+	Remove func(string) error
+
+	InstallRoots []string
 }
 
 func Resolve(options Options) (Resolution, error) {
@@ -115,6 +123,10 @@ func Resolve(options Options) (Resolution, error) {
 	evalSymlinks := options.EvalSymlinks
 	if evalSymlinks == nil {
 		evalSymlinks = filepath.EvalSymlinks
+	}
+	remove := options.Remove
+	if remove == nil {
+		remove = os.Remove
 	}
 
 	executablePath := options.ExecutablePath
@@ -138,6 +150,23 @@ func Resolve(options Options) (Resolution, error) {
 
 	markerPath, markerFound := findPortableMarker(executableDirectory, stat)
 
+	installRoots := options.InstallRoots
+	if len(installRoots) == 0 {
+		installRoots = systemInstallRoots(home)
+	}
+	markerCleared := false
+	if markerFound && isInstallLocation(filepath.Dir(markerPath), installRoots) {
+		markerCleared = remove(markerPath) == nil
+		markerFound, markerPath = false, ""
+	}
+
+	markerRestored := false
+	if !markerFound {
+		if recovered, ok := recoverPortableMarker(executableDirectory, stat, installRoots); ok {
+			markerPath, markerFound, markerRestored = recovered, true, true
+		}
+	}
+
 	portableBase := executableDirectory
 	if markerFound {
 		portableBase = filepath.Dir(markerPath)
@@ -156,6 +185,8 @@ func Resolve(options Options) (Resolution, error) {
 			Portable:            portable,
 			ExecutableDirectory: executableDirectory,
 			MarkerPath:          markerPathIf(markerFound, markerPath),
+			MarkerRestored:      markerRestored,
+			MarkerCleared:       markerCleared,
 		}, nil
 
 	case strings.TrimSpace(options.Environment) != "":
@@ -170,6 +201,8 @@ func Resolve(options Options) (Resolution, error) {
 			Portable:            portable,
 			ExecutableDirectory: executableDirectory,
 			MarkerPath:          markerPathIf(markerFound, markerPath),
+			MarkerRestored:      markerRestored,
+			MarkerCleared:       markerCleared,
 		}, nil
 
 	case markerFound:
@@ -192,6 +225,8 @@ func Resolve(options Options) (Resolution, error) {
 				ExecutableDirectory: executableDirectory,
 				MarkerPath:          markerPath,
 				Redirected:          true,
+				MarkerRestored:      markerRestored,
+				MarkerCleared:       markerCleared,
 			}, nil
 		}
 		candidate := filepath.Join(portableBase, PortableDirectoryName)
@@ -215,6 +250,8 @@ func Resolve(options Options) (Resolution, error) {
 			Portable:            true,
 			ExecutableDirectory: executableDirectory,
 			MarkerPath:          markerPath,
+			MarkerRestored:      markerRestored,
+			MarkerCleared:       markerCleared,
 		}, nil
 	}
 
@@ -233,6 +270,7 @@ func Resolve(options Options) (Resolution, error) {
 		Root:                root,
 		Kind:                KindDefault,
 		ExecutableDirectory: executableDirectory,
+		MarkerCleared:       markerCleared,
 	}, nil
 }
 
@@ -311,6 +349,43 @@ func markerPathIf(found bool, path string) string {
 		return ""
 	}
 	return path
+}
+
+func recoverPortableMarker(executableDirectory string, stat func(string) (os.FileInfo, error), installRoots []string) (string, bool) {
+	bases := []string{executableDirectory}
+	if bundleRoot, ok := macOSBundleRoot(executableDirectory); ok {
+		bases = append(bases, bundleRoot)
+	}
+	for _, base := range bases {
+
+		if isInstallLocation(base, installRoots) {
+			continue
+		}
+		dataRoot := filepath.Join(base, PortableDirectoryName)
+		info, err := stat(dataRoot)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		if !hasPortableEvidence(dataRoot, stat) {
+			continue
+		}
+		marker := filepath.Join(base, PortableMarkerName)
+
+		_ = WriteMarkerTarget(marker, "")
+		return marker, true
+	}
+	return "", false
+}
+
+var portableEvidenceFiles = []string{"qterm.db", "preferences.db", "cli.json"}
+
+func hasPortableEvidence(dataRoot string, stat func(string) (os.FileInfo, error)) bool {
+	for _, name := range portableEvidenceFiles {
+		if info, err := stat(filepath.Join(dataRoot, name)); err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 func findPortableMarker(executableDirectory string, stat func(string) (os.FileInfo, error)) (string, bool) {

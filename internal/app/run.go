@@ -82,6 +82,15 @@ func Run(assets embed.FS, dataDirectory string) error {
 		return fmt.Errorf("解析数据目录失败：%w", err)
 	}
 	dataRoot := resolution.Root
+
+	if resolution.MarkerRestored {
+		slog.Info("portable marker restored",
+			"marker", resolution.MarkerPath, "root", resolution.Root)
+	}
+
+	if resolution.MarkerCleared {
+		slog.Info("portable marker cleared from install location", "root", resolution.Root)
+	}
 	if err := os.MkdirAll(dataRoot, 0o700); err != nil {
 		return fmt.Errorf("创建数据目录失败：%w", err)
 	}
