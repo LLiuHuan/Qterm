@@ -222,13 +222,7 @@ function submit(): void {
 
 <template>
   <QtermDialog :open="dialogVisible" @update:open="(open) => !open && !props.submitting && !retrying && emit('cancel')">
-    <QtermDialogContent
-      ref="bodyRoot"
-      v-if="dialogVisible"
-      class="ssh-auth-dialog"
-      size="md"
-      :aria-busy="props.submitting"
-    >
+    <QtermDialogContent v-if="dialogVisible" class="ssh-auth-dialog" size="md" :aria-busy="props.submitting">
       <QtermDialogHeader
         :title="t('shell.authDialog.title')"
         :description="t('shell.authDialog.description')"
