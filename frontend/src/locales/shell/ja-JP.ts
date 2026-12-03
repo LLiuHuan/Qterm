@@ -1935,7 +1935,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.error.disconnect': 'SSH セッションを切断できませんでした',
   'shell.error.reconnect': 'SSH セッションに再接続できませんでした',
   'shell.error.connectionFailed': 'SSH で接続できませんでした。ホスト設定を確認して再試行してください。',
-  'shell.error.connectionFailedDetail': '{title}：{detail}',
+  'shell.error.connectionFailedDetail': '{title}\n詳細：{detail}',
   'shell.error.sessionState': 'SSH セッションの状態を取得できませんでした',
   'shell.error.invalidHostChallenge': 'セッションに有効なホストキーチャレンジがありません',
   'shell.error.saveHostKey': 'ホストキーを保存できませんでした',

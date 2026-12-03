@@ -1824,7 +1824,7 @@ export const shellUiZh: Record<string, string> = {
   'shell.error.disconnect': '断开 SSH 会话失败',
   'shell.error.reconnect': '重新连接 SSH 会话失败',
   'shell.error.connectionFailed': 'SSH 连接失败，请检查主机设置后重试。',
-  'shell.error.connectionFailedDetail': '{title}：{detail}',
+  'shell.error.connectionFailedDetail': '{title}\n详情：{detail}',
   'shell.error.sessionState': '读取 SSH 会话状态失败',
   'shell.error.invalidHostChallenge': '会话没有有效的主机密钥挑战',
   'shell.error.saveHostKey': '保存主机密钥失败',

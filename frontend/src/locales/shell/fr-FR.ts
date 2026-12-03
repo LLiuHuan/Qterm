@@ -1971,7 +1971,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.error.disconnect': 'Impossible de déconnecter la session SSH',
   'shell.error.reconnect': 'Impossible de reconnecter la session SSH',
   'shell.error.connectionFailed': 'Échec de la connexion SSH. Vérifiez les paramètres de l’hôte, puis réessayez.',
-  'shell.error.connectionFailedDetail': '{title} : {detail}',
+  'shell.error.connectionFailedDetail': '{title}\nDétail : {detail}',
   'shell.error.sessionState': 'Impossible de lire l’état de la session SSH',
   'shell.error.invalidHostChallenge': 'La session n’a pas de challenge de clé d’hôte valide',
   'shell.error.saveHostKey': 'Impossible d’enregistrer la clé d’hôte',

@@ -1765,7 +1765,7 @@ function finishSplitResize(): void {
             </QtermButton>
           </div>
         </div>
-        <p v-if="props.sessionActionError" class="session-action-error text-sm" role="alert">
+        <p v-if="props.sessionActionError" class="session-action-error whitespace-pre-line text-sm" role="alert">
           {{ props.sessionActionError }}
         </p>
       </section>
