@@ -606,6 +606,85 @@ const diskUsageState = computed<DockerDiskUsageState>(() => ({
 
 watch(diskUsageState, (state) => emit('disk-usage', state), { immediate: true })
 
+type DiskPruneType = 'Images' | 'Containers' | 'Local Volumes' | 'Build Cache'
+
+const diskPruneType = ref<DiskPruneType | ''>('')
+const diskPruning = ref(false)
+
+const diskPruneEntry = computed(() => diskUsage.value.find((entry) => entry.type === diskPruneType.value) ?? null)
+
+const diskPruneMessage = computed(() => {
+  const type = diskPruneType.value
+  if (!type || !diskPruneEntry.value) return ''
+  return t('shell.docker.diskReleaseMessage', {
+    type: diskPruneLabel(type),
+    size: diskPruneEntry.value.reclaimable,
+  })
+})
+
+function diskPruneLabel(type: string): string {
+  switch (type) {
+    case 'Images':
+      return t('shell.docker.diskImages')
+    case 'Containers':
+      return t('shell.docker.diskContainers')
+    case 'Local Volumes':
+      return t('shell.docker.diskVolumes')
+    case 'Build Cache':
+      return t('shell.docker.diskBuildCache')
+    default:
+      return type
+  }
+}
+
+function requestDiskUsagePrune(type: string): void {
+  if (!(type === 'Images' || type === 'Containers' || type === 'Local Volumes' || type === 'Build Cache')) {
+    return
+  }
+  diskPruneType.value = type
+}
+
+async function requirePrune(
+  prune: ((sessionId: string) => Promise<number>) | undefined,
+  name: string,
+): Promise<number> {
+  if (!prune) throw new Error(`docker gateway has no ${name}`)
+  return prune(props.sessionId)
+}
+
+async function confirmDiskPrune(): Promise<void> {
+  const type = diskPruneType.value
+  if (!type || diskPruning.value) return
+  diskPruning.value = true
+  try {
+    let removed = 0
+    switch (type) {
+      case 'Images':
+        removed = await props.gateway.pruneImages(props.sessionId, true)
+        break
+      case 'Containers':
+        removed = await requirePrune(props.gateway.pruneContainers, 'pruneContainers')
+        break
+      case 'Local Volumes':
+        removed = await requirePrune(props.gateway.pruneVolumes, 'pruneVolumes')
+        break
+      case 'Build Cache':
+        removed = await requirePrune(props.gateway.pruneBuilderCache, 'pruneBuilderCache')
+        break
+    }
+    diskPruneType.value = ''
+    toast.success(
+      removed > 0 ? t('shell.docker.diskReleaseDone', { count: removed }) : t('shell.docker.diskReleaseEmpty'),
+    )
+
+    await Promise.all([loadDiskUsage(true), reload(activeTab.value)])
+  } catch (cause) {
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
+  } finally {
+    diskPruning.value = false
+  }
+}
+
 async function loadDiskUsage(quiet = false): Promise<void> {
   const gateway = props.gateway
   const sessionId = props.sessionId
@@ -731,7 +810,10 @@ async function refresh(): Promise<void> {
   await Promise.all([reload(activeTab.value), loadDiskUsage()])
 }
 
-defineExpose({ retryDiskUsage: () => loadDiskUsage() })
+defineExpose({
+  retryDiskUsage: () => loadDiskUsage(),
+  requestDiskUsagePrune,
+})
 
 const AUTO_REFRESH_MS = 15_000
 let autoRefreshTimer: number | undefined
@@ -762,7 +844,8 @@ async function autoRefresh(): Promise<void> {
     groupDeleteTarget.value ||
     composeUpdatesOpen.value ||
     pruneMode.value ||
-    pruneNetworksOpen.value
+    pruneNetworksOpen.value ||
+    diskPruneType.value
   ) {
     return
   }
@@ -2011,6 +2094,17 @@ onBeforeUnmount(() => {
       :loading="pruningVolumes"
       @close="pruneVolumesOpen = false"
       @confirm="confirmPruneVolumes"
+    />
+
+    <DeleteConfirmDialog
+      :open="!!diskPruneType"
+      :title="t('shell.docker.diskReleaseTitle')"
+      :message="diskPruneMessage"
+      :hint="t('shell.docker.diskReleaseWarning')"
+      :confirm-text="t('shell.docker.diskRelease')"
+      :loading="diskPruning"
+      @close="diskPruneType = ''"
+      @confirm="confirmDiskPrune"
     />
 
     <DeleteConfirmDialog

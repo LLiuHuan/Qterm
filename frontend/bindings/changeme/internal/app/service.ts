@@ -500,6 +500,14 @@ export function DockerPanelEnabled(sessionID: string): $CancellablePromise<boole
   return $Call.ByID(4087747145, sessionID)
 }
 
+export function DockerPruneBuilderCache(sessionID: string): $CancellablePromise<number> {
+  return $Call.ByID(3806200953, sessionID)
+}
+
+export function DockerPruneContainers(sessionID: string): $CancellablePromise<number> {
+  return $Call.ByID(1580604642, sessionID)
+}
+
 export function DockerPruneImages(sessionID: string, all: boolean): $CancellablePromise<number> {
   return $Call.ByID(3354105416, sessionID, all)
 }

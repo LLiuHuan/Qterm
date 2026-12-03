@@ -494,6 +494,14 @@ func dockerPruneVolumesCommand() []string {
 	return []string{"volume", "prune", pruneForceFlag}
 }
 
+func dockerPruneContainersCommand() []string {
+	return []string{"container", "prune", pruneForceFlag}
+}
+
+func dockerPruneBuilderCacheCommand() []string {
+	return []string{"builder", "prune", pruneForceFlag}
+}
+
 func dockerPruneImagesCommand(all bool) []string {
 	if all {
 		return []string{"image", "prune", pruneAllFlag, pruneForceFlag}

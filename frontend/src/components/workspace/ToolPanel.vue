@@ -188,6 +188,10 @@ function handleDockerDiskUsage(state: DockerDiskUsageState): void {
   dockerDiskUsage.value = state
 }
 
+function requestDockerDiskPrune(type: string): void {
+  dockerPanelRef.value?.requestDiskUsagePrune(type)
+}
+
 function retryDockerDiskUsage(): void {
   dockerPanelRef.value?.retryDiskUsage()
 }
@@ -598,7 +602,11 @@ function handleAssetsImported(): void {
         {{ displayedTitle }}
 
         <span v-if="props.tool === 'docker'" class="ml-1 inline-flex align-middle">
-          <DockerDiskUsageBadge :state="dockerDiskUsage" @retry="retryDockerDiskUsage" />
+          <DockerDiskUsageBadge
+            :state="dockerDiskUsage"
+            @retry="retryDockerDiskUsage"
+            @prune="requestDockerDiskPrune"
+          />
         </span>
         <span v-if="props.tool === 'otp'" class="ml-2 text-xs font-normal text-qt-muted">
           {{ t('shell.otp.quickHint') }}

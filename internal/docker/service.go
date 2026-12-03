@@ -483,6 +483,22 @@ func (s *Service) PruneVolumes(ctx context.Context) (int, error) {
 	return pruneEntryCount(output, "Deleted Volumes", false), nil
 }
 
+func (s *Service) PruneContainers(ctx context.Context) (int, error) {
+	output, err := s.execute(ctx, dockerPruneContainersCommand())
+	if err != nil {
+		return 0, MapError(err)
+	}
+	return pruneEntryCount(output, "Deleted Containers", false), nil
+}
+
+func (s *Service) PruneBuilderCache(ctx context.Context) (int, error) {
+	output, err := s.execute(ctx, dockerPruneBuilderCacheCommand())
+	if err != nil {
+		return 0, MapError(err)
+	}
+	return pruneEntryCount(output, "Deleted build cache objects", false), nil
+}
+
 func markNetworkState(networks []model.DockerNetwork, inUse map[string]struct{}) {
 	for position := range networks {
 		_, used := inUse[networks[position].Name]

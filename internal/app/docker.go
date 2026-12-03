@@ -480,6 +480,40 @@ func (s *Service) DockerPruneImages(ctx context.Context, sessionID string, all b
 	return count, nil
 }
 
+func (s *Service) DockerPruneContainers(ctx context.Context, sessionID string) (int, error) {
+	if err := s.requireDockerPanel(ctx, sessionID); err != nil {
+		return 0, err
+	}
+	runner, err := s.dockerRunner(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, dockerPruneTimeout)
+	defer cancel()
+	count, err := docker.NewService(runner).PruneContainers(callCtx)
+	if err != nil {
+		return 0, publicError(err)
+	}
+	return count, nil
+}
+
+func (s *Service) DockerPruneBuilderCache(ctx context.Context, sessionID string) (int, error) {
+	if err := s.requireDockerPanel(ctx, sessionID); err != nil {
+		return 0, err
+	}
+	runner, err := s.dockerRunner(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, dockerPruneTimeout)
+	defer cancel()
+	count, err := docker.NewService(runner).PruneBuilderCache(callCtx)
+	if err != nil {
+		return 0, publicError(err)
+	}
+	return count, nil
+}
+
 func (s *Service) DockerDiskUsage(
 	ctx context.Context,
 	sessionID string,

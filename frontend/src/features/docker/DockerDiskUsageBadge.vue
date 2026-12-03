@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{ state?: DockerDiskUsageState }>(), {
   state: () => ({ entries: [], loading: false, failed: false, available: false }),
 })
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; prune: [type: string] }>()
 const { t } = useI18n()
 
 const open = ref(false)
@@ -36,12 +36,16 @@ function scheduleHide(): void {
   }, 140)
 }
 
-function toggle(): void {
-  clearCloseTimer()
-  open.value = !open.value
+onBeforeUnmount(clearCloseTimer)
+
+function canRelease(reclaimable: string): boolean {
+  const text = reclaimable.trim()
+  return text !== '' && !/^0(?:\.0+)?\s*B$/i.test(text)
 }
 
-onBeforeUnmount(clearCloseTimer)
+function releaseTestId(type: string): string {
+  return `docker-disk-release-${type.toLowerCase().replace(/\s+/g, '-')}`
+}
 
 const isEmpty = computed(() => props.state.entries.length === 0)
 const busy = computed(() => props.state.loading && isEmpty.value)
@@ -77,7 +81,6 @@ function typeLabel(type: string): string {
         @pointerleave="scheduleHide"
         @focus="show"
         @blur="scheduleHide"
-        @click.stop="toggle"
       >
         <Loader2 v-if="busy" :size="13" class="size-[13px] animate-spin" aria-hidden="true" />
         <HardDrive v-else :size="13" class="size-[13px]" aria-hidden="true" />
@@ -122,9 +125,19 @@ function typeLabel(type: string): string {
             class="flex min-w-0 flex-col gap-0.5"
             :data-disk-type="entry.type"
           >
-            <div class="flex min-w-0 items-baseline justify-between gap-2">
+            <div class="flex min-w-0 items-baseline gap-1.5">
               <span class="min-w-0 truncate text-xs text-qt-text">{{ typeLabel(entry.type) }}</span>
-              <span class="shrink-0 font-mono text-xs text-qt-text">{{ entry.size }}</span>
+
+              <button
+                v-if="canRelease(entry.reclaimable)"
+                type="button"
+                class="shrink-0 border-0 bg-transparent p-0 text-[11px] text-qt-danger transition-opacity hover:opacity-80"
+                :data-testid="releaseTestId(entry.type)"
+                @click.stop="emit('prune', entry.type)"
+              >
+                {{ t('shell.docker.diskRelease') }}
+              </button>
+              <span class="ml-auto shrink-0 font-mono text-xs text-qt-text">{{ entry.size }}</span>
             </div>
             <div class="flex min-w-0 items-baseline justify-between gap-2 text-[11px] text-qt-muted">
               <span class="min-w-0 truncate">{{ t('shell.docker.diskReclaimable', { size: entry.reclaimable }) }}</span>

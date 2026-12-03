@@ -239,18 +239,31 @@ async function downloadLogs(): Promise<void> {
               </SelectContent>
             </Select>
           </div>
-          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
+
+          <div
+            class="flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border px-2 text-xs transition-colors hover:border-qt-accent hover:text-qt-text"
+            :class="follow ? 'border-qt-accent text-qt-text' : 'border-qt-border text-qt-muted'"
+            @click="follow = !follow"
+          >
             <QtermCheckbox
               :model-value="follow"
+              class="pointer-events-none size-3.5"
               data-testid="docker-logs-follow"
+              @click.stop
               @update:model-value="(value) => (follow = value === true)"
             />
             <span class="select-none">{{ t('shell.docker.logsFollow') }}</span>
           </div>
-          <div class="flex h-7 items-center gap-1.5 text-xs text-qt-muted">
+          <div
+            class="flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border px-2 text-xs transition-colors hover:border-qt-accent hover:text-qt-text"
+            :class="showTimestamps ? 'border-qt-accent text-qt-text' : 'border-qt-border text-qt-muted'"
+            @click="showTimestamps = !showTimestamps"
+          >
             <QtermCheckbox
               :model-value="showTimestamps"
+              class="pointer-events-none size-3.5"
               data-testid="docker-logs-timestamps"
+              @click.stop
               @update:model-value="(value) => (showTimestamps = value === true)"
             />
             <span class="select-none">{{ t('shell.docker.logsTimestamps') }}</span>

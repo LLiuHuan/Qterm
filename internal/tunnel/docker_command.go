@@ -152,6 +152,9 @@ var dockerAllowedSubcommands = map[string]struct{}{
 	"volume":  {},
 	"network": {},
 
+	"container": {},
+	"builder":   {},
+
 	"rmi": {},
 
 	"system": {},
@@ -236,6 +239,10 @@ var dockerArgumentRules = []dockerArgumentRule{
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"image", "prune", "-a", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
+	{tokens: []string{"container", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
+	{tokens: []string{"builder", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"volume", "rm", ""}, volumeNameIndex: 2, freeformIndex: -1,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"volume", "ls", "--format", ""}, volumeNameIndex: -1, freeformIndex: 3,
@@ -290,7 +297,7 @@ func validateDockerArgumentFamilies(args []string) error {
 
 	case "logs":
 		return validateDockerLogsArguments(args)
-	case "image", "volume", "compose", "network", "system", "rmi", "rename":
+	case "image", "volume", "compose", "network", "system", "rmi", "rename", "container", "builder":
 		if args[0] == "compose" && len(args) > 1 && args[1] == "--project-directory" {
 			return validateDockerComposeUpdate(args)
 		}

@@ -220,6 +220,10 @@ export interface DockerGateway {
   pruneNetworks(sessionId: string): Promise<number>
 
   pruneVolumes?(sessionId: string): Promise<number>
+
+  pruneContainers?(sessionId: string): Promise<number>
+
+  pruneBuilderCache?(sessionId: string): Promise<number>
 }
 
 function missingBinding(name: string): AppError {
@@ -430,6 +434,16 @@ class WailsDockerGateway implements DockerGateway {
     const { DockerPruneVolumes } = await import('../../bindings/changeme/internal/app/service')
     return DockerPruneVolumes(sessionId)
   }
+
+  async pruneContainers(sessionId: string): Promise<number> {
+    const { DockerPruneContainers } = await import('../../bindings/changeme/internal/app/service')
+    return DockerPruneContainers(sessionId)
+  }
+
+  async pruneBuilderCache(sessionId: string): Promise<number> {
+    const { DockerPruneBuilderCache } = await import('../../bindings/changeme/internal/app/service')
+    return DockerPruneBuilderCache(sessionId)
+  }
 }
 
 class MemoryDockerGateway implements DockerGateway {
@@ -551,6 +565,14 @@ class MemoryDockerGateway implements DockerGateway {
 
   async pruneVolumes(): Promise<number> {
     throw missingBinding('DockerPruneVolumes')
+  }
+
+  async pruneContainers(): Promise<number> {
+    throw missingBinding('DockerPruneContainers')
+  }
+
+  async pruneBuilderCache(): Promise<number> {
+    throw missingBinding('DockerPruneBuilderCache')
   }
 }
 
