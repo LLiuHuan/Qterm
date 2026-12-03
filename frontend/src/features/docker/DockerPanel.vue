@@ -673,8 +673,13 @@ async function confirmDiskPrune(): Promise<void> {
         break
     }
     diskPruneType.value = ''
+
     toast.success(
-      removed > 0 ? t('shell.docker.diskReleaseDone', { count: removed }) : t('shell.docker.diskReleaseEmpty'),
+      removed > 0
+        ? t('shell.docker.diskReleaseDone', { count: removed })
+        : removed < 0
+          ? t('shell.docker.diskReleaseDoneUnknown')
+          : t('shell.docker.diskReleaseEmpty'),
     )
 
     await Promise.all([loadDiskUsage(true), reload(activeTab.value)])

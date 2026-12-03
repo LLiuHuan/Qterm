@@ -39,8 +39,17 @@ function scheduleHide(): void {
 onBeforeUnmount(clearCloseTimer)
 
 function canRelease(reclaimable: string): boolean {
-  const text = reclaimable.trim()
-  return text !== '' && !/^0(?:\.0+)?\s*B$/i.test(text)
+  const numeric = reclaimable.trim().split('(')[0]?.trim() ?? ''
+  const match = /^([0-9]+(?:\.[0-9]+)?)\s*[a-z]*$/i.exec(numeric)
+  if (!match) return numeric !== ''
+  return Number(match[1]) > 0
+}
+
+function countLabel(entry: { type: string; totalCount: number; activeCount: number }): string {
+  if (entry.type === 'Build Cache') {
+    return t('shell.docker.diskCountOnly', { count: entry.totalCount })
+  }
+  return t('shell.docker.diskCounts', { total: entry.totalCount, active: entry.activeCount })
 }
 
 function releaseTestId(type: string): string {
@@ -141,9 +150,7 @@ function typeLabel(type: string): string {
             </div>
             <div class="flex min-w-0 items-baseline justify-between gap-2 text-[11px] text-qt-muted">
               <span class="min-w-0 truncate">{{ t('shell.docker.diskReclaimable', { size: entry.reclaimable }) }}</span>
-              <span class="shrink-0">{{
-                t('shell.docker.diskCounts', { total: entry.totalCount, active: entry.activeCount })
-              }}</span>
+              <span class="shrink-0">{{ countLabel(entry) }}</span>
             </div>
           </li>
         </ul>

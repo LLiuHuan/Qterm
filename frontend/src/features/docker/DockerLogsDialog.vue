@@ -46,6 +46,8 @@ let followTimer: number | undefined
 
 let pinnedToBottom = true
 
+let clearAnchor = ''
+
 const filterLabel = computed(() => {
   const option = SINCE_OPTIONS.find((item) => item.value === sinceOption.value) ?? SINCE_OPTIONS[0]
   return t(option.labelKey)
@@ -87,6 +89,16 @@ async function scrollToBottom(): Promise<void> {
   if (element) element.scrollTop = element.scrollHeight
 }
 
+function afterClearAnchor(text: string): string {
+  if (!clearAnchor) return text
+  const index = text.lastIndexOf(clearAnchor)
+  if (index < 0) {
+    clearAnchor = ''
+    return text
+  }
+  return text.slice(index + clearAnchor.length).replace(/^\r?\n/, '')
+}
+
 async function load(): Promise<void> {
   const container = props.container
   const containerLogs = props.gateway.containerLogs
@@ -99,7 +111,7 @@ async function load(): Promise<void> {
   try {
     const text = await containerLogs.call(props.gateway, props.sessionId, container.id, options.value)
     if (sequence !== requestSequence) return
-    logs.value = text
+    logs.value = afterClearAnchor(text)
     error.value = ''
     if (pinnedToBottom) await scrollToBottom()
   } catch (cause) {
@@ -128,6 +140,7 @@ watch(
   ([open]) => {
     if (!open) {
       requestSequence += 1
+      clearAnchor = ''
       logs.value = ''
       error.value = ''
       loading.value = false
@@ -172,8 +185,8 @@ async function copyLogs(): Promise<void> {
 }
 
 function clearLogs(): void {
-  follow.value = false
-  stopFollow()
+  const lines = logs.value.split('\n')
+  clearAnchor = logs.value.trim() === '' ? '' : (lines.at(-1) ?? '')
   logs.value = ''
   error.value = ''
 }

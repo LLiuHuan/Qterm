@@ -21,6 +21,8 @@ const (
 
 	dockerPruneTimeout = 30 * time.Second
 
+	dockerPruneCacheTimeout = 3 * time.Minute
+
 	dockerComposeTimeout = 110 * time.Second
 
 	maxContainerLogSaveBytes = 4 * 1024 * 1024
@@ -505,7 +507,7 @@ func (s *Service) DockerPruneBuilderCache(ctx context.Context, sessionID string)
 	if err != nil {
 		return 0, err
 	}
-	callCtx, cancel := context.WithTimeout(ctx, dockerPruneTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, dockerPruneCacheTimeout)
 	defer cancel()
 	count, err := docker.NewService(runner).PruneBuilderCache(callCtx)
 	if err != nil {

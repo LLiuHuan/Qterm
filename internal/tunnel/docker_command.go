@@ -274,6 +274,9 @@ var dockerArgumentRules = []dockerArgumentRule{
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"network", "rm", ""}, volumeNameIndex: -1, freeformIndex: -1,
 		networkIDIndex: 2, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
+
+	{tokens: []string{"volume", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
+		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 	{tokens: []string{"network", "prune", "-f"}, volumeNameIndex: -1, freeformIndex: -1,
 		networkIDIndex: -1, composeProjectIndex: -1, composeFileIndex: -1, imageRefIndex: -1, containerIDIndex: -1, containerNameIndex: -1},
 

@@ -496,7 +496,11 @@ func (s *Service) PruneBuilderCache(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, MapError(err)
 	}
-	return pruneEntryCount(output, "Deleted build cache objects", false), nil
+	count := pruneEntryCount(output, "Deleted build cache objects", false)
+	if count == 0 && strings.Contains(string(output), "Total:") {
+		return -1, nil
+	}
+	return count, nil
 }
 
 func markNetworkState(networks []model.DockerNetwork, inUse map[string]struct{}) {
