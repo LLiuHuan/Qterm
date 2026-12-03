@@ -271,9 +271,13 @@ const tabLoading = computed(() => {
   return loading.value || containerTab.loading
 })
 
-const refreshing = computed(
+const quietRefreshing = ref(false)
+
+const anyTabLoading = computed(
   () => loading.value || containerTab.loading || imageTab.loading || volumeTab.loading || networkTab.loading,
 )
+
+const refreshing = computed(() => quietRefreshing.value || anyTabLoading.value)
 
 function tabCount<T>(state: DockerTabState<T>): number | undefined {
   return state.loaded ? state.items.length : undefined
@@ -757,6 +761,7 @@ async function autoRefresh(): Promise<void> {
   const tab = activeTab.value
   if (isTabLoading(tab)) return
   autoRefreshInFlight = true
+  quietRefreshing.value = true
   try {
     if (tab === 'images') await loadImages(true)
     else if (tab === 'volumes') await loadVolumes(true)
@@ -764,6 +769,7 @@ async function autoRefresh(): Promise<void> {
     else await loadContainers(true)
   } finally {
     autoRefreshInFlight = false
+    quietRefreshing.value = false
   }
 }
 
@@ -1254,7 +1260,7 @@ onBeforeUnmount(() => {
           icon-class="size-4"
           :label="t('shell.docker.refresh')"
           :spinning="refreshing"
-          :disabled="!props.sessionId"
+          :disabled="anyTabLoading || !props.sessionId"
           data-testid="docker-refresh"
           @click="refresh"
         />
