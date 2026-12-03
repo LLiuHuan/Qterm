@@ -96,7 +96,7 @@ func (s *Service) RevealDataDirectory(directory string) (bool, error) {
 }
 
 func samePath(left, right string) bool {
-	if strings.EqualFold(filepath.Clean(left), filepath.Clean(right)) {
+	if pathEqual(filepath.Clean(left), filepath.Clean(right)) {
 		return true
 	}
 	leftResolved, leftErr := filepath.EvalSymlinks(left)
@@ -104,5 +104,12 @@ func samePath(left, right string) bool {
 	if leftErr != nil || rightErr != nil {
 		return false
 	}
-	return strings.EqualFold(leftResolved, rightResolved)
+	return pathEqual(leftResolved, rightResolved)
+}
+
+func pathEqual(left, right string) bool {
+	if runtime.GOOS == "linux" {
+		return left == right
+	}
+	return strings.EqualFold(left, right)
 }
