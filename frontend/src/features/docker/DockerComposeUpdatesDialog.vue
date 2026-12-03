@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Check, LoaderCircle, RefreshCw, X } from '@lucide/vue'
 import { QtermButton, QtermFormMessage } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
@@ -13,9 +13,9 @@ const props = withDefaults(
     updates: DockerComposeUpdate[]
     loading?: boolean
     applyingService?: string
-    error?: string
+    checkFailed?: boolean
   }>(),
-  { loading: false, applyingService: '', error: '' },
+  { loading: false, applyingService: '', checkFailed: false },
 )
 
 const emit = defineEmits<{
@@ -26,6 +26,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const confirmingService = ref('')
+const busy = computed(() => props.loading || !!props.applyingService)
+const updateDisabled = computed(() => busy.value || props.checkFailed)
 
 function statusLabel(status: DockerComposeUpdateStatus): string {
   return t(`shell.docker.composeUpdates.status.${status}`)
@@ -58,7 +60,7 @@ function actionLabel(update: DockerComposeUpdate): string {
 }
 
 function requestApply(update: DockerComposeUpdate): void {
-  if (!canApply(update) || props.applyingService) return
+  if (!canApply(update) || updateDisabled.value) return
   if (confirmingService.value === update.service) {
     confirmingService.value = ''
     emit('apply', update)
@@ -72,16 +74,17 @@ function cancelConfirmation(): void {
 }
 
 function close(): void {
-  if (props.loading || props.applyingService) return
+  if (busy.value) return
   emit('close')
 }
 
 watch(
-  () => [props.open, props.applyingService, props.updates] as const,
+  () => [props.open, props.applyingService, props.updates, props.checkFailed] as const,
   () => {
     if (
       !props.open ||
       props.applyingService ||
+      props.checkFailed ||
       !props.updates.some((update) => update.service === confirmingService.value)
     ) {
       confirmingService.value = ''
@@ -96,13 +99,13 @@ watch(
       v-if="props.open"
       size="lg"
       class="docker-compose-updates-dialog px-0"
-      :close-on-escape="!props.loading && !props.applyingService"
+      :close-on-escape="!busy"
       @pointer-down-outside="(event) => event.preventDefault()"
     >
       <QtermDialogHeader
         :title="t('shell.docker.composeUpdates.title')"
         :description="props.projectName"
-        :close-disabled="props.loading || !!props.applyingService"
+        :close-disabled="busy"
         @close="close"
       />
 
@@ -113,18 +116,11 @@ watch(
           <LoaderCircle :size="14" class="animate-spin" aria-hidden="true" />
           <span>{{ t('shell.docker.composeUpdates.loading') }}</span>
         </div>
-        <div v-else-if="props.error" class="flex flex-col items-start gap-2">
-          <QtermFormMessage variant="error">{{ props.error }}</QtermFormMessage>
-          <QtermButton variant="outline" size="sm" :disabled="props.loading" @click="emit('retry')">
-            <RefreshCw :size="14" aria-hidden="true" />
-            {{ t('shell.docker.retry') }}
-          </QtermButton>
-        </div>
-        <p v-else-if="!props.updates.length" class="m-0 text-xs text-qt-muted">
+        <p v-else-if="!props.updates.length && !props.checkFailed" class="m-0 text-xs text-qt-muted">
           {{ t('shell.docker.composeUpdates.empty') }}
         </p>
 
-        <div v-else class="grid gap-2" data-compose-updates-list>
+        <div v-else-if="props.updates.length" class="grid gap-2" data-compose-updates-list>
           <div class="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_auto] items-center gap-2 text-xs text-qt-muted">
             <span>{{ t('shell.docker.composeUpdates.service') }}</span>
             <span>{{ t('shell.docker.composeUpdates.image') }}</span>
@@ -150,11 +146,11 @@ watch(
             <div v-if="canApply(update)" class="flex flex-wrap items-center justify-end gap-1.5">
               <template v-if="confirmingService === update.service">
                 <span class="mr-auto text-xs text-qt-warning">{{ t('shell.docker.composeUpdates.confirmHint') }}</span>
-                <QtermButton variant="ghost" size="sm" :disabled="!!props.applyingService" @click="cancelConfirmation">
+                <QtermButton variant="ghost" size="sm" :disabled="updateDisabled" @click="cancelConfirmation">
                   <X :size="14" aria-hidden="true" />
                   {{ t('shell.common.cancel') }}
                 </QtermButton>
-                <QtermButton size="sm" :disabled="!!props.applyingService" @click="requestApply(update)">
+                <QtermButton size="sm" :disabled="updateDisabled" @click="requestApply(update)">
                   <Check :size="14" aria-hidden="true" />
                   {{
                     update.status === 'available'
@@ -163,13 +159,7 @@ watch(
                   }}
                 </QtermButton>
               </template>
-              <QtermButton
-                v-else
-                variant="outline"
-                size="sm"
-                :disabled="!!props.applyingService"
-                @click="requestApply(update)"
-              >
+              <QtermButton v-else variant="outline" size="sm" :disabled="updateDisabled" @click="requestApply(update)">
                 <LoaderCircle
                   v-if="props.applyingService === update.service"
                   :size="14"
@@ -189,12 +179,12 @@ watch(
       </div>
 
       <QtermDialogFooter>
-        <QtermButton variant="outline" :disabled="props.loading || !!props.applyingService" @click="close">
+        <QtermButton variant="outline" :disabled="busy" @click="close">
           {{ t('shell.app.close') }}
         </QtermButton>
-        <QtermButton variant="outline" :disabled="props.loading || !!props.applyingService" @click="emit('retry')">
+        <QtermButton variant="outline" :disabled="busy" @click="emit('retry')">
           <RefreshCw :size="14" aria-hidden="true" />
-          {{ t('shell.docker.refresh') }}
+          {{ t(props.checkFailed ? 'shell.docker.retry' : 'shell.docker.refresh') }}
         </QtermButton>
       </QtermDialogFooter>
     </QtermDialogContent>

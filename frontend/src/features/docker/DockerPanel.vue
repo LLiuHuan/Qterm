@@ -1,17 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
-import {
-  ChevronDown,
-  ChevronRight,
-  CircleAlert,
-  Container,
-  Database,
-  Loader2,
-  Network,
-  Package,
-  RefreshCw,
-} from '@lucide/vue'
-import { IconButton, QtermButton, QtermEmptyState, QtermFormMessage, SegmentedTabs } from '../../components/common'
+import { ChevronDown, ChevronRight, Container, Database, Loader2, Network, Package, RefreshCw } from '@lucide/vue'
+import { IconButton, QtermButton, QtermEmptyState, SegmentedTabs } from '../../components/common'
 import {
   Accordion,
   AccordionContent,
@@ -75,12 +65,12 @@ type DockerTab = 'containers' | 'images' | 'volumes' | 'networks'
 interface DockerTabState<T> {
   items: T[]
   loading: boolean
-  error: string
+  failed: boolean
   loaded: boolean
 }
 
 function createTabState<T>(): DockerTabState<T> {
-  return shallowReactive<DockerTabState<T>>({ items: [] as T[], loading: false, error: '', loaded: false })
+  return shallowReactive<DockerTabState<T>>({ items: [] as T[], loading: false, failed: false, loaded: false })
 }
 
 const activeTab = ref<DockerTab>('containers')
@@ -95,9 +85,7 @@ const environment = ref<DockerEnvironment | null>(null)
 
 const loading = ref(false)
 
-const error = ref('')
-
-const actionError = ref('')
+const initializationFailed = ref(false)
 
 const busyId = ref('')
 
@@ -109,17 +97,15 @@ const imageDetailTarget = ref<DockerImage | null>(null)
 const volumeDetailTarget = ref<DockerVolume | null>(null)
 const networkDetailTarget = ref<DockerNetwork | null>(null)
 const deleteTarget = ref<DockerContainer | null>(null)
-const deleteError = ref('')
 const deleting = ref(false)
 
 const groupDeleteTarget = ref<DockerContainerGroup | null>(null)
-const groupDeleteError = ref('')
 const deletingGroup = ref(false)
 
 const composeUpdatesTarget = ref<{ id: string; name: string } | null>(null)
 const composeUpdates = ref<DockerComposeUpdate[]>([])
 const composeUpdatesLoading = ref(false)
-const composeUpdatesError = ref('')
+const composeUpdatesCheckFailed = ref(false)
 const composeApplyingService = ref('')
 let composeUpdatesSequence = 0
 const composeUpdatesOpen = computed(() => composeUpdatesTarget.value !== null)
@@ -127,27 +113,21 @@ const composeUpdatesBusy = computed(() => composeUpdatesLoading.value || !!compo
 
 const imageTarget = ref<DockerImage | null>(null)
 const volumeTarget = ref<DockerVolume | null>(null)
-const removeError = ref('')
 const removing = ref(false)
 
 type DockerPruneMode = 'dangling' | 'unused'
 const pruneMode = ref<DockerPruneMode | ''>('')
-const pruneError = ref('')
 const pruning = ref(false)
 
 const networkTarget = ref<DockerNetwork | null>(null)
-const networkDeleteError = ref('')
 const removingNetwork = ref(false)
 const pruneVolumesOpen = ref(false)
-const pruneVolumesError = ref('')
 const pruningVolumes = ref(false)
 const pruneNetworksOpen = ref(false)
-const pruneNetworksError = ref('')
 const pruningNetworks = ref(false)
 
 const enabled = ref<boolean | null>(null)
 const enabling = ref(false)
-const enableError = ref('')
 
 interface DockerContainerGroup {
   id: string
@@ -231,13 +211,6 @@ const tabLoading = computed(() => {
 const refreshing = computed(
   () => loading.value || containerTab.loading || imageTab.loading || volumeTab.loading || networkTab.loading,
 )
-
-const currentError = computed(() => {
-  if (activeTab.value === 'images') return imageTab.error
-  if (activeTab.value === 'volumes') return volumeTab.error
-  if (activeTab.value === 'networks') return networkTab.error
-  return containerTab.error
-})
 
 function tabCount<T>(state: DockerTabState<T>): number | undefined {
   return state.loaded ? state.items.length : undefined
@@ -371,11 +344,11 @@ function closeComposeUpdates(): void {
   composeUpdatesTarget.value = null
   composeUpdates.value = []
   composeUpdatesLoading.value = false
-  composeUpdatesError.value = ''
+  composeUpdatesCheckFailed.value = false
   composeApplyingService.value = ''
 }
 
-async function checkComposeUpdates(force = false): Promise<void> {
+async function checkComposeUpdates(force = false, quiet = false): Promise<void> {
   const target = composeUpdatesTarget.value
   if (!target || !props.sessionId || (!force && composeUpdatesLoading.value)) return
 
@@ -384,14 +357,16 @@ async function checkComposeUpdates(force = false): Promise<void> {
   const anchor = currentComposeGroup(groupId)?.containers[0]
   const sequence = ++composeUpdatesSequence
   composeUpdatesLoading.value = true
-  composeUpdatesError.value = ''
+  composeUpdatesCheckFailed.value = false
   try {
     if (!props.gateway.checkComposeUpdates) {
-      composeUpdatesError.value = t('shell.docker.composeUpdates.unavailable')
+      composeUpdatesCheckFailed.value = true
+      if (!quiet) toast.error(t('shell.docker.composeUpdates.unavailable'))
       return
     }
     if (!anchor) {
-      composeUpdatesError.value = t('shell.docker.actionFailed')
+      composeUpdatesCheckFailed.value = true
+      if (!quiet) toast.error(t('shell.docker.actionFailed'))
       return
     }
     const next = await props.gateway.checkComposeUpdates(sessionId, anchor.id)
@@ -403,7 +378,8 @@ async function checkComposeUpdates(force = false): Promise<void> {
       showEnableCard()
       return
     }
-    composeUpdatesError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    composeUpdatesCheckFailed.value = true
+    if (!quiet) toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     if (isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) composeUpdatesLoading.value = false
   }
@@ -413,7 +389,7 @@ function openComposeUpdates(group: DockerContainerGroup): void {
   if (busyId.value || composeUpdatesBusy.value) return
   composeUpdatesTarget.value = { id: group.id, name: group.name }
   composeUpdates.value = []
-  composeUpdatesError.value = ''
+  composeUpdatesCheckFailed.value = false
   void checkComposeUpdates()
 }
 
@@ -425,16 +401,17 @@ async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
   const groupId = target.id
   const anchor = currentComposeGroup(groupId)?.containers[0]
   if (!anchor || !props.gateway.applyComposeUpdate) {
-    composeUpdatesError.value = props.gateway.applyComposeUpdate
-      ? t('shell.docker.actionFailed')
-      : t('shell.docker.composeUpdates.unavailable')
+    const messageKey = props.gateway.applyComposeUpdate
+      ? 'shell.docker.actionFailed'
+      : 'shell.docker.composeUpdates.unavailable'
+    toast.error(t(messageKey))
     return
   }
 
   const sequence = ++composeUpdatesSequence
   composeApplyingService.value = update.service
   composeUpdatesLoading.value = true
-  composeUpdatesError.value = ''
+  composeUpdatesCheckFailed.value = false
   try {
     await props.gateway.applyComposeUpdate(sessionId, anchor.id, update.service, update.image)
     if (!isCurrentComposeUpdatesRequest(sequence, sessionId, groupId)) return
@@ -449,13 +426,10 @@ async function applyComposeUpdate(update: DockerComposeUpdate): Promise<void> {
       return
     }
 
-    const applyError = errorMessage(cause, t('shell.docker.actionFailed'))
-    composeUpdatesError.value = applyError
-    await loadContainers()
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
+    await loadContainers(true)
     if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
-      await checkComposeUpdates(true)
-
-      if (composeUpdatesTarget.value?.id === groupId) composeUpdatesError.value = applyError
+      await checkComposeUpdates(true, true)
     }
   } finally {
     if (props.sessionId === sessionId && composeUpdatesTarget.value?.id === groupId) {
@@ -474,7 +448,7 @@ function isNotEnabled(cause: unknown): boolean {
 function resetTab<T>(state: DockerTabState<T>): void {
   state.items = []
   state.loading = false
-  state.error = ''
+  state.failed = false
   state.loaded = false
 }
 
@@ -483,7 +457,6 @@ function resetTabs(): void {
   resetTab(imageTab)
   resetTab(volumeTab)
   resetTab(networkTab)
-  actionError.value = ''
 
   reset()
 }
@@ -492,29 +465,35 @@ function showEnableCard(): void {
   closeComposeUpdates()
   enabled.value = false
   environment.value = null
-  error.value = ''
+  initializationFailed.value = false
   resetTabs()
 }
 
 async function loadTab<T>(state: DockerTabState<T>, fetch: () => Promise<T[]>, quiet = false): Promise<void> {
   if (!quiet) {
     state.loading = true
-    state.error = ''
-    actionError.value = ''
+    state.failed = false
     reset()
   }
+  const sessionId = props.sessionId
   try {
-    state.items = await fetch()
+    const items = await fetch()
+    if (props.sessionId !== sessionId) return
+    state.items = items
     state.loaded = true
+    state.failed = false
   } catch (cause) {
+    if (props.sessionId !== sessionId) return
     if (isNotEnabled(cause)) {
       showEnableCard()
       return
     }
-    state.items = []
-    state.error = errorMessage(cause, t('shell.docker.actionFailed'))
+    if (!quiet) {
+      state.failed = true
+      toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
+    }
   } finally {
-    state.loading = false
+    if (props.sessionId === sessionId) state.loading = false
   }
 }
 
@@ -569,21 +548,24 @@ async function initialize(): Promise<void> {
     enabled.value = null
     environment.value = null
     loading.value = false
+    initializationFailed.value = false
     resetTabs()
     return
   }
+  const sessionId = props.sessionId
   loading.value = true
-  error.value = ''
-  enableError.value = ''
+  initializationFailed.value = false
   try {
-    const allowed = await props.gateway.panelEnabled(props.sessionId)
+    const allowed = await props.gateway.panelEnabled(sessionId)
+    if (props.sessionId !== sessionId) return
     enabled.value = allowed
     if (!allowed) {
       environment.value = null
       resetTabs()
       return
     }
-    const env = await props.gateway.environment(props.sessionId)
+    const env = await props.gateway.environment(sessionId)
+    if (props.sessionId !== sessionId) return
     environment.value = env
     if (!env.available) {
       resetTabs()
@@ -591,30 +573,31 @@ async function initialize(): Promise<void> {
     }
 
     await loadContainers()
-    if (activeTab.value !== 'containers') await ensureLoaded(activeTab.value)
+    if (props.sessionId === sessionId && activeTab.value !== 'containers') await ensureLoaded(activeTab.value)
   } catch (cause) {
+    if (props.sessionId !== sessionId) return
     if (isNotEnabled(cause)) {
       showEnableCard()
       return
     }
     environment.value = null
     resetTabs()
-    error.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    initializationFailed.value = true
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
-    loading.value = false
+    if (props.sessionId === sessionId) loading.value = false
   }
 }
 
 async function enable(): Promise<void> {
   if (enabling.value || !props.sessionId || !props.hostId) return
   enabling.value = true
-  enableError.value = ''
   try {
     await props.gateway.setPanelEnabled(props.hostId, true)
     enabled.value = true
     await initialize()
   } catch (cause) {
-    enableError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     enabling.value = false
   }
@@ -697,7 +680,9 @@ watch(
   () => props.sessionId,
   () => {
     activeTab.value = 'containers'
-    actionError.value = ''
+    environment.value = null
+    enabled.value = null
+    resetTabs()
     closeComposeUpdates()
     detailTarget.value = null
     deleteTarget.value = null
@@ -718,8 +703,6 @@ watch(
 )
 
 watch(activeTab, (tab) => {
-  actionError.value = ''
-
   reset()
   void ensureLoaded(tab)
 })
@@ -728,7 +711,6 @@ async function runAction(container: DockerContainer, action: DockerContainerActi
   if (busyId.value) return
   busyId.value = container.id
   busyAction.value = action
-  actionError.value = ''
   try {
     await props.gateway.containerAction(props.sessionId, container.id, action, false)
 
@@ -738,7 +720,7 @@ async function runAction(container: DockerContainer, action: DockerContainerActi
       showEnableCard()
       return
     }
-    actionError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     busyId.value = ''
     busyAction.value = ''
@@ -749,12 +731,11 @@ async function runComposeAction(group: DockerContainerGroup, action: DockerCompo
   if (busyId.value) return
   const anchor = group.containers[0]
   if (!anchor) {
-    actionError.value = t('shell.docker.actionFailed')
+    toast.error(t('shell.docker.actionFailed'))
     return
   }
   busyId.value = group.id
   busyAction.value = action
-  actionError.value = ''
   try {
     await props.gateway.composeAction(props.sessionId, anchor.id, action)
     await loadContainers()
@@ -763,7 +744,7 @@ async function runComposeAction(group: DockerContainerGroup, action: DockerCompo
       showEnableCard()
       return
     }
-    actionError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     busyId.value = ''
     busyAction.value = ''
@@ -777,7 +758,6 @@ async function openTerminalCommand(
 ): Promise<void> {
   if (busyId.value) return
   busyId.value = container.id
-  actionError.value = ''
   try {
     await run(props.sessionId, container.id)
   } catch (cause) {
@@ -785,7 +765,7 @@ async function openTerminalCommand(
       showEnableCard()
       return
     }
-    actionError.value = errorMessage(cause, t(failureKey))
+    toast.error(errorMessage(cause, t(failureKey)))
   } finally {
     busyId.value = ''
     busyAction.value = ''
@@ -840,7 +820,6 @@ async function openGroupTerminalCommand(
   const anchor = group.containers[0]
   if (!anchor || busyId.value) return
   busyId.value = group.id
-  actionError.value = ''
   try {
     await run(props.sessionId, anchor.id)
   } catch (cause) {
@@ -848,7 +827,7 @@ async function openGroupTerminalCommand(
       showEnableCard()
       return
     }
-    actionError.value = errorMessage(cause, t(failureKey))
+    toast.error(errorMessage(cause, t(failureKey)))
   } finally {
     busyId.value = ''
   }
@@ -858,11 +837,10 @@ async function editComposeFile(group: DockerContainerGroup): Promise<void> {
   const anchor = group.containers[0]
   if (!anchor || busyId.value) return
   busyId.value = group.id
-  actionError.value = ''
   try {
     const path = await props.gateway.composeFilePath(props.sessionId, anchor.id)
     if (!path) {
-      actionError.value = t('shell.docker.composeFileMissing')
+      toast.error(t('shell.docker.composeFileMissing'))
       return
     }
     requestRemoteTextEditor(props.sessionId, path)
@@ -871,14 +849,13 @@ async function editComposeFile(group: DockerContainerGroup): Promise<void> {
       showEnableCard()
       return
     }
-    actionError.value = errorMessage(cause, t('shell.docker.composeFileMissing'))
+    toast.error(errorMessage(cause, t('shell.docker.composeFileMissing')))
   } finally {
     busyId.value = ''
   }
 }
 
 function requestDeleteGroup(group: DockerContainerGroup): void {
-  groupDeleteError.value = ''
   groupDeleteTarget.value = group
 }
 
@@ -888,12 +865,10 @@ async function confirmDeleteGroup(): Promise<void> {
   const anchor = group.containers[0]
   if (!anchor) {
     groupDeleteTarget.value = null
-    groupDeleteError.value = ''
-    actionError.value = t('shell.docker.actionFailed')
+    toast.error(t('shell.docker.actionFailed'))
     return
   }
   deletingGroup.value = true
-  groupDeleteError.value = ''
   try {
     await props.gateway.composeAction(props.sessionId, anchor.id, 'down')
     groupDeleteTarget.value = null
@@ -906,14 +881,13 @@ async function confirmDeleteGroup(): Promise<void> {
       showEnableCard()
       return
     }
-    groupDeleteError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     deletingGroup.value = false
   }
 }
 
 function requestDelete(container: DockerContainer): void {
-  deleteError.value = ''
   deleteTarget.value = container
 }
 
@@ -921,7 +895,6 @@ async function confirmDelete(): Promise<void> {
   const container = deleteTarget.value
   if (!container || deleting.value) return
   deleting.value = true
-  deleteError.value = ''
   try {
     await props.gateway.containerAction(props.sessionId, container.id, 'remove', container.state === 'running')
     deleteTarget.value = null
@@ -933,7 +906,7 @@ async function confirmDelete(): Promise<void> {
       showEnableCard()
       return
     }
-    deleteError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     deleting.value = false
   }
@@ -941,7 +914,6 @@ async function confirmDelete(): Promise<void> {
 
 function requestRemoveImage(image: DockerImage): void {
   if (removing.value) return
-  removeError.value = ''
   imageTarget.value = image
 }
 
@@ -950,7 +922,6 @@ async function confirmRemoveImage(): Promise<void> {
   if (!image || removing.value) return
   removing.value = true
   busyId.value = image.id
-  removeError.value = ''
   try {
     await props.gateway.removeImage(props.sessionId, dockerRemoveTarget(image))
     imageTarget.value = null
@@ -963,7 +934,7 @@ async function confirmRemoveImage(): Promise<void> {
       showEnableCard()
       return
     }
-    removeError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     removing.value = false
     busyId.value = ''
@@ -972,7 +943,6 @@ async function confirmRemoveImage(): Promise<void> {
 
 function requestRemoveVolume(volume: DockerVolume): void {
   if (removing.value) return
-  removeError.value = ''
   volumeTarget.value = volume
 }
 
@@ -981,7 +951,6 @@ async function confirmRemoveVolume(): Promise<void> {
   if (!volume || removing.value) return
   removing.value = true
   busyId.value = volume.name
-  removeError.value = ''
   try {
     await props.gateway.removeVolume(props.sessionId, volume.name)
     volumeTarget.value = null
@@ -993,7 +962,7 @@ async function confirmRemoveVolume(): Promise<void> {
       showEnableCard()
       return
     }
-    removeError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     removing.value = false
     busyId.value = ''
@@ -1002,7 +971,6 @@ async function confirmRemoveVolume(): Promise<void> {
 
 function requestPrune(mode: DockerPruneMode): void {
   if (pruning.value) return
-  pruneError.value = ''
   pruneMode.value = mode
 }
 
@@ -1010,7 +978,6 @@ async function confirmPrune(): Promise<void> {
   const mode = pruneMode.value
   if (!mode || pruning.value) return
   pruning.value = true
-  pruneError.value = ''
   try {
     const removed = await props.gateway.pruneImages(props.sessionId, mode === 'unused')
     pruneMode.value = ''
@@ -1023,7 +990,7 @@ async function confirmPrune(): Promise<void> {
       showEnableCard()
       return
     }
-    pruneError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     pruning.value = false
   }
@@ -1031,7 +998,6 @@ async function confirmPrune(): Promise<void> {
 
 function requestRemoveNetwork(network: DockerNetwork): void {
   if (removingNetwork.value) return
-  networkDeleteError.value = ''
   networkTarget.value = network
 }
 
@@ -1040,7 +1006,6 @@ async function confirmRemoveNetwork(): Promise<void> {
   if (!network || removingNetwork.value) return
   removingNetwork.value = true
   busyId.value = network.id
-  networkDeleteError.value = ''
   try {
     await props.gateway.removeNetwork(props.sessionId, network.id)
     networkTarget.value = null
@@ -1053,7 +1018,7 @@ async function confirmRemoveNetwork(): Promise<void> {
       showEnableCard()
       return
     }
-    networkDeleteError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     removingNetwork.value = false
     busyId.value = ''
@@ -1062,14 +1027,12 @@ async function confirmRemoveNetwork(): Promise<void> {
 
 function requestPruneVolumes(): void {
   if (pruningVolumes.value) return
-  pruneVolumesError.value = ''
   pruneVolumesOpen.value = true
 }
 
 async function confirmPruneVolumes(): Promise<void> {
   if (!pruneVolumesOpen.value || pruningVolumes.value) return
   pruningVolumes.value = true
-  pruneVolumesError.value = ''
   try {
     const removed = (await props.gateway.pruneVolumes?.(props.sessionId)) ?? 0
     pruneVolumesOpen.value = false
@@ -1083,7 +1046,7 @@ async function confirmPruneVolumes(): Promise<void> {
       showEnableCard()
       return
     }
-    pruneVolumesError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     pruningVolumes.value = false
   }
@@ -1091,14 +1054,12 @@ async function confirmPruneVolumes(): Promise<void> {
 
 function requestPruneNetworks(): void {
   if (pruningNetworks.value) return
-  pruneNetworksError.value = ''
   pruneNetworksOpen.value = true
 }
 
 async function confirmPruneNetworks(): Promise<void> {
   if (!pruneNetworksOpen.value || pruningNetworks.value) return
   pruningNetworks.value = true
-  pruneNetworksError.value = ''
   try {
     const removed = await props.gateway.pruneNetworks(props.sessionId)
     pruneNetworksOpen.value = false
@@ -1112,7 +1073,7 @@ async function confirmPruneNetworks(): Promise<void> {
       showEnableCard()
       return
     }
-    pruneNetworksError.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     pruningNetworks.value = false
   }
@@ -1193,7 +1154,6 @@ onBeforeUnmount(() => {
             {{ t('shell.docker.enableAction') }}
           </QtermButton>
         </QtermEmptyState>
-        <QtermFormMessage v-if="enableError" variant="error">{{ enableError }}</QtermFormMessage>
       </div>
 
       <QtermEmptyState
@@ -1208,9 +1168,11 @@ onBeforeUnmount(() => {
         }}</QtermButton>
       </QtermEmptyState>
 
-      <template v-else>
-        <QtermFormMessage v-if="actionError" variant="error" class="mx-3 mt-2">{{ actionError }}</QtermFormMessage>
+      <div v-else-if="initializationFailed" class="flex justify-center p-3" data-testid="docker-error">
+        <QtermButton variant="outline" size="sm" @click="initialize">{{ t('shell.docker.retry') }}</QtermButton>
+      </div>
 
+      <template v-else>
         <template v-if="activeTab === 'containers'">
           <QtermEmptyState
             v-if="tabLoading && !containers.length"
@@ -1224,15 +1186,13 @@ onBeforeUnmount(() => {
             data-testid="docker-loading"
           />
 
-          <QtermEmptyState
-            v-else-if="currentError || error"
-            variant="outlined"
-            role="alert"
-            :icon="CircleAlert"
-            class="mx-1 my-2 px-3"
-            :description="currentError || error"
-            data-testid="docker-error"
-          />
+          <div
+            v-else-if="containerTab.failed && !containerTab.loaded"
+            class="flex justify-center p-3"
+            data-testid="docker-containers-error"
+          >
+            <QtermButton variant="outline" size="sm" @click="refresh">{{ t('shell.docker.retry') }}</QtermButton>
+          </div>
 
           <QtermEmptyState
             v-else-if="!groups.length"
@@ -1403,15 +1363,13 @@ onBeforeUnmount(() => {
             data-testid="docker-images-loading"
           />
 
-          <QtermEmptyState
-            v-else-if="imageTab.error"
-            variant="outlined"
-            role="alert"
-            :icon="CircleAlert"
-            class="mx-1 my-2 px-3"
-            :description="imageTab.error"
+          <div
+            v-else-if="imageTab.failed && !imageTab.loaded"
+            class="flex justify-center p-3"
             data-testid="docker-images-error"
-          />
+          >
+            <QtermButton variant="outline" size="sm" @click="refresh">{{ t('shell.docker.retry') }}</QtermButton>
+          </div>
 
           <QtermEmptyState
             v-else-if="!imageTab.items.length"
@@ -1479,15 +1437,13 @@ onBeforeUnmount(() => {
             data-testid="docker-volumes-loading"
           />
 
-          <QtermEmptyState
-            v-else-if="volumeTab.error"
-            variant="outlined"
-            role="alert"
-            :icon="CircleAlert"
-            class="mx-1 my-2 px-3"
-            :description="volumeTab.error"
+          <div
+            v-else-if="volumeTab.failed && !volumeTab.loaded"
+            class="flex justify-center p-3"
             data-testid="docker-volumes-error"
-          />
+          >
+            <QtermButton variant="outline" size="sm" @click="refresh">{{ t('shell.docker.retry') }}</QtermButton>
+          </div>
 
           <QtermEmptyState
             v-else-if="!volumeTab.items.length"
@@ -1570,15 +1526,13 @@ onBeforeUnmount(() => {
             data-testid="docker-networks-loading"
           />
 
-          <QtermEmptyState
-            v-else-if="networkTab.error"
-            variant="outlined"
-            role="alert"
-            :icon="CircleAlert"
-            class="mx-1 my-2 px-3"
-            :description="networkTab.error"
+          <div
+            v-else-if="networkTab.failed && !networkTab.loaded"
+            class="flex justify-center p-3"
             data-testid="docker-networks-error"
-          />
+          >
+            <QtermButton variant="outline" size="sm" @click="refresh">{{ t('shell.docker.retry') }}</QtermButton>
+          </div>
 
           <QtermEmptyState
             v-else-if="!networkTab.items.length"
@@ -1656,7 +1610,7 @@ onBeforeUnmount(() => {
       :updates="composeUpdates"
       :loading="composeUpdatesLoading"
       :applying-service="composeApplyingService"
-      :error="composeUpdatesError"
+      :check-failed="composeUpdatesCheckFailed"
       @close="closeComposeUpdates"
       @retry="checkComposeUpdates()"
       @apply="applyComposeUpdate"
@@ -1698,7 +1652,6 @@ onBeforeUnmount(() => {
       :title="t('shell.docker.confirmDeleteTitle')"
       :message="deleteTarget ? t('shell.docker.confirmDeleteMessage', { name: deleteTarget.name }) : ''"
       :hint="deleteTarget?.state === 'running' ? t('shell.docker.confirmDeleteRunning') : ''"
-      :error="deleteError"
       :confirm-text="t('shell.docker.delete')"
       :loading="deleting"
       @close="deleteTarget = null"
@@ -1710,7 +1663,6 @@ onBeforeUnmount(() => {
       :title="t('shell.docker.confirmRemoveImageTitle')"
       :message="imageTarget ? t('shell.docker.confirmRemoveImageMessage', { name: imageLabel(imageTarget) }) : ''"
       :hint="imageTarget?.inUse ? t('shell.docker.inUseImageHint') : ''"
-      :error="removeError"
       :confirm-text="t('shell.docker.removeImage')"
       :loading="removing"
       @close="imageTarget = null"
@@ -1722,7 +1674,6 @@ onBeforeUnmount(() => {
       :title="t('shell.docker.confirmRemoveVolumeTitle')"
       :message="volumeTarget ? t('shell.docker.confirmRemoveVolumeMessage', { name: volumeTarget.name }) : ''"
       :hint="volumeTarget?.inUse ? t('shell.docker.inUseVolumeHint') : ''"
-      :error="removeError"
       :confirm-text="t('shell.docker.removeVolume')"
       :loading="removing"
       @close="volumeTarget = null"
@@ -1735,7 +1686,6 @@ onBeforeUnmount(() => {
       :message="pruneMessage"
       :hint="pruneMode === 'unused' ? t('shell.docker.pruneUnusedWarning') : ''"
       :items="pruneItems"
-      :error="pruneError"
       :confirm-text="pruneMode === 'unused' ? t('shell.docker.pruneUnused') : t('shell.docker.pruneDangling')"
       :loading="pruning"
       @close="pruneMode = ''"
@@ -1747,7 +1697,6 @@ onBeforeUnmount(() => {
       :title="t('shell.docker.confirmRemoveNetworkTitle')"
       :message="networkTarget ? t('shell.docker.confirmRemoveNetworkMessage', { name: networkTarget.name }) : ''"
       :hint="networkTarget?.inUse ? t('shell.docker.inUseNetworkHint') : ''"
-      :error="networkDeleteError"
       :confirm-text="t('shell.docker.removeNetwork')"
       :loading="removingNetwork"
       @close="networkTarget = null"
@@ -1760,7 +1709,6 @@ onBeforeUnmount(() => {
       :message="t('shell.docker.confirmPruneVolumesMessage', { count: unusedVolumes.length })"
       :hint="t('shell.docker.pruneVolumesWarning')"
       :items="pruneVolumeItems"
-      :error="pruneVolumesError"
       :confirm-text="t('shell.docker.pruneVolumes')"
       :loading="pruningVolumes"
       @close="pruneVolumesOpen = false"
@@ -1773,7 +1721,6 @@ onBeforeUnmount(() => {
       :message="t('shell.docker.confirmPruneNetworksMessage', { count: removableUnusedNetworks.length })"
       :hint="t('shell.docker.pruneNetworksWarning')"
       :items="pruneNetworkItems"
-      :error="pruneNetworksError"
       :confirm-text="t('shell.docker.pruneNetworks')"
       :loading="pruningNetworks"
       @close="pruneNetworksOpen = false"
@@ -1786,7 +1733,6 @@ onBeforeUnmount(() => {
       :message="t('shell.docker.deleteGroupMessage')"
       :hint="t('shell.docker.deleteGroupHint')"
       :items="groupDeleteTarget ? [groupDeleteTarget.name] : []"
-      :error="groupDeleteError"
       :confirm-text="t('shell.docker.deleteGroup')"
       :loading="deletingGroup"
       @close="groupDeleteTarget = null"

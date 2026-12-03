@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, Copy } from '@lucide/vue'
-import { QtermButton, QtermFormMessage, QtermInfoList, type QtermInfoItem } from '../../components/common'
+import { QtermButton, QtermInfoList, type QtermInfoItem } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogHeader } from '../../components/common/dialog'
 import { ScrollArea } from '../../components/common/control-primitives'
 import { dockerStateLabelKey, type DockerContainerDetail, type DockerGateway } from '@/services/docker.ts'
 import { writeClipboardText } from '@/services/clipboard.ts'
 import { errorMessage } from '@/services/errors.ts'
+import { toast } from '@/services/toast'
 import { formatDateTime } from '@/lib/datetime.ts'
 import { useI18n } from '@/locales'
 
@@ -27,7 +28,7 @@ const { t } = useI18n()
 
 const detail = ref<DockerContainerDetail | null>(null)
 const loading = ref(false)
-const error = ref('')
+const loadFailed = ref(false)
 
 let requestSequence = 0
 
@@ -92,16 +93,20 @@ async function copyEnvironment(): Promise<void> {
     }, 1600)
   } catch {
     envCopied.value = false
+    toast.error(t('shell.app.copyFailed'))
   }
 }
 
-onBeforeUnmount(stopCopiedTimer)
+onBeforeUnmount(() => {
+  requestSequence += 1
+  stopCopiedTimer()
+})
 
 async function load(): Promise<void> {
   const version = ++requestSequence
   if (!props.open || !props.sessionId || !props.containerId) return
   loading.value = true
-  error.value = ''
+  loadFailed.value = false
   try {
     const next = await props.gateway.containerDetail(props.sessionId, props.containerId)
     if (version !== requestSequence) return
@@ -109,19 +114,20 @@ async function load(): Promise<void> {
   } catch (cause) {
     if (version !== requestSequence) return
     detail.value = null
-    error.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    loadFailed.value = true
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     if (version === requestSequence) loading.value = false
   }
 }
 
 watch(
-  () => [props.open, props.containerId],
+  () => [props.open, props.sessionId, props.containerId] as const,
   () => {
     if (!props.open) {
       requestSequence += 1
       detail.value = null
-      error.value = ''
+      loadFailed.value = false
       loading.value = false
       return
     }
@@ -151,7 +157,9 @@ watch(
         <ScrollArea class="docker-detail-scroll" type="scroll" :scroll-hide-delay="600">
           <div class="flex flex-col gap-4 px-2 py-3">
             <span v-if="loading" class="block text-xs text-qt-muted">{{ t('shell.docker.loading') }}</span>
-            <QtermFormMessage v-else-if="error" variant="error">{{ error }}</QtermFormMessage>
+            <QtermButton v-else-if="loadFailed" variant="outline" size="sm" class="self-start" @click="load">
+              {{ t('shell.docker.retry') }}
+            </QtermButton>
             <span v-else-if="!detail" class="block text-xs text-qt-muted">{{ t('shell.docker.detailEmpty') }}</span>
             <template v-else>
               <section class="grid gap-2">

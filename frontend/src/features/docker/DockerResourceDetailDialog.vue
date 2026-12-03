@@ -1,9 +1,10 @@
 <script setup lang="ts" generic="T">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { QtermButton, QtermFormMessage } from '../../components/common'
+import { QtermButton } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogHeader } from '../../components/common/dialog'
 import { ScrollArea } from '../../components/common/control-primitives'
 import { errorMessage } from '../../services/errors'
+import { toast } from '../../services/toast'
 import { useI18n } from '@/locales'
 
 const props = withDefaults(
@@ -25,14 +26,14 @@ const { t } = useI18n()
 
 const detail = shallowRef<T | null>(null)
 const loading = ref(false)
-const error = ref('')
+const loadFailed = ref(false)
 
 let requestSequence = 0
 
 async function runLoad(): Promise<void> {
   const version = ++requestSequence
   loading.value = true
-  error.value = ''
+  loadFailed.value = false
   try {
     const next = await props.load()
     if (version !== requestSequence) return
@@ -40,7 +41,8 @@ async function runLoad(): Promise<void> {
   } catch (cause) {
     if (version !== requestSequence) return
     detail.value = null
-    error.value = errorMessage(cause, t('shell.docker.actionFailed'))
+    loadFailed.value = true
+    toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
     if (version === requestSequence) loading.value = false
   }
@@ -49,7 +51,7 @@ async function runLoad(): Promise<void> {
 function reset(): void {
   requestSequence += 1
   detail.value = null
-  error.value = ''
+  loadFailed.value = false
   loading.value = false
 }
 
@@ -86,12 +88,9 @@ const content = computed(() => detail.value as T)
         <ScrollArea class="docker-detail-scroll" type="scroll" :scroll-hide-delay="600">
           <div class="flex flex-col gap-4 px-2 py-3">
             <span v-if="loading" class="block text-xs text-qt-muted">{{ t('shell.docker.detailLoading') }}</span>
-            <div v-else-if="error" class="flex flex-col items-start gap-2">
-              <QtermFormMessage variant="error">{{ error }}</QtermFormMessage>
-              <QtermButton variant="outline" size="sm" type="button" @click="runLoad">
-                {{ t('shell.docker.retry') }}
-              </QtermButton>
-            </div>
+            <QtermButton v-else-if="loadFailed" variant="outline" size="sm" class="self-start" @click="runLoad">
+              {{ t('shell.docker.retry') }}
+            </QtermButton>
             <slot v-else-if="detail" :detail="content" />
           </div>
         </ScrollArea>
