@@ -83,8 +83,15 @@ const updateDescriptionKey = computed(() => {
 const downloading = computed(() => updateStatus.value.state === 'downloading')
 const installing = computed(() => updateStatus.value.state === 'installing')
 const canCheck = computed(() => updateAvailable && !updateState.busy && !downloading.value)
+
 const canDownload = computed(
-  () => updateStatus.value.state === 'available' && Boolean(updateRelease.value?.asset.url) && !updateState.busy,
+  () =>
+    (updateStatus.value.state === 'available' || updateStatus.value.state === 'failed') &&
+    Boolean(updateRelease.value?.asset.url) &&
+    !updateState.busy,
+)
+const downloadLabel = computed(() =>
+  updateStatus.value.state === 'failed' ? 'about.update.retry' : 'about.update.download',
 )
 
 const canInstall = computed(() => updateStatus.value.state === 'ready' && !updateState.busy)
@@ -363,7 +370,7 @@ async function downloadLog(): Promise<void> {
         </QtermButton>
         <QtermButton v-if="canDownload" type="button" data-update-download @click="downloadNow">
           <Download :size="14" aria-hidden="true" />
-          {{ t('about.update.download') }}
+          {{ t(downloadLabel) }}
         </QtermButton>
         <QtermButton v-if="canInstall" type="button" data-update-install @click="installNow">
           <RotateCcw :size="14" aria-hidden="true" />

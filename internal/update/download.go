@@ -20,7 +20,7 @@ const (
 	maxChecksumBytes = 1 << 20
 )
 
-func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, error) {
+func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, string, error) {
 	dir := filepath.Join(s.tempRoot, "qterm-update", sanitizeSegment(release.Tag))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		slog.Warn("update staging directory create failed",
@@ -28,7 +28,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"dir", dir,
 			"error", err,
 		)
-		return "", downloadFailed("mkdir")
+		return "", "", downloadFailed("mkdir")
 	}
 	target := filepath.Join(dir, release.Asset.Name)
 	partial := target + ".part"
@@ -37,7 +37,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 
 	sums, err := s.fetchChecksums(ctx)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	expected, found := checksumFor(sums, release.Asset.Name)
 	if !found {
@@ -46,26 +46,24 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"asset", release.Asset.Name,
 			"version", release.Version,
 		)
-		return "", checksumMissing()
+		return "", "", checksumMissing()
 	}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, release.Asset.URL, nil)
-	if err != nil {
+	if _, err := http.NewRequestWithContext(ctx, http.MethodGet, release.Asset.URL, nil); err != nil {
 		slog.Warn("update download request invalid", "event", "update.download.request_invalid", "asset", release.Asset.Name)
-		return "", downloadFailed("request")
+		return "", "", downloadFailed("request")
 	}
-	request.Header.Set("User-Agent", "Qterm-Updater")
-	response, err := s.downloadClient.Do(request)
+	response, err := s.doDownloadAttempt(ctx, release.Asset.URL)
 	if err != nil {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", "", ctx.Err()
 		}
 		slog.Warn("update download request failed",
 			"event", "update.download.request_failed",
 			"asset", release.Asset.Name,
 			"error", err,
 		)
-		return "", downloadFailed("network")
+		return "", "", downloadFailed("network")
 	}
 	if response.StatusCode != http.StatusOK {
 		_ = response.Body.Close()
@@ -74,7 +72,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"asset", release.Asset.Name,
 			"status", response.StatusCode,
 		)
-		return "", downloadFailed("HTTP " + strconv.Itoa(response.StatusCode))
+		return "", "", downloadFailed("HTTP " + strconv.Itoa(response.StatusCode))
 	}
 
 	body := newStallGuard(response.Body, downloadStallTimeout)
@@ -82,7 +80,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 
 	file, err := os.OpenFile(partial, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return "", downloadFailed("open")
+		return "", "", downloadFailed("open")
 	}
 	hasher := sha256.New()
 	writer := &progressWriter{
@@ -100,7 +98,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 	if copyErr != nil {
 		_ = os.Remove(partial)
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", "", ctx.Err()
 		}
 		if body.Stalled() {
 
@@ -109,7 +107,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 				"asset", release.Asset.Name,
 				"bytes", written,
 			)
-			return "", downloadFailed("stalled")
+			return "", "", downloadFailed("stalled")
 		}
 		slog.Warn("update download copy failed",
 			"event", "update.download.copy_failed",
@@ -117,7 +115,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"bytes", written,
 			"error", copyErr,
 		)
-		return "", downloadFailed("copy")
+		return "", "", downloadFailed("copy")
 	}
 	if closeErr != nil {
 		_ = os.Remove(partial)
@@ -126,7 +124,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"asset", release.Asset.Name,
 			"error", closeErr,
 		)
-		return "", downloadFailed("close")
+		return "", "", downloadFailed("close")
 	}
 	if writer.total > 0 && written != writer.total {
 		_ = os.Remove(partial)
@@ -136,7 +134,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"bytes", written,
 			"total", writer.total,
 		)
-		return "", downloadFailed("truncated")
+		return "", "", downloadFailed("truncated")
 	}
 
 	actual := hex.EncodeToString(hasher.Sum(nil))
@@ -147,7 +145,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"asset", release.Asset.Name,
 			"bytes", written,
 		)
-		return "", checksumMismatch()
+		return "", "", checksumMismatch()
 	}
 	if err := os.Rename(partial, target); err != nil {
 		_ = os.Remove(partial)
@@ -156,9 +154,9 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 			"target", target,
 			"error", err,
 		)
-		return "", downloadFailed("rename")
+		return "", "", downloadFailed("rename")
 	}
-	return target, nil
+	return target, expected, nil
 }
 
 func (s *Service) fetchChecksums(ctx context.Context) (string, error) {
@@ -196,12 +194,10 @@ func (s *Service) fetchChecksums(ctx context.Context) (string, error) {
 }
 
 func (s *Service) fetchText(ctx context.Context, url string, limit int64, fallback func() error) (string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
+	if _, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil); err != nil {
 		return "", fallback()
 	}
-	request.Header.Set("User-Agent", "Qterm-Updater")
-	response, err := s.downloadClient.Do(request)
+	response, err := s.doDownloadAttempt(ctx, url)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -212,11 +208,23 @@ func (s *Service) fetchText(ctx context.Context, url string, limit int64, fallba
 	if response.StatusCode != http.StatusOK {
 		return "", fallback()
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, limit))
+
+	body := newStallGuard(response.Body, downloadStallTimeout)
+	defer func() { _ = body.Close() }()
+	content, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if body.Stalled() {
+			return "", downloadFailed("checksum-stalled")
+		}
 		return "", fallback()
 	}
-	return string(body), nil
+	if int64(len(content)) > limit {
+		return "", downloadFailed("checksum-too-large")
+	}
+	return string(content), nil
 }
 
 func checksumFor(sums, name string) (string, bool) {

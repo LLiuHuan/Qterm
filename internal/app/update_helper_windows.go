@@ -5,7 +5,6 @@ package app
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"syscall"
 	"time"
 	"unsafe"
@@ -22,7 +21,7 @@ func applyUpdatePlan(plan update.UpdatePlan) error {
 		waitForProcessExit(plan.Pid, helperWaitLimit)
 	}
 	helperLogger.log("INFO", "helper.apply.extract_start", "archive", plan.Archive, "target", plan.Target)
-	if err := update.ApplyStagedArchive(plan.Archive, plan.Target); err != nil {
+	if err := update.ApplyVerifiedStagedArchive(plan.Archive, plan.Target, plan.ArchiveSHA256); err != nil {
 
 		helperLogger.log("ERROR", "helper.apply.extract_failed", "archive", plan.Archive, "target", plan.Target, "error", err)
 		reportHelperFailure("安装更新失败", "无法用新版本替换当前程序：\n"+plan.Target+"\n\n请手动下载安装包。")
@@ -45,7 +44,7 @@ func applyUpdatePlan(plan update.UpdatePlan) error {
 	}
 
 	helperLogger.log("INFO", "helper.relaunch.start", "target", plan.Target)
-	if err := relaunchTarget(plan.Target); err != nil {
+	if err := relaunchTarget(plan.Target, plan.Args); err != nil {
 		helperLogger.log("ERROR", "helper.relaunch.failed", "target", plan.Target, "error", err)
 		reportHelperFailure("更新已完成，但启动失败", "新版本已经替换到位，请手动打开：\n"+plan.Target)
 		return err
@@ -71,22 +70,22 @@ func waitForProcessExit(pid int, limit time.Duration) {
 	helperLogger.log("INFO", "helper.wait.process_exit", "pid", pid, "status", status, "elapsed_ms", elapsed.Milliseconds())
 }
 
-func relaunchTarget(target string) error {
-	asUserErr := relaunchTargetAsUser(target)
+func relaunchTarget(target string, args []string) error {
+	asUserErr := relaunchTargetAsUser(target, args)
 	if asUserErr == nil {
 		helperLogger.log("INFO", "helper.relaunch.launched", "target", target, "method", "create_process_as_user")
 		return nil
 	}
 
-	helperLogger.log("WARN", "helper.relaunch.fallback", "target", target, "method", "explorer_shell", "error", asUserErr)
-	if err := relaunchViaShell(target); err != nil {
+	helperLogger.log("WARN", "helper.relaunch.fallback", "target", target, "method", "create_process_with_token", "error", asUserErr)
+	if err := relaunchViaShell(target, args); err != nil {
 		return err
 	}
-	helperLogger.log("INFO", "helper.relaunch.launched", "target", target, "method", "explorer_shell")
+	helperLogger.log("INFO", "helper.relaunch.launched", "target", target, "method", "create_process_with_token")
 	return nil
 }
 
-func relaunchTargetAsUser(target string) error {
+func relaunchTargetAsUser(target string, args []string) error {
 	token, err := openShellToken()
 	if err != nil {
 		return err
@@ -110,6 +109,10 @@ func relaunchTargetAsUser(target string) error {
 	if err != nil {
 		return err
 	}
+	commandLine, err := composeTargetCommandLine(target, args)
+	if err != nil {
+		return err
+	}
 	startup := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
 	startup.Desktop = desktop
 	startup.Flags = windows.STARTF_USESHOWWINDOW
@@ -117,11 +120,12 @@ func relaunchTargetAsUser(target string) error {
 
 	var processInfo windows.ProcessInformation
 	flags := uint32(windows.CREATE_UNICODE_ENVIRONMENT)
-	if err := windows.CreateProcessAsUser(token, application, nil, nil, nil, false, flags, environment, nil, &startup, &processInfo); err != nil {
+	if err := windows.CreateProcessAsUser(token, application, &commandLine[0], nil, nil, false, flags, environment, nil, &startup, &processInfo); err != nil {
 		return err
 	}
 	_ = windows.CloseHandle(processInfo.Thread)
-	return windows.CloseHandle(processInfo.Process)
+	_ = windows.CloseHandle(processInfo.Process)
+	return nil
 }
 
 func openShellToken() (windows.Token, error) {
@@ -152,12 +156,44 @@ func openShellToken() (windows.Token, error) {
 	return primary, nil
 }
 
-func relaunchViaShell(target string) error {
-	command := exec.Command("explorer.exe", target)
-	if err := command.Start(); err != nil {
+func relaunchViaShell(target string, args []string) error {
+	token, err := openShellToken()
+	if err != nil {
 		return err
 	}
-	return command.Process.Release()
+	defer token.Close()
+
+	var environment *uint16
+	if err := windows.CreateEnvironmentBlock(&environment, token, false); err != nil {
+		return err
+	}
+	defer func() { _ = windows.DestroyEnvironmentBlock(environment) }()
+
+	application, err := windows.UTF16PtrFromString(target)
+	if err != nil {
+		return err
+	}
+	desktop, err := windows.UTF16PtrFromString(`winsta0\default`)
+	if err != nil {
+		return err
+	}
+	commandLine, err := composeTargetCommandLine(target, args)
+	if err != nil {
+		return err
+	}
+	startup := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
+	startup.Desktop = desktop
+	startup.Flags = windows.STARTF_USESHOWWINDOW
+	startup.ShowWindow = windows.SW_SHOWNORMAL
+
+	var processInfo windows.ProcessInformation
+	flags := uint32(windows.CREATE_UNICODE_ENVIRONMENT)
+	if err := createProcessWithToken(token, application, &commandLine[0], flags, environment, nil, &startup, &processInfo); err != nil {
+		return err
+	}
+	_ = windows.CloseHandle(processInfo.Thread)
+	_ = windows.CloseHandle(processInfo.Process)
+	return nil
 }
 
 func reportHelperFailure(title, body string) {

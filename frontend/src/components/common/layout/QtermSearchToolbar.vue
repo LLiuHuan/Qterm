@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { Search, X } from '@lucide/vue'
 import QtermButton from '../button/QtermButton.vue'
 import QtermInput from '../form-controls/QtermInput.vue'
@@ -13,6 +14,15 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+const inputRef = ref<InstanceType<typeof QtermInput> | null>(null)
+
+function focus(): void {
+  const element = inputRef.value?.$el as HTMLElement | undefined
+  element?.focus()
+}
+
+defineExpose({ focus })
 </script>
 
 <template>
@@ -20,6 +30,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
     <label class="snippet-panel-search relative flex min-w-0 flex-1 items-center text-qt-muted">
       <Search class="pointer-events-none absolute left-2.5 z-1" :size="16" aria-hidden="true" />
       <QtermInput
+        ref="inputRef"
         :model-value="props.modelValue"
         class="qterm-reference-input bg-qt-panel pl-8 pr-9"
         type="search"

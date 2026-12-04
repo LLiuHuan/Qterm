@@ -229,7 +229,8 @@ function paneTitle(pane: SftpWorkspacePaneState): string {
 function paneStatus(pane: SftpWorkspacePaneState): string {
   if (pane.kind === 'local') return t('sftp.ui.connected')
   if (pane.connecting) return t('sftp.ui.connecting')
-  if (pane.remoteSudoUser) return t('sftp.ui.sudoIdentity', { user: pane.remoteSudoUser })
+
+  if (pane.remoteSudoUser) return pane.remoteSudoUser
   return pane.selectedSessionId ? t('sftp.ui.connected') : t('sftp.ui.disconnected')
 }
 function paneUnavailableTitle(pane: SftpWorkspacePaneState): string {

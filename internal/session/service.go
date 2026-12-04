@@ -332,6 +332,8 @@ func (s *Service) Close() error {
 
 			slog.Warn("session shutdown timed out", "event", "session.shutdown.timeout",
 				"timeout_ms", (5 * time.Second).Milliseconds(), "error", err)
+
+			dumpHangSnapshot("shutdown", "")
 			return errno.New(errno.CodeSessionClosed, "session.close_timeout", "")
 		}
 		if recordingErr != nil {

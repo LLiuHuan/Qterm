@@ -52,10 +52,8 @@ func isInstallLocation(directory string, roots []string) bool {
 	}
 	target := filepath.Clean(directory)
 	for _, root := range roots {
-		if target == root {
-			return true
-		}
-		if strings.HasPrefix(target, root+string(filepath.Separator)) {
+
+		if isWithin(root, target) {
 			return true
 		}
 	}

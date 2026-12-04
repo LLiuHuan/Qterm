@@ -858,9 +858,6 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
 
 <template>
   <div class="sftp-panel-shell">
-    <p v-if="available && props.sudoUser" class="shrink-0 px-3 py-1 text-xs text-qt-muted">
-      {{ t('sftp.ui.sudoIdentity', { user: props.sudoUser }) }}
-    </p>
     <SftpBrowserPane
       :segments="browserSegments"
       :entries="browserEntries"

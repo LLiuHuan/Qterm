@@ -6,26 +6,37 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"syscall"
+
+	"changeme/internal/datadir"
 
 	"golang.org/x/sys/windows"
 )
 
 func (s *Service) launchReplacer(ctx context.Context, stagedPath, executable string) error {
+	s.mu.Lock()
+	expectedSHA256 := s.stagedSHA256
+	s.mu.Unlock()
+	if !isSHA256Hex(expectedSHA256) {
+		return installFailed("checksum")
+	}
 	writableErr := verifyTargetWritable(executable)
 	if writableErr == nil {
 		slog.Info("update target writable, replacing in place",
 			"event", "update.replace.in_place",
 			"target", executable,
 		)
-		if err := applyStagedExecutable(stagedPath, executable); err != nil {
-			return err
+		if err := ApplyVerifiedStagedArchive(stagedPath, executable, expectedSHA256); err != nil {
+			var failure *StagedFailure
+			if errors.As(err, &failure) {
+				return installFailed(failure.Detail)
+			}
+			return installFailed("archive")
 		}
 
 		_ = RecordPendingUpdate(executable)
@@ -44,21 +55,17 @@ func (s *Service) launchReplacer(ctx context.Context, stagedPath, executable str
 		)
 	}
 
-	return launchElevatedHelper(stagedPath, executable)
+	return launchElevatedHelper(stagedPath, executable, expectedSHA256)
 }
 
 func relaunchExecutable(executable string) {
-	script := fmt.Sprintf(`ping -n 5 127.0.0.1 >nul & start "" "%s"`, executable)
-	command := exec.Command("cmd.exe", "/c", script)
-
-	command.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow:    true,
-		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP,
+	if err := SpawnRelaunchHelper(executable, os.Getpid(), os.Args[1:]); err != nil {
+		slog.Warn("update relaunch helper spawn failed",
+			"event", "update.relaunch.spawn_failed",
+			"target", executable,
+			"error", err,
+		)
 	}
-	if err := command.Start(); err != nil {
-		return
-	}
-	_ = command.Process.Release()
 }
 
 const errnoCancelled syscall.Errno = 1223
@@ -80,9 +87,10 @@ func cleanupStaleUpdateFiles(executable string) {
 		_ = os.Remove(executable + ".old")
 	}
 	_ = os.Remove(executable + ".new")
+	_ = os.Remove(executable + ".failed")
 }
 
-func launchElevatedHelper(stagedPath, executable string) error {
+func launchElevatedHelper(stagedPath, executable, expectedSHA256 string) error {
 	dir, err := helperWorkDir()
 	if err != nil {
 		slog.Warn("update helper work dir unavailable",
@@ -101,7 +109,11 @@ func launchElevatedHelper(stagedPath, executable string) error {
 		return installFailed("elevation-staging")
 	}
 	planPath := filepath.Join(dir, "update-plan.json")
-	plan, err := writeElevatedPlan(planPath, archive, executable)
+	args, err := relaunchArgsWithDataDirectory(os.Args[1:], datadir.EnvironmentOverride())
+	if err != nil {
+		return installFailed("relaunch-arguments")
+	}
+	plan, err := writeElevatedPlan(planPath, archive, executable, expectedSHA256, args)
 	if err != nil {
 		_ = os.Remove(archive)
 		slog.Warn("update helper plan write failed",
@@ -129,7 +141,11 @@ func launchElevatedHelper(stagedPath, executable string) error {
 		"archive", archive,
 		"target", executable,
 	)
-	parameters := UpdateHelperFlagPrefix + quoteArg(planPath) + " " + planNoncePrefix + plan.Nonce
+	parameters := windows.ComposeCommandLine([]string{
+		UpdateHelperFlagPrefix + planPath,
+		planNoncePrefix + plan.Nonce,
+		planBindingPrefix + UpdatePlanDigest(plan),
+	})
 	if err := runElevated(self, parameters); err != nil {
 
 		_ = os.Remove(archive)
@@ -174,11 +190,11 @@ func helperWorkDir() (string, error) {
 	return dir, nil
 }
 
-func writeElevatedPlan(planPath, archive, executable string) (UpdatePlan, error) {
+func writeElevatedPlan(planPath, archive, executable, expectedSHA256 string, args []string) (UpdatePlan, error) {
 	RemoveUpdatePlan(planPath)
-	digest, err := fileSHA256(archive)
-	if err != nil {
-		return UpdatePlan{}, err
+
+	if !isSHA256Hex(expectedSHA256) {
+		return UpdatePlan{}, errors.New("verified archive checksum is missing")
 	}
 	nonce, err := randomNonce()
 	if err != nil {
@@ -186,10 +202,11 @@ func writeElevatedPlan(planPath, archive, executable string) (UpdatePlan, error)
 	}
 	plan := UpdatePlan{
 		Archive:       archive,
-		ArchiveSHA256: digest,
+		ArchiveSHA256: expectedSHA256,
 		Target:        executable,
 		Pid:           os.Getpid(),
 		Nonce:         nonce,
+		Args:          append([]string(nil), args...),
 	}
 	if err := WriteUpdatePlan(planPath, plan); err != nil {
 		return UpdatePlan{}, err
@@ -219,13 +236,6 @@ func runElevated(executable, arg string) error {
 		return err
 	}
 	return windows.ShellExecute(0, verb, file, parameters, nil, windows.SW_HIDE)
-}
-
-func quoteArg(value string) string {
-	if value == "" {
-		return `""`
-	}
-	return `"` + value + `"`
 }
 
 func copyFile(source, destination string) error {

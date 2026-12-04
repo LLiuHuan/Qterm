@@ -10,6 +10,7 @@ import (
 	qtermapp "changeme/internal/app"
 	"changeme/internal/datadir"
 	"changeme/internal/legacydata"
+	"changeme/internal/update"
 )
 
 //go:embed all:frontend/dist
@@ -22,6 +23,14 @@ func main() {
 			os.Exit(1)
 		}
 	}()
+
+	if handled, err := update.RunRelaunchHelperIfRequested(os.Args[1:]); handled {
+		if err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "qterm: 重启助手失败：%v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if handled, err := qtermapp.RunUpdateHelperIfRequested(os.Args[1:]); handled {
 		if err != nil {

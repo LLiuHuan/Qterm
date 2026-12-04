@@ -51,6 +51,8 @@ type Service struct {
 	goos           string
 	goarch         string
 
+	sleepDownload func(context.Context, time.Duration) error
+
 	mu sync.Mutex
 
 	status Status
@@ -62,9 +64,11 @@ type Service struct {
 	checksumURL string
 	stagedPath  string
 	stagedDir   string
-	cancel      context.CancelFunc
-	busy        bool
-	closed      bool
+
+	stagedSHA256 string
+	cancel       context.CancelFunc
+	busy         bool
+	closed       bool
 
 	handoff bool
 }
@@ -114,6 +118,7 @@ func NewService(options Options) *Service {
 		executable:     executable,
 		goos:           goos,
 		goarch:         goarch,
+		sleepDownload:  sleepContext,
 	}
 	service.status = Status{State: StateIdle, CurrentVersion: service.currentVersion, Portable: options.Portable}
 
@@ -155,6 +160,10 @@ func (s *Service) Check(ctx context.Context, currentVersion string) (Release, er
 	if s.repository == "" {
 		return Release{}, checkFailed("repository")
 	}
+	if err := s.beginOperation(checkFailed); err != nil {
+		return Release{}, err
+	}
+	defer s.endOperation()
 	s.applyCurrentVersion(currentVersion)
 
 	slog.Info("update check started",
@@ -221,6 +230,12 @@ func (s *Service) Check(ctx context.Context, currentVersion string) (Release, er
 	}
 
 	s.mu.Lock()
+	var obsoletePath, obsoleteDir string
+
+	if s.stagedPath != "" && (s.release == nil || s.release.Tag != release.Tag || s.release.Asset != release.Asset || !release.HasUpdate) {
+		obsoletePath, obsoleteDir = s.stagedPath, s.stagedDir
+		s.stagedPath, s.stagedDir, s.stagedSHA256 = "", "", ""
+	}
 	s.release = &release
 
 	s.checksumURL = ""
@@ -232,6 +247,11 @@ func (s *Service) Check(ctx context.Context, currentVersion string) (Release, er
 		s.signatureURL = signature.BrowserDownloadURL
 	}
 	s.mu.Unlock()
+	if obsoletePath != "" {
+
+		_ = os.Remove(obsoletePath)
+		_ = os.Remove(obsoleteDir)
+	}
 
 	switch {
 	case !release.HasUpdate:
@@ -283,29 +303,43 @@ func (s *Service) Download(ctx context.Context) error {
 	if s == nil {
 		return downloadFailed("service")
 	}
-	s.mu.Lock()
-	if s.busy {
-		s.mu.Unlock()
-		return downloadFailed("busy")
+	if err := s.beginOperation(downloadFailed); err != nil {
+		return err
 	}
+	defer s.endOperation()
+	s.mu.Lock()
 	release := s.release
 	stagedPath := s.stagedPath
+	stagedDir := s.stagedDir
+	expectedSHA256 := s.stagedSHA256
 	s.mu.Unlock()
 	if release == nil || !release.HasUpdate {
 		return downloadFailed("no-release")
 	}
 	if stagedPath != "" {
 
-		s.setState(StateReady, nil)
-		return nil
+		actual, err := fileSHA256(stagedPath)
+		if err == nil && expectedSHA256 != "" && strings.EqualFold(actual, expectedSHA256) {
+			s.setState(StateReady, nil)
+			return nil
+		}
+		s.mu.Lock()
+		s.stagedPath, s.stagedDir, s.stagedSHA256 = "", "", ""
+		s.mu.Unlock()
+		_ = os.Remove(stagedPath)
+		_ = os.Remove(stagedDir)
 	}
 	if release.Asset.URL == "" {
 		return noAsset(assetNameFor(s.goos, s.goarch))
 	}
 
 	downloadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	s.mu.Lock()
-	s.busy = true
+	if s.closed {
+		s.mu.Unlock()
+		return downloadFailed("closed")
+	}
 	s.cancel = cancel
 	s.mu.Unlock()
 	s.setState(StateDownloading, func(status *Status) {
@@ -321,13 +355,8 @@ func (s *Service) Download(ctx context.Context) error {
 		"bytes", release.Asset.Size,
 	)
 
-	path, err := s.downloadAsset(downloadCtx, release)
+	path, checksum, err := s.downloadAsset(downloadCtx, release)
 	cancel()
-	s.mu.Lock()
-	s.busy = false
-	s.cancel = nil
-	s.mu.Unlock()
-
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 
@@ -355,6 +384,7 @@ func (s *Service) Download(ctx context.Context) error {
 
 	s.mu.Lock()
 	s.stagedPath = path
+	s.stagedSHA256 = checksum
 	s.stagedDir = filepath.Dir(path)
 	s.mu.Unlock()
 	slog.Info("update download finished",
@@ -384,11 +414,15 @@ func (s *Service) Install(ctx context.Context) error {
 	if s == nil {
 		return installFailed("service")
 	}
+	if err := s.beginOperation(installFailed); err != nil {
+		return err
+	}
+	defer s.endOperation()
 	s.mu.Lock()
 	stagedPath := s.stagedPath
 	release := s.release
 	s.mu.Unlock()
-	if stagedPath == "" || release == nil {
+	if stagedPath == "" || release == nil || !release.HasUpdate {
 		slog.Warn("update install without staged archive", "event", "update.install.not_staged")
 		return installFailed("not-staged")
 	}
@@ -446,15 +480,43 @@ func (s *Service) Close() error {
 	cancel := s.cancel
 	dir := s.stagedDir
 	handoff := s.handoff
+	busy := s.busy
 	s.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
 
-	if dir != "" && !handoff {
+	if dir != "" && !handoff && !busy {
 		_ = os.RemoveAll(dir)
 	}
 	return nil
+}
+
+func (s *Service) beginOperation(failure func(string) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return failure("closed")
+	}
+	if s.busy {
+		return failure("busy")
+	}
+	s.busy = true
+	return nil
+}
+
+func (s *Service) endOperation() {
+	s.mu.Lock()
+	s.busy = false
+	s.cancel = nil
+	dir := ""
+	if s.closed && !s.handoff {
+		dir = s.stagedDir
+	}
+	s.mu.Unlock()
+	if dir != "" {
+		_ = os.RemoveAll(dir)
+	}
 }
 
 func (s *Service) setState(state State, mutate func(status *Status)) {

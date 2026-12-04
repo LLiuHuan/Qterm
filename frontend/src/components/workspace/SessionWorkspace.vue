@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Network,
+  Plus,
   Radio,
   SquareTerminal,
   FolderOpen,
@@ -172,6 +173,8 @@ const props = defineProps<{
   terminalBatchCommand?: boolean
   sessionGateway?: SessionGateway
   sftpTabs?: SftpWorkspaceTab[]
+
+  sftpTabSudoUsers?: Record<string, string>
   rdpTabs?: RdpWorkspaceTab[]
   activeRdpTabId?: string | null
   activeSftpTabId?: string | null
@@ -1042,372 +1045,391 @@ function finishSplitResize(): void {
       <span v-if="dragGhost.hint" :style="{ color: 'var(--qt-accent)' }">{{ dragGhost.hint }}</span>
     </div>
 
-    <nav
-      v-show="!props.sessionWindow && hasTabs"
-      ref="tabBar"
-      class="session-tabs"
-      :aria-label="t('shell.workspace.tabs')"
-      role="tablist"
-      :class="{ 'is-dock-target': docking }"
-      @pointerdown.capture="handleTabPointerDown"
-      @wheel="scrollTabs"
-    >
-      <template
-        v-for="(item, index) in allTabs"
-        :key="item.type === 'session' ? item.session.id : item.type === 'group' ? item.group.id : item.tab.id"
+    <div v-show="!props.sessionWindow && hasTabs" class="session-tabs-bar">
+      <nav
+        v-show="!props.sessionWindow && hasTabs"
+        ref="tabBar"
+        class="session-tabs"
+        :aria-label="t('shell.workspace.tabs')"
+        role="tablist"
+        :class="{ 'is-dock-target': docking }"
+        @pointerdown.capture="handleTabPointerDown"
+        @wheel="scrollTabs"
+        @dblclick.self="emit('quickConnect')"
       >
+        <template
+          v-for="(item, index) in allTabs"
+          :key="item.type === 'session' ? item.session.id : item.type === 'group' ? item.group.id : item.tab.id"
+        >
+          <div
+            v-if="dropPlaceholderIndex === index"
+            :key="`placeholder-${index}`"
+            class="session-tab-placeholder"
+            :style="tabPlaceholderStyle"
+            aria-hidden="true"
+          />
+
+          <SessionContextMenu
+            v-if="item.type === 'session'"
+            :is-split="isSplit"
+            :visible="visible(item.session.id)"
+            :locked="item.session.locked === true"
+            :session-actions="true"
+            :open="openMenuKey === unitKeyOf(item)"
+            :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
+            :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
+            :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
+            @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
+            @rename="beginRename('session', item.session.id, item.session.title)"
+            @toggle-lock="emit('toggleTabLock', item.session.id)"
+            @duplicate="emit('duplicateSession', item.session.id)"
+            @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
+            @single="single(item.session.id)"
+            @close="requestCloseSession(item.session.id)"
+            @open-window="emit('openSessionWindow', item.session.id)"
+          >
+            <div
+              class="session-tab"
+              :data-session-id="item.session.id"
+              :style="draggingTab === item.session.id ? draggedTabStyle : undefined"
+              :class="{
+                'is-active': !auxiliaryActive() && !tabsCovered() && props.activeSessionId === item.session.id,
+              }"
+              @click="selectTab(item.session.id)"
+              @dblclick="handleTabDoubleClick(item, $event)"
+            >
+              <span
+                class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
+                :class="{ 'is-renaming': isRenaming('session', item.session.id) }"
+                role="tab"
+                :aria-selected="!auxiliaryActive() && !tabsCovered() && props.activeSessionId === item.session.id"
+                :aria-label="item.session.title"
+                tabindex="0"
+                @click.stop="selectTab(item.session.id)"
+                @dblclick.stop="handleTabDoubleClick(item, $event)"
+                @keydown.enter="click(item.session.id)"
+                @keydown.space.prevent="click(item.session.id)"
+              >
+                <Laptop
+                  v-if="item.session.kind === 'local'"
+                  class="flex-none text-qt-muted"
+                  :size="16"
+                  aria-hidden="true"
+                />
+                <HostIcon
+                  v-else
+                  :icon="props.terminalSessions.find((entry) => entry.id === item.session.id)?.host?.icon"
+                  :protocol="props.terminalSessions.find((entry) => entry.id === item.session.id)?.host?.protocol"
+                  :size="16"
+                />
+                <Radio
+                  v-if="syncGroup?.sessionIds.includes(item.session.id)"
+                  class="size-3.5 shrink-0 text-qt-accent"
+                  :title="t('terminalControl.sync.badge', { count: syncGroup.sessionIds.length })"
+                />
+
+                <Lock
+                  v-if="item.session.locked"
+                  :size="11"
+                  class="flex-none text-qt-muted"
+                  :aria-label="t('shell.sessionMenu.locked')"
+                />
+
+                <span
+                  v-if="!isRenaming('session', item.session.id)"
+                  class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                  :class="{ 'tabular-nums': tabOrdinal(item.session.id) !== null }"
+                  >{{ tabLabel(item.session.id, item.session.title, item.session.autoReconnectPending === true) }}</span
+                >
+              </span>
+              <input
+                v-if="isRenaming('session', item.session.id)"
+                v-model="renameDraft"
+                class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
+                type="text"
+                maxlength="64"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-label="t('shell.workspace.renameTab', { title: item.session.title })"
+                @click.stop
+                @dblclick.stop
+                @keydown.stop
+                @keydown.enter.prevent="commitRename()"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename()"
+              />
+              <QtermButton
+                variant="ghost"
+                class="session-close"
+                size="icon-xs"
+                type="button"
+                :aria-label="t('shell.workspace.closeTab', { title: item.session.title })"
+                @click.stop="requestCloseSession(item.session.id)"
+              >
+                <X :size="13" aria-hidden="true" />
+              </QtermButton>
+            </div>
+          </SessionContextMenu>
+          <SessionContextMenu
+            v-else-if="item.type === 'group'"
+            :is-split="true"
+            :visible="false"
+            :open="openMenuKey === unitKeyOf(item)"
+            can-close-tab
+            can-close-scope
+            :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
+            :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
+            :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
+            @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
+            @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
+            @single="single(item.group.firstSessionId)"
+            @open-window="emit('openSessionWindow', item.group.firstSessionId)"
+            @close="closeGroup(item.group.id)"
+          >
+            <div
+              class="session-tab is-split-group"
+              :data-split-group-session-id="item.group.firstSessionId"
+              :style="draggingTab === item.group.firstSessionId ? draggedTabStyle : undefined"
+              :class="{ 'is-split-active': !auxiliaryActive() && activeGroupId === item.group.id }"
+              @click="showGroup(item.group.id)"
+              @dblclick="handleTabDoubleClick(item, $event)"
+            >
+              <span
+                class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
+                role="tab"
+                :aria-selected="!auxiliaryActive() && activeGroupId === item.group.id"
+                :aria-label="t('shell.workspace.splitCount', { count: item.group.count })"
+                tabindex="0"
+                @click.stop="showGroup(item.group.id)"
+                @dblclick.stop="handleTabDoubleClick(item, $event)"
+                @keydown.enter="showGroup(item.group.id)"
+                @keydown.space.prevent="showGroup(item.group.id)"
+              >
+                <span class="inline-flex items-center text-qt-muted">
+                  <LayoutTemplate :size="14" aria-hidden="true" />
+                </span>
+
+                <Radio
+                  v-if="groupSessionIds(item.group.id).some((id) => syncGroup?.sessionIds.includes(id))"
+                  class="size-3.5 shrink-0 text-qt-accent"
+                  :title="t('terminalControl.sync.badge', { count: syncGroup?.sessionIds.length ?? 0 })"
+                />
+                <span
+                  class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                  :class="{ 'tabular-nums': tabOrdinal(item.group.firstSessionId) !== null }"
+                  >{{
+                    tabLabel(
+                      item.group.firstSessionId,
+                      t('shell.workspace.splitCount', { count: item.group.count }),
+                      props.sessions.find((session) => session.id === item.group.firstSessionId)
+                        ?.autoReconnectPending === true,
+                    )
+                  }}</span
+                >
+              </span>
+              <QtermButton
+                variant="ghost"
+                size="icon-xs"
+                class="session-close"
+                type="button"
+                :aria-label="t('shell.workspace.closeSplit', { count: item.group.count })"
+                @click.stop="closeGroup(item.group.id)"
+              >
+                <X :size="13" aria-hidden="true" />
+              </QtermButton>
+            </div>
+          </SessionContextMenu>
+
+          <SessionContextMenu
+            v-else-if="item.type === 'sftp'"
+            :is-split="false"
+            :visible="false"
+            can-rename
+            can-close-tab
+            can-close-scope
+            :can-open-window="false"
+            :can-close-session="false"
+            :open="openMenuKey === unitKeyOf(item)"
+            :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
+            :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
+            :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
+            @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
+            @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
+            @rename="beginRename('sftp', item.tab.id, item.tab.title)"
+            @close="emit('closeSftp', item.tab.id)"
+          >
+            <div
+              class="session-tab is-sftp-tab"
+              :data-sftp-tab-id="item.tab.id"
+              :style="draggingTab === item.tab.id ? draggedTabStyle : undefined"
+              :class="{ 'is-active': !tabsCovered() && props.activeSftpTabId === item.tab.id }"
+              @click="selectAuxiliaryTab(() => emit('selectSftp', item.tab.id))"
+              @dblclick="handleTabDoubleClick(item, $event)"
+            >
+              <span
+                class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
+                :class="{ 'is-renaming': isRenaming('sftp', item.tab.id) }"
+                role="tab"
+                :aria-selected="!tabsCovered() && props.activeSftpTabId === item.tab.id"
+                :aria-label="item.tab.title"
+                tabindex="0"
+                @click.stop="selectAuxiliaryTab(() => emit('selectSftp', item.tab.id))"
+                @dblclick.stop="handleTabDoubleClick(item, $event)"
+                @keydown.enter="emit('selectSftp', item.tab.id)"
+                @keydown.space.prevent="emit('selectSftp', item.tab.id)"
+              >
+                <FolderOpen :size="16" aria-hidden="true" />
+                <span
+                  v-if="!isRenaming('sftp', item.tab.id)"
+                  class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                  >{{ item.tab.title
+                  }}<template v-if="props.sftpTabSudoUsers?.[item.tab.id]">{{
+                    t('shell.workspace.tabSudoSuffix', { user: props.sftpTabSudoUsers[item.tab.id] })
+                  }}</template></span
+                >
+              </span>
+              <input
+                v-if="isRenaming('sftp', item.tab.id)"
+                v-model="renameDraft"
+                class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
+                type="text"
+                maxlength="64"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-label="t('shell.workspace.renameTab', { title: item.tab.title })"
+                @click.stop
+                @dblclick.stop
+                @keydown.stop
+                @keydown.enter.prevent="commitRename()"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename()"
+              />
+              <QtermButton
+                variant="ghost"
+                size="icon-xs"
+                class="session-close"
+                type="button"
+                :aria-label="t('shell.workspace.closeTab', { title: item.tab.title })"
+                @click.stop="emit('closeSftp', item.tab.id)"
+              >
+                <X :size="13" aria-hidden="true" />
+              </QtermButton>
+            </div>
+          </SessionContextMenu>
+
+          <SessionContextMenu
+            v-else-if="item.type === 'rdp'"
+            :is-split="false"
+            :visible="false"
+            can-rename
+            can-duplicate
+            can-lock
+            can-close-tab
+            can-close-scope
+            :open="openMenuKey === unitKeyOf(item)"
+            :locked="item.tab.locked === true"
+            :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
+            :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
+            :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
+            @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
+            @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
+            @rename="beginRename('rdp', item.tab.id, item.tab.title)"
+            @duplicate="emit('duplicateRdpTab', item.tab.id)"
+            @toggle-lock="emit('toggleRdpTabLock', item.tab.id)"
+            @open-window="emit('openDesktopWindow', item.tab.id)"
+            @close="requestCloseRdp(item.tab.id)"
+          >
+            <div
+              class="session-tab is-rdp-tab"
+              :data-rdp-tab-id="item.tab.id"
+              :style="draggingTab === item.tab.id ? draggedTabStyle : undefined"
+              :class="{ 'is-active': !tabsCovered() && props.activeRdpTabId === item.tab.id }"
+              @click="selectAuxiliaryTab(() => emit('selectRdp', item.tab.id))"
+              @dblclick="handleTabDoubleClick(item, $event)"
+            >
+              <span
+                class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
+                :class="{ 'is-renaming': isRenaming('rdp', item.tab.id) }"
+                role="tab"
+                :aria-selected="!tabsCovered() && props.activeRdpTabId === item.tab.id"
+                :aria-label="item.tab.title"
+                tabindex="0"
+                @click.stop="selectAuxiliaryTab(() => emit('selectRdp', item.tab.id))"
+                @dblclick.stop="handleTabDoubleClick(item, $event)"
+                @keydown.enter="emit('selectRdp', item.tab.id)"
+                @keydown.space.prevent="emit('selectRdp', item.tab.id)"
+              >
+                <HostIcon
+                  v-if="rdpTabHost(item.tab)"
+                  :icon="rdpTabHost(item.tab)?.icon"
+                  :protocol="rdpTabHost(item.tab)?.protocol"
+                  :size="16"
+                />
+                <Monitor v-else :size="16" aria-hidden="true" />
+                <span
+                  v-if="!isRenaming('rdp', item.tab.id)"
+                  class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                  >{{ item.tab.title }}</span
+                >
+              </span>
+              <input
+                v-if="isRenaming('rdp', item.tab.id)"
+                v-model="renameDraft"
+                class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
+                type="text"
+                maxlength="64"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-label="t('shell.workspace.renameTab', { title: item.tab.title })"
+                @click.stop
+                @dblclick.stop
+                @keydown.stop
+                @keydown.enter.prevent="commitRename()"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename()"
+              />
+              <QtermButton
+                variant="ghost"
+                size="icon-xs"
+                class="session-close"
+                type="button"
+                :aria-label="t('shell.workspace.closeTab', { title: item.tab.title })"
+                @click.stop="requestCloseRdp(item.tab.id)"
+              >
+                <X :size="13" aria-hidden="true" />
+              </QtermButton>
+            </div>
+          </SessionContextMenu>
+        </template>
+
         <div
-          v-if="dropPlaceholderIndex === index"
-          :key="`placeholder-${index}`"
+          v-if="dropPlaceholderIndex === allTabs.length"
           class="session-tab-placeholder"
           :style="tabPlaceholderStyle"
           aria-hidden="true"
         />
+        <span v-if="docking" class="tab-dock-hint text-xs">{{ t('shell.workspace.dropToTabs') }}</span>
+      </nav>
 
-        <SessionContextMenu
-          v-if="item.type === 'session'"
-          :is-split="isSplit"
-          :visible="visible(item.session.id)"
-          :locked="item.session.locked === true"
-          :session-actions="true"
-          :open="openMenuKey === unitKeyOf(item)"
-          :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
-          :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
-          :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
-          @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
-          @rename="beginRename('session', item.session.id, item.session.title)"
-          @toggle-lock="emit('toggleTabLock', item.session.id)"
-          @duplicate="emit('duplicateSession', item.session.id)"
-          @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
-          @single="single(item.session.id)"
-          @close="requestCloseSession(item.session.id)"
-          @open-window="emit('openSessionWindow', item.session.id)"
-        >
-          <div
-            class="session-tab"
-            :data-session-id="item.session.id"
-            :style="draggingTab === item.session.id ? draggedTabStyle : undefined"
-            :class="{
-              'is-active': !auxiliaryActive() && !tabsCovered() && props.activeSessionId === item.session.id,
-            }"
-            @click="selectTab(item.session.id)"
-            @dblclick="handleTabDoubleClick(item, $event)"
-          >
-            <span
-              class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
-              :class="{ 'is-renaming': isRenaming('session', item.session.id) }"
-              role="tab"
-              :aria-selected="!auxiliaryActive() && !tabsCovered() && props.activeSessionId === item.session.id"
-              :aria-label="item.session.title"
-              tabindex="0"
-              @click.stop="selectTab(item.session.id)"
-              @dblclick.stop="handleTabDoubleClick(item, $event)"
-              @keydown.enter="click(item.session.id)"
-              @keydown.space.prevent="click(item.session.id)"
-            >
-              <Laptop
-                v-if="item.session.kind === 'local'"
-                class="flex-none text-qt-muted"
-                :size="16"
-                aria-hidden="true"
-              />
-              <HostIcon
-                v-else
-                :icon="props.terminalSessions.find((entry) => entry.id === item.session.id)?.host?.icon"
-                :protocol="props.terminalSessions.find((entry) => entry.id === item.session.id)?.host?.protocol"
-                :size="16"
-              />
-              <Radio
-                v-if="syncGroup?.sessionIds.includes(item.session.id)"
-                class="size-3.5 shrink-0 text-qt-accent"
-                :title="t('terminalControl.sync.badge', { count: syncGroup.sessionIds.length })"
-              />
-
-              <Lock
-                v-if="item.session.locked"
-                :size="11"
-                class="flex-none text-qt-muted"
-                :aria-label="t('shell.sessionMenu.locked')"
-              />
-
-              <span
-                v-if="!isRenaming('session', item.session.id)"
-                class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
-                :class="{ 'tabular-nums': tabOrdinal(item.session.id) !== null }"
-                >{{ tabLabel(item.session.id, item.session.title, item.session.autoReconnectPending === true) }}</span
-              >
-            </span>
-            <input
-              v-if="isRenaming('session', item.session.id)"
-              v-model="renameDraft"
-              class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
-              type="text"
-              maxlength="64"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :aria-label="t('shell.workspace.renameTab', { title: item.session.title })"
-              @click.stop
-              @dblclick.stop
-              @keydown.stop
-              @keydown.enter.prevent="commitRename()"
-              @keydown.esc.prevent="cancelRename()"
-              @blur="commitRename()"
-            />
-            <QtermButton
-              variant="ghost"
-              class="session-close"
-              size="icon-xs"
-              type="button"
-              :aria-label="t('shell.workspace.closeTab', { title: item.session.title })"
-              @click.stop="requestCloseSession(item.session.id)"
-            >
-              <X :size="13" aria-hidden="true" />
-            </QtermButton>
-          </div>
-        </SessionContextMenu>
-        <SessionContextMenu
-          v-else-if="item.type === 'group'"
-          :is-split="true"
-          :visible="false"
-          :open="openMenuKey === unitKeyOf(item)"
-          can-close-tab
-          can-close-scope
-          :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
-          :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
-          :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
-          @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
-          @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
-          @single="single(item.group.firstSessionId)"
-          @open-window="emit('openSessionWindow', item.group.firstSessionId)"
-          @close="closeGroup(item.group.id)"
-        >
-          <div
-            class="session-tab is-split-group"
-            :data-split-group-session-id="item.group.firstSessionId"
-            :style="draggingTab === item.group.firstSessionId ? draggedTabStyle : undefined"
-            :class="{ 'is-split-active': !auxiliaryActive() && activeGroupId === item.group.id }"
-            @click="showGroup(item.group.id)"
-            @dblclick="handleTabDoubleClick(item, $event)"
-          >
-            <span
-              class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
-              role="tab"
-              :aria-selected="!auxiliaryActive() && activeGroupId === item.group.id"
-              :aria-label="t('shell.workspace.splitCount', { count: item.group.count })"
-              tabindex="0"
-              @click.stop="showGroup(item.group.id)"
-              @dblclick.stop="handleTabDoubleClick(item, $event)"
-              @keydown.enter="showGroup(item.group.id)"
-              @keydown.space.prevent="showGroup(item.group.id)"
-            >
-              <span class="inline-flex items-center text-qt-muted">
-                <LayoutTemplate :size="14" aria-hidden="true" />
-              </span>
-
-              <Radio
-                v-if="groupSessionIds(item.group.id).some((id) => syncGroup?.sessionIds.includes(id))"
-                class="size-3.5 shrink-0 text-qt-accent"
-                :title="t('terminalControl.sync.badge', { count: syncGroup?.sessionIds.length ?? 0 })"
-              />
-              <span
-                class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
-                :class="{ 'tabular-nums': tabOrdinal(item.group.firstSessionId) !== null }"
-                >{{
-                  tabLabel(
-                    item.group.firstSessionId,
-                    t('shell.workspace.splitCount', { count: item.group.count }),
-                    props.sessions.find((session) => session.id === item.group.firstSessionId)?.autoReconnectPending ===
-                      true,
-                  )
-                }}</span
-              >
-            </span>
-            <QtermButton
-              variant="ghost"
-              size="icon-xs"
-              class="session-close"
-              type="button"
-              :aria-label="t('shell.workspace.closeSplit', { count: item.group.count })"
-              @click.stop="closeGroup(item.group.id)"
-            >
-              <X :size="13" aria-hidden="true" />
-            </QtermButton>
-          </div>
-        </SessionContextMenu>
-
-        <SessionContextMenu
-          v-else-if="item.type === 'sftp'"
-          :is-split="false"
-          :visible="false"
-          can-rename
-          can-close-tab
-          can-close-scope
-          :can-open-window="false"
-          :can-close-session="false"
-          :open="openMenuKey === unitKeyOf(item)"
-          :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
-          :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
-          :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
-          @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
-          @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
-          @rename="beginRename('sftp', item.tab.id, item.tab.title)"
-          @close="emit('closeSftp', item.tab.id)"
-        >
-          <div
-            class="session-tab is-sftp-tab"
-            :data-sftp-tab-id="item.tab.id"
-            :style="draggingTab === item.tab.id ? draggedTabStyle : undefined"
-            :class="{ 'is-active': !tabsCovered() && props.activeSftpTabId === item.tab.id }"
-            @click="selectAuxiliaryTab(() => emit('selectSftp', item.tab.id))"
-            @dblclick="handleTabDoubleClick(item, $event)"
-          >
-            <span
-              class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
-              :class="{ 'is-renaming': isRenaming('sftp', item.tab.id) }"
-              role="tab"
-              :aria-selected="!tabsCovered() && props.activeSftpTabId === item.tab.id"
-              :aria-label="item.tab.title"
-              tabindex="0"
-              @click.stop="selectAuxiliaryTab(() => emit('selectSftp', item.tab.id))"
-              @dblclick.stop="handleTabDoubleClick(item, $event)"
-              @keydown.enter="emit('selectSftp', item.tab.id)"
-              @keydown.space.prevent="emit('selectSftp', item.tab.id)"
-            >
-              <FolderOpen :size="16" aria-hidden="true" />
-              <span
-                v-if="!isRenaming('sftp', item.tab.id)"
-                class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
-                >{{ item.tab.title }}</span
-              >
-            </span>
-            <input
-              v-if="isRenaming('sftp', item.tab.id)"
-              v-model="renameDraft"
-              class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
-              type="text"
-              maxlength="64"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :aria-label="t('shell.workspace.renameTab', { title: item.tab.title })"
-              @click.stop
-              @dblclick.stop
-              @keydown.stop
-              @keydown.enter.prevent="commitRename()"
-              @keydown.esc.prevent="cancelRename()"
-              @blur="commitRename()"
-            />
-            <QtermButton
-              variant="ghost"
-              size="icon-xs"
-              class="session-close"
-              type="button"
-              :aria-label="t('shell.workspace.closeTab', { title: item.tab.title })"
-              @click.stop="emit('closeSftp', item.tab.id)"
-            >
-              <X :size="13" aria-hidden="true" />
-            </QtermButton>
-          </div>
-        </SessionContextMenu>
-
-        <SessionContextMenu
-          v-else-if="item.type === 'rdp'"
-          :is-split="false"
-          :visible="false"
-          can-rename
-          can-duplicate
-          can-lock
-          can-close-tab
-          can-close-scope
-          :open="openMenuKey === unitKeyOf(item)"
-          :locked="item.tab.locked === true"
-          :can-close-left="canCloseScopeFor(unitKeyOf(item), 'left')"
-          :can-close-right="canCloseScopeFor(unitKeyOf(item), 'right')"
-          :can-close-others="canCloseScopeFor(unitKeyOf(item), 'others')"
-          @update:open="(open) => setMenuOpen(unitKeyOf(item), open)"
-          @close-scope="(scope) => requestCloseScope(unitKeyOf(item), scope)"
-          @rename="beginRename('rdp', item.tab.id, item.tab.title)"
-          @duplicate="emit('duplicateRdpTab', item.tab.id)"
-          @toggle-lock="emit('toggleRdpTabLock', item.tab.id)"
-          @open-window="emit('openDesktopWindow', item.tab.id)"
-          @close="requestCloseRdp(item.tab.id)"
-        >
-          <div
-            class="session-tab is-rdp-tab"
-            :data-rdp-tab-id="item.tab.id"
-            :style="draggingTab === item.tab.id ? draggedTabStyle : undefined"
-            :class="{ 'is-active': !tabsCovered() && props.activeRdpTabId === item.tab.id }"
-            @click="selectAuxiliaryTab(() => emit('selectRdp', item.tab.id))"
-            @dblclick="handleTabDoubleClick(item, $event)"
-          >
-            <span
-              class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
-              :class="{ 'is-renaming': isRenaming('rdp', item.tab.id) }"
-              role="tab"
-              :aria-selected="!tabsCovered() && props.activeRdpTabId === item.tab.id"
-              :aria-label="item.tab.title"
-              tabindex="0"
-              @click.stop="selectAuxiliaryTab(() => emit('selectRdp', item.tab.id))"
-              @dblclick.stop="handleTabDoubleClick(item, $event)"
-              @keydown.enter="emit('selectRdp', item.tab.id)"
-              @keydown.space.prevent="emit('selectRdp', item.tab.id)"
-            >
-              <HostIcon
-                v-if="rdpTabHost(item.tab)"
-                :icon="rdpTabHost(item.tab)?.icon"
-                :protocol="rdpTabHost(item.tab)?.protocol"
-                :size="16"
-              />
-              <Monitor v-else :size="16" aria-hidden="true" />
-              <span
-                v-if="!isRenaming('rdp', item.tab.id)"
-                class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
-                >{{ item.tab.title }}</span
-              >
-            </span>
-            <input
-              v-if="isRenaming('rdp', item.tab.id)"
-              v-model="renameDraft"
-              class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
-              type="text"
-              maxlength="64"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :aria-label="t('shell.workspace.renameTab', { title: item.tab.title })"
-              @click.stop
-              @dblclick.stop
-              @keydown.stop
-              @keydown.enter.prevent="commitRename()"
-              @keydown.esc.prevent="cancelRename()"
-              @blur="commitRename()"
-            />
-            <QtermButton
-              variant="ghost"
-              size="icon-xs"
-              class="session-close"
-              type="button"
-              :aria-label="t('shell.workspace.closeTab', { title: item.tab.title })"
-              @click.stop="requestCloseRdp(item.tab.id)"
-            >
-              <X :size="13" aria-hidden="true" />
-            </QtermButton>
-          </div>
-        </SessionContextMenu>
-      </template>
-
-      <div
-        v-if="dropPlaceholderIndex === allTabs.length"
-        class="session-tab-placeholder"
-        :style="tabPlaceholderStyle"
-        aria-hidden="true"
-      />
-      <span v-if="docking" class="tab-dock-hint text-xs">{{ t('shell.workspace.dropToTabs') }}</span>
-    </nav>
+      <QtermButton
+        class="session-add"
+        variant="ghost"
+        size="icon-sm"
+        type="button"
+        data-testid="session-add"
+        :title="t('shell.workspace.quickConnect')"
+        :aria-label="t('shell.workspace.quickConnect')"
+        @click="emit('quickConnect')"
+      >
+        <Plus :size="16" aria-hidden="true" />
+      </QtermButton>
+    </div>
 
     <div
       v-show="!props.assetLibraryCovered"

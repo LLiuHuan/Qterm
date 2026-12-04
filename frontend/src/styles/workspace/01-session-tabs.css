@@ -81,16 +81,30 @@ body:is(.qterm-resizing-vertical, .qterm-resizing-horizontal) :is(.app-body, .wo
 .workspace.no-tool-transition {
   transition: none;
 }
-.session-tabs {
+
+.session-tabs-bar {
   grid-column: 1 / -1;
   grid-row: 1;
   min-width: 0;
   display: flex;
   align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.4375rem;
+
+  border-bottom: 1px solid var(--qt-border);
+  background: var(--qt-glass-surface, var(--qt-bar, var(--qt-panel)));
+}
+
+.session-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
   padding: 0.3125rem 0.4375rem;
-  border-bottom: 1px solid var(--qt-border);
-  background: var(--qt-bar);
+
+  border-bottom: 0;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -155,6 +169,7 @@ body:is(.qterm-resizing-vertical, .qterm-resizing-horizontal) :is(.app-body, .wo
 }
 
 .session-add {
+  flex: 0 0 auto;
   width: 28px;
   height: 28px;
 }

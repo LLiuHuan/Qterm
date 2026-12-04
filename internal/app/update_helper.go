@@ -40,13 +40,19 @@ func RunUpdateHelperIfRequested(args []string) (bool, error) {
 		dropPlan("nonce_missing")
 		return true, errors.New("update helper is missing the plan nonce")
 	}
+	binding, ok := update.ParsePlanBindingArg(args)
+	if !ok {
+		entry.log("ERROR", "helper.plan.binding_missing", "plan", planPath, "archive", plan.Archive, "target", plan.Target)
+		dropPlan("binding_missing")
+		return true, errors.New("update helper is missing the plan binding")
+	}
 	executable, err := os.Executable()
 	if err != nil {
 		entry.log("ERROR", "helper.plan.executable_failed", "error", err)
 		dropPlan("executable_failed")
 		return true, err
 	}
-	if err := update.VerifyUpdatePlan(plan, nonce, executable); err != nil {
+	if err := update.VerifyUpdatePlan(plan, nonce, binding, executable); err != nil {
 
 		entry.log("ERROR", "helper.plan.verify_failed", "plan", planPath, "archive", plan.Archive,
 			"target", plan.Target, "nonce", helperLogRedacted, "error", err)

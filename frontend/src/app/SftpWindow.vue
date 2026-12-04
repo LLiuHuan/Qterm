@@ -17,6 +17,8 @@ onMounted(() => {
     if (!sessionId) return
     try {
       sudoUser.value = (await gateway.getSudoUser?.(sessionId)) ?? ''
+
+      if (sudoUser.value) void setSessionWindowTitle(`${title}（${sudoUser.value}）`)
     } catch {}
   })()
 })

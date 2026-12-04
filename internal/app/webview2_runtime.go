@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -81,6 +82,8 @@ func webView2ArchFolder(goarch string) (string, bool) {
 type webView2Install struct {
 	Usable bool
 
+	Conclusive bool
+
 	Version string
 
 	DLLPath string
@@ -91,35 +94,56 @@ type webView2Install struct {
 func evaluateWebView2Install(value, goarch string, statFile func(string) (os.FileInfo, error)) webView2Install {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return webView2Install{Reason: "注册表里 EBWebView 值为空"}
+		return webView2Install{Conclusive: true, Reason: "注册表里 EBWebView 值为空"}
 	}
 	base := webView2BaseName(value)
 	version, ok := parseWebView2Version(base)
 	if !ok {
-		return webView2Install{Reason: fmt.Sprintf("运行时目录名 %q 不是版本号", base)}
+		return webView2Install{
+			Conclusive: true,
+			Reason:     fmt.Sprintf("运行时目录名 %q 不是版本号", base),
+		}
 	}
 	minimum, _ := parseWebView2Version(webView2MinimumVersion)
 	if compareWebView2Version(version, minimum) < 0 {
 		return webView2Install{
-			Version: version.String(),
-			Reason:  fmt.Sprintf("运行时版本 %s 低于要求的 %s", version, minimum),
+			Conclusive: true,
+			Version:    version.String(),
+			Reason:     fmt.Sprintf("运行时版本 %s 低于要求的 %s", version, minimum),
 		}
 	}
 	arch, ok := webView2ArchFolder(goarch)
 	if !ok {
 		return webView2Install{
-			Version: version.String(),
-			Reason:  fmt.Sprintf("不支持的架构 %q", goarch),
+			Conclusive: true,
+			Version:    version.String(),
+			Reason:     fmt.Sprintf("不支持的架构 %q", goarch),
 		}
 	}
 	dllPath := filepath.Join(value, "EBWebView", arch, "EmbeddedBrowserWebView.dll")
 	if statFile != nil {
 		if _, err := statFile(dllPath); err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				return webView2Install{
+					Version: version.String(),
+					Reason: fmt.Sprintf(
+						"运行时文件检查失败，可能缺少运行时文件 %s（读取错误：%v）",
+						dllPath,
+						err,
+					),
+				}
+			}
 			return webView2Install{
-				Version: version.String(),
-				Reason:  fmt.Sprintf("缺少运行时文件 %s", dllPath),
+				Conclusive: true,
+				Version:    version.String(),
+				Reason:     fmt.Sprintf("缺少运行时文件 %s", dllPath),
 			}
 		}
 	}
-	return webView2Install{Usable: true, Version: version.String(), DLLPath: dllPath}
+	return webView2Install{
+		Usable:     true,
+		Conclusive: true,
+		Version:    version.String(),
+		DLLPath:    dllPath,
+	}
 }

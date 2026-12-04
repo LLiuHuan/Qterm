@@ -1412,6 +1412,168 @@ function sendLocalTerminalInput(data: string): void {
   else channel.sendInput(data)
 }
 
+function handleTerminalData(data: string, local: boolean): void {
+  const current = terminal
+  if (!current) return
+
+  if (trzszActive.value) {
+    if (local) trzszManager?.consumeInput(data)
+    return
+  }
+  if (!local && channel?.sendLocalInput) {
+    channel.sendInput(data)
+    return
+  }
+
+  if (!ended.value && streamStatus.value === 'ready' && !zmodemActive.value) {
+    if (credentialInputKind.value === null) checkCredentialPrompt()
+    if (credentialInputKind.value !== null) {
+      sendLocalTerminalInput(data)
+      if (completesCredentialInput(data)) waitForCredentialResponse()
+      return
+    }
+  }
+
+  if (credentialOpen.value) closeCredentialSuggestion()
+  if (!ended.value && streamStatus.value === 'ready') {
+    if (zmodemActive.value) {
+      return
+    }
+    if (syncCompletionInputScreenState()) {
+      sendLocalTerminalInput(data)
+      return
+    }
+
+    const submittedEnter = data === '\r' || data === '\n'
+    const approximateCommand = submittedEnter && typedCommand.trim().length > 0
+
+    if (
+      submittedEnter &&
+      /^(?:(?:sudo|env)\s+)?(?:ssh|mosh|telnet|sftp|bash|zsh|fish|sh|python\d*|node|irb|psql|mysql|sqlite3|redis-cli)(?:\s|$)/.test(
+        typedCommand.trim(),
+      )
+    ) {
+      commandGutter.suspendFallback()
+    }
+    trackTypedInput(data)
+    if (approximateCommand) commandGutter.approximateEnter(true)
+    if (props.hostId && isShellHistoryNavigation(data)) {
+      pendingShellTabSubmission = null
+      clearShellTabSubmitTimer()
+      clearShellTabState()
+      commandLineHasShellHistoryRecall = true
+      shellTabCompletedCommand = ''
+    }
+    if (props.hostId && data === '\t') {
+      commandLineHasShellHistoryRecall = false
+      commandLineHasShellTab = true
+
+      shellTabPrefix = typedCommand
+      shellTabCompletedCommand = ''
+    }
+    if (props.hostId && (data.includes('\x03') || data.includes('\x15'))) clearShellTabState()
+
+    if (
+      props.hostId &&
+      (data === '\r' || data === '\n') &&
+      (commandLineHasShellTab || commandLineHasShellHistoryRecall) &&
+      !shellTabCompletedCommand
+    ) {
+      const submitted = commandLineBuffer.feed(data)
+      const typed = submitted[0] ?? ''
+      if (typed || commandLineHasShellHistoryRecall) {
+        pendingShellTabSubmission = { typed, terminator: data }
+        clearShellTabSubmitTimer()
+        shellTabSubmitTimer = window.setTimeout(flushPendingShellTabSubmission, SHELL_TAB_SUBMIT_TIMEOUT_MS)
+        return
+      }
+      clearShellTabState()
+    }
+    if (pendingShellTabSubmission && (data.includes('\x03') || data.includes('\x15'))) {
+      pendingShellTabSubmission = null
+      clearShellTabSubmitTimer()
+      clearShellTabState()
+    } else if (pendingShellTabSubmission) {
+      flushPendingShellTabSubmission()
+    }
+    sendLocalTerminalInput(data)
+
+    if (props.hostId) {
+      for (const typed of commandLineBuffer.feed(data)) {
+        const screenLine = currentScreenLine(current)
+        if (isSensitivePrompt(screenLine)) {
+          clearShellTabState()
+          continue
+        }
+
+        const command =
+          commandLineHasShellTab || commandLineHasShellHistoryRecall
+            ? resolveShellTabSubmission(screenLine, typed)
+            : typed
+        void saveCommandHistory({
+          hostId: props.hostId,
+          hostName: props.hostName,
+          sessionId: props.sessionId,
+
+          command,
+        }).catch(() => undefined)
+        clearShellTabState()
+      }
+
+      if (commandLineHasShellHistoryRecall && (data === '\r' || data === '\n')) {
+        const screenLine = currentScreenLine(current)
+        if (!isSensitivePrompt(screenLine)) {
+          const command = extractSubmittedScreenCommand(screenLine)
+          if (command) {
+            void saveCommandHistory({
+              hostId: props.hostId,
+              hostName: props.hostName,
+              sessionId: props.sessionId,
+              command,
+            }).catch(() => undefined)
+          }
+        }
+      }
+      if (data.includes('\r') || data.includes('\n')) clearShellTabState()
+    }
+  }
+}
+
+function rescueDetachedKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+  if (!props.active || !isVisible.value || !terminal) return
+  if (streamStatus.value !== 'ready') return
+
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const activeElement = document.activeElement
+  if (activeElement !== null && activeElement !== document.body && activeElement !== document.documentElement) {
+    return
+  }
+  const target = event.target
+  if (target instanceof Node && paneRoot.value?.contains(target)) return
+  const data = translateDetachedKey(event)
+  if (data === null) return
+  event.preventDefault()
+  terminal.focus()
+  handleTerminalData(data, true)
+}
+
+function translateDetachedKey(event: KeyboardEvent): string | null {
+  if (event.key.length === 1) return event.key
+  switch (event.key) {
+    case 'Enter':
+      return '\r'
+    case 'Tab':
+      return '\t'
+    case 'Backspace':
+      return props.backspaceMode === 'bs' ? '\b' : '\x7f'
+    case 'Escape':
+      return '\x1b'
+    default:
+      return null
+  }
+}
+
 function commitPaste(text: string): void {
   terminal?.paste(text)
 }
@@ -3131,6 +3293,9 @@ async function finishVisibleTerminalRefresh(attempt: number): Promise<void> {
   } else {
     syncWebglLease()
     ensureWebglBackingFresh()
+
+    repaintTerminal()
+    await waitForRenderFrame()
   }
   preserveVisibleFrameDuringRecovery = false
 
@@ -3335,129 +3500,7 @@ onMounted(async () => {
       channel?.sendRawInput?.(Uint8Array.from(data, (character) => character.charCodeAt(0) & 0xff))
     })
   }
-  dataSubscription = subscribeTerminalInputSource(terminal, (data, local) => {
-    if (trzszActive.value) {
-      if (local) trzszManager?.consumeInput(data)
-      return
-    }
-    if (!local && channel?.sendLocalInput) {
-      channel.sendInput(data)
-      return
-    }
-
-    if (!ended.value && streamStatus.value === 'ready' && !zmodemActive.value) {
-      if (credentialInputKind.value === null) checkCredentialPrompt()
-      if (credentialInputKind.value !== null) {
-        sendLocalTerminalInput(data)
-        if (completesCredentialInput(data)) waitForCredentialResponse()
-        return
-      }
-    }
-
-    if (credentialOpen.value) closeCredentialSuggestion()
-    if (!ended.value && streamStatus.value === 'ready') {
-      if (zmodemActive.value) {
-        return
-      }
-      if (syncCompletionInputScreenState()) {
-        sendLocalTerminalInput(data)
-        return
-      }
-
-      const submittedEnter = data === '\r' || data === '\n'
-      const approximateCommand = submittedEnter && typedCommand.trim().length > 0
-
-      if (
-        submittedEnter &&
-        /^(?:(?:sudo|env)\s+)?(?:ssh|mosh|telnet|sftp|bash|zsh|fish|sh|python\d*|node|irb|psql|mysql|sqlite3|redis-cli)(?:\s|$)/.test(
-          typedCommand.trim(),
-        )
-      ) {
-        commandGutter.suspendFallback()
-      }
-      trackTypedInput(data)
-      if (approximateCommand) commandGutter.approximateEnter(true)
-      if (props.hostId && isShellHistoryNavigation(data)) {
-        pendingShellTabSubmission = null
-        clearShellTabSubmitTimer()
-        clearShellTabState()
-        commandLineHasShellHistoryRecall = true
-        shellTabCompletedCommand = ''
-      }
-      if (props.hostId && data === '\t') {
-        commandLineHasShellHistoryRecall = false
-        commandLineHasShellTab = true
-
-        shellTabPrefix = typedCommand
-        shellTabCompletedCommand = ''
-      }
-      if (props.hostId && (data.includes('\x03') || data.includes('\x15'))) clearShellTabState()
-
-      if (
-        props.hostId &&
-        (data === '\r' || data === '\n') &&
-        (commandLineHasShellTab || commandLineHasShellHistoryRecall) &&
-        !shellTabCompletedCommand
-      ) {
-        const submitted = commandLineBuffer.feed(data)
-        const typed = submitted[0] ?? ''
-        if (typed || commandLineHasShellHistoryRecall) {
-          pendingShellTabSubmission = { typed, terminator: data }
-          clearShellTabSubmitTimer()
-          shellTabSubmitTimer = window.setTimeout(flushPendingShellTabSubmission, SHELL_TAB_SUBMIT_TIMEOUT_MS)
-          return
-        }
-        clearShellTabState()
-      }
-      if (pendingShellTabSubmission && (data.includes('\x03') || data.includes('\x15'))) {
-        pendingShellTabSubmission = null
-        clearShellTabSubmitTimer()
-        clearShellTabState()
-      } else if (pendingShellTabSubmission) {
-        flushPendingShellTabSubmission()
-      }
-      sendLocalTerminalInput(data)
-
-      if (props.hostId) {
-        for (const typed of commandLineBuffer.feed(data)) {
-          const screenLine = currentScreenLine(terminal)
-          if (isSensitivePrompt(screenLine)) {
-            clearShellTabState()
-            continue
-          }
-
-          const command =
-            commandLineHasShellTab || commandLineHasShellHistoryRecall
-              ? resolveShellTabSubmission(screenLine, typed)
-              : typed
-          void saveCommandHistory({
-            hostId: props.hostId,
-            hostName: props.hostName,
-            sessionId: props.sessionId,
-
-            command,
-          }).catch(() => undefined)
-          clearShellTabState()
-        }
-
-        if (commandLineHasShellHistoryRecall && (data === '\r' || data === '\n')) {
-          const screenLine = currentScreenLine(terminal)
-          if (!isSensitivePrompt(screenLine)) {
-            const command = extractSubmittedScreenCommand(screenLine)
-            if (command) {
-              void saveCommandHistory({
-                hostId: props.hostId,
-                hostName: props.hostName,
-                sessionId: props.sessionId,
-                command,
-              }).catch(() => undefined)
-            }
-          }
-        }
-        if (data.includes('\r') || data.includes('\n')) clearShellTabState()
-      }
-    }
-  })
+  dataSubscription = subscribeTerminalInputSource(terminal, handleTerminalData)
   if (typeof terminal.attachCustomKeyEventHandler === 'function') {
     terminal.attachCustomKeyEventHandler((event) => {
       if (
@@ -3551,6 +3594,8 @@ onMounted(async () => {
     connectIfReady()
   })
   window.addEventListener('focus', refreshAfterWindowResume)
+
+  window.addEventListener('keydown', rescueDetachedKeydown, true)
   document.addEventListener('visibilitychange', handleVisibilityResume)
   logTerminalPresentationDiagnostics()
 })
@@ -3634,7 +3679,7 @@ watch(
         refreshVisibleTerminal()
       }
       void nextTick(() => {
-        terminal?.focus()
+        focusTerminalIfAllowed()
       })
     } else {
       closeCompletion()
@@ -3875,6 +3920,7 @@ onBeforeUnmount(() => {
   fontZoomLastApplyAt = 0
   window.removeEventListener('resize', handleWindowResize)
   window.removeEventListener('focus', refreshAfterWindowResume)
+  window.removeEventListener('keydown', rescueDetachedKeydown, true)
   document.removeEventListener('visibilitychange', handleVisibilityResume)
   if (resizeFreezeTimer !== null) clearTimeout(resizeFreezeTimer)
   if (windowResizeRecoveryTimer !== null) clearTimeout(windowResizeRecoveryTimer)

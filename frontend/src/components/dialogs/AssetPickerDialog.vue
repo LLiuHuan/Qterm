@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { Laptop } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Laptop, Plus, PlugZap } from '@lucide/vue'
 import { HostIcon, QtermButton, QtermSearchToolbar } from '../common'
-import { QtermDialog, QtermDialogContent, QtermDialogHeader } from '../common/dialog'
+import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../common/dialog'
 import { ScrollArea } from '../common/control-primitives'
 import type { HostRecord } from '@/services/hosts.ts'
 import { useI18n } from '@/locales'
@@ -50,6 +50,8 @@ const props = withDefaults(
     title?: string
 
     description?: string
+
+    showActions?: boolean
   }>(),
   {
     mode: 'split',
@@ -58,21 +60,31 @@ const props = withDefaults(
     showLocalTerminal: true,
     title: undefined,
     description: undefined,
+    showActions: false,
   },
 )
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   select: [choice: AssetChoice]
+
+  temporary: []
+
+  create: []
 }>()
 
 const { t } = useI18n()
 const query = ref('')
 
+const searchRef = ref<InstanceType<typeof QtermSearchToolbar> | null>(null)
+
 watch(
   () => props.open,
   (open) => {
-    if (open) query.value = ''
+    if (!open) return
+    query.value = ''
+
+    void nextTick(() => searchRef.value?.focus())
   },
 )
 
@@ -176,6 +188,13 @@ function choose(choice: AssetChoice): void {
   emit('select', choice)
   emit('update:open', false)
 }
+
+function pickAction(action: 'temporary' | 'create'): void {
+  emit('update:open', false)
+
+  if (action === 'temporary') emit('temporary')
+  else emit('create')
+}
 </script>
 
 <template>
@@ -191,6 +210,7 @@ function choose(choice: AssetChoice): void {
 
       <div class="flex flex-col px-4 pb-4">
         <QtermSearchToolbar
+          ref="searchRef"
           v-model="query"
           class="mt-3"
           :placeholder="t('shell.splitPicker.placeholder')"
@@ -239,6 +259,19 @@ function choose(choice: AssetChoice): void {
           </div>
         </ScrollArea>
       </div>
+
+      <QtermDialogFooter v-if="props.showActions">
+        <div class="flex w-full items-center gap-1">
+          <QtermButton variant="ghost" size="sm" type="button" @click="pickAction('temporary')">
+            <PlugZap :size="14" aria-hidden="true" />
+            {{ t('shell.assetPicker.temporaryConnection') }}
+          </QtermButton>
+          <QtermButton variant="ghost" size="sm" type="button" @click="pickAction('create')">
+            <Plus :size="14" aria-hidden="true" />
+            {{ t('shell.assetPicker.createHost') }}
+          </QtermButton>
+        </div>
+      </QtermDialogFooter>
     </QtermDialogContent>
   </QtermDialog>
 </template>

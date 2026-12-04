@@ -26,7 +26,9 @@ var (
 	ErrSFTPElevationRequiresTTY      = errors.New("sftp sudo requires tty")
 	ErrSFTPElevationUserDenied       = errors.New("sftp sudo user denied")
 	ErrSFTPElevationPasswordRejected = errors.New("sftp sudo password rejected")
-	ErrSFTPElevationFailed           = errors.New("sftp sudo failed")
+
+	ErrSFTPElevationCommandDenied = errors.New("sftp sudo command denied")
+	ErrSFTPElevationFailed        = errors.New("sftp sudo failed")
 )
 
 const (
@@ -139,7 +141,8 @@ func openElevatedSFTPSubsystem(ctx context.Context, connection *ssh.Client, conf
 	if serverPath == "" {
 		serverPath, err = resolveSFTPServerPath(ctx, connection)
 		if err != nil {
-			return nil, err
+
+			return nil, fmt.Errorf("resolve sftp-server path: %w", err)
 		}
 	}
 	elevation.ServerPath = serverPath
@@ -149,10 +152,51 @@ func openElevatedSFTPSubsystem(ctx context.Context, connection *ssh.Client, conf
 		return system, nil
 	}
 
-	if !errors.Is(err, ErrSFTPElevationPasswordRequired) || elevation.UsePassword == nil {
+	if elevation.UsePassword == nil || !needsPasswordRetry(ctx, connection, err) {
 		return nil, err
 	}
 	return openElevatedSFTPChannel(ctx, connection, elevation, true)
+}
+
+const sftpAuthenticationProbe = "LC_ALL=C sudo -n -v"
+
+func sudoNeedsAuthentication(ctx context.Context, connection *ssh.Client) bool {
+	if ctx == nil || connection == nil || ctx.Err() != nil {
+		return false
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, sftpElevationProbeTimeout)
+	defer cancel()
+	session, err := openCommandChannel(probeCtx, connection)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = session.Close() }()
+	session.Stdout = io.Discard
+	var stderr boundedStderr
+	stderr.limit = 2048
+	session.Stderr = &stderr
+	stop := context.AfterFunc(probeCtx, func() { _ = session.Close() })
+	runErr := session.Run(sftpAuthenticationProbe)
+	stop()
+	if probeCtx.Err() != nil {
+		return false
+	}
+	var exitErr *ssh.ExitError
+	return errors.As(runErr, &exitErr)
+}
+
+func needsPasswordRetry(ctx context.Context, connection *ssh.Client, err error) bool {
+	switch {
+	case errors.Is(err, ErrSFTPElevationPasswordRequired):
+		return true
+	case errors.Is(err, ErrSFTPElevationPasswordRejected),
+		errors.Is(err, ErrSFTPElevationUserDenied),
+		errors.Is(err, ErrSFTPElevationCommandDenied),
+		errors.Is(err, ErrSFTPElevationRequiresTTY),
+		errors.Is(err, ErrSFTPElevationServerMissing):
+		return false
+	}
+	return sudoNeedsAuthentication(ctx, connection)
 }
 
 func openElevatedSFTPChannel(
@@ -228,7 +272,7 @@ func startSFTPElevationProcess(
 ) (*elevatedSFTPProcess, <-chan elevatedEvent, error) {
 	session, err := openCommandChannel(ctx, connection)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("open elevated command channel: %w", err)
 	}
 	stdin, err := session.StdinPipe()
 	if err != nil {
@@ -254,7 +298,8 @@ func startSFTPElevationProcess(
 	if startErr != nil {
 		_ = session.Close()
 		_ = stdin.Close()
-		return nil, nil, classifySFTPElevationFailure(elevatedEvent{stderr: startErr.Error(), waitErr: startErr})
+		classified := classifySFTPElevationFailure(elevatedEvent{stderr: startErr.Error(), waitErr: startErr})
+		return nil, nil, fmt.Errorf("start elevated command: %w: %w", classified, startErr)
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -445,11 +490,43 @@ func sudoRequiresTTY(lowered string) bool {
 	return false
 }
 
+var sudoAuthenticationHints = []string{
+	"password",
+	"authentication",
+	"authenticate",
+	"askpass",
+	"passphrase",
+	"a terminal is required",
+	"must have a tty",
+}
+
 func hasSudoPasswordRequiredLine(value []byte) bool {
 	for _, line := range bytes.Split(value, []byte{'\n'}) {
-		trimmed := bytes.TrimSpace(bytes.ToLower(line))
-		if bytes.Equal(trimmed, []byte("sudo: a password is required")) ||
-			bytes.Equal(trimmed, []byte("sudo: password is required")) {
+		lowered := strings.ToLower(strings.TrimSpace(string(line)))
+		if !strings.HasPrefix(lowered, "sudo:") {
+			continue
+		}
+
+		if sudoPasswordRejected(lowered) {
+			continue
+		}
+		for _, hint := range sudoAuthenticationHints {
+			if strings.Contains(lowered, hint) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func sudoPasswordRejected(lowered string) bool {
+	for _, hint := range []string{
+		"incorrect password",
+		"sorry, try again",
+		"authentication failure",
+		"authentication error",
+	} {
+		if strings.Contains(lowered, hint) {
 			return true
 		}
 	}
@@ -640,15 +717,32 @@ func classifyElevatedRemoteCommand(event elevatedEvent, operation string, availa
 		return ErrSFTPElevationRequiresTTY
 	case strings.Contains(lowered, "unknown user"), strings.Contains(lowered, "does not exist"):
 		return ErrSFTPElevationUserDenied
+
+	case sudoPasswordRejected(lowered):
+		return ErrSFTPElevationPasswordRejected
+	case sudoDeniedCommand(lowered):
+		return ErrSFTPElevationCommandDenied
 	case event.exitCode != 0 && hasSudoPasswordRequiredLine([]byte(event.stderr)):
 		return ErrSFTPElevationPasswordRequired
-	case strings.Contains(lowered, "incorrect password"), strings.Contains(lowered, "sorry, try again"):
-		return ErrSFTPElevationPasswordRejected
 	case event.exitCode == 127 || (availability.notFound != nil && availability.notFound(event.stderr)):
 		return availability.unavailable
 	default:
 		return &RemoteCommandError{Operation: operation, ExitCode: event.exitCode}
 	}
+}
+
+func sudoDeniedCommand(lowered string) bool {
+	for _, marker := range []string{
+		"not allowed to execute",
+		"not in the sudoers file",
+		"may not run sudo",
+		"is not allowed to run sudo",
+	} {
+		if strings.Contains(lowered, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func classifySFTPElevationFailure(event elevatedEvent) error {
@@ -658,16 +752,46 @@ func classifySFTPElevationFailure(event elevatedEvent) error {
 		return ErrSFTPElevationUserDenied
 	case sudoRequiresTTY(lowered):
 		return ErrSFTPElevationRequiresTTY
+
+	case sudoPasswordRejected(lowered):
+		return ErrSFTPElevationPasswordRejected
+	case sudoDeniedCommand(lowered):
+		return ErrSFTPElevationCommandDenied
 	case strings.Contains(lowered, "no such file or directory"), event.exitCode == 127:
 		return ErrSFTPElevationServerMissing
 	case event.exitCode != 0 && hasSudoPasswordRequiredLine([]byte(event.stderr)):
 		return ErrSFTPElevationPasswordRequired
-	case strings.Contains(lowered, "incorrect password"), strings.Contains(lowered, "sorry, try again"):
-		return ErrSFTPElevationPasswordRejected
 	default:
+
+		diagnostic := sudoDiagnostic(event.stderr)
 		if event.waitErr != nil {
+			if diagnostic != "" {
+				return fmt.Errorf("%w: exit %d (%s)", ErrSFTPElevationFailed, event.exitCode, diagnostic)
+			}
 			return fmt.Errorf("%w: exit %d", ErrSFTPElevationFailed, event.exitCode)
+		}
+		if diagnostic != "" {
+			return fmt.Errorf("%w: %s", ErrSFTPElevationFailed, diagnostic)
 		}
 		return ErrSFTPElevationFailed
 	}
+}
+
+func sudoDiagnostic(stderr string) string {
+	parts := make([]string, 0, 2)
+	for _, line := range strings.Split(stderr, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(strings.ToLower(trimmed), "sudo:") {
+			continue
+		}
+		parts = append(parts, trimmed)
+		if len(parts) == 2 {
+			break
+		}
+	}
+	joined := strings.Join(parts, "; ")
+	if len(joined) > 200 {
+		joined = joined[:200]
+	}
+	return joined
 }

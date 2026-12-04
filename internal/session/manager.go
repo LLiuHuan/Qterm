@@ -36,6 +36,8 @@ const (
 	orphanSweepInterval = time.Second
 
 	orphanCloseTimeout = 5 * time.Second
+
+	sessionCloseWaitTimeout = 10 * time.Second
 )
 
 type PendingSessionError struct {
@@ -449,17 +451,24 @@ func (m *SessionManager) closeWithReason(
 	}
 	m.mu.RLock()
 	worker := m.sessions[id]
+	m.mu.RUnlock()
 	if worker == nil {
-		m.mu.RUnlock()
 		return ErrSessionNotFound
 	}
+
 	worker.requestClose(m.now(), reason)
-	m.mu.RUnlock()
 	select {
 	case <-worker.done:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
+	case <-time.After(sessionCloseWaitTimeout):
+
+		slog.Warn("session close wait timed out", "event", "session.close.timeout",
+			"session_id", id, "timeout", sessionCloseWaitTimeout.String())
+
+		dumpHangSnapshot("close_wait", id)
+		return nil
 	}
 }
 
@@ -535,19 +544,23 @@ func (m *SessionManager) Shutdown(ctx context.Context) error {
 	m.mu.Unlock()
 
 	for _, worker := range workers {
-		worker.requestClose(m.now(), model.SessionCloseReasonUserClosed)
+		go worker.requestClose(m.now(), model.SessionCloseReasonUserClosed)
 	}
+	select {
+	case <-m.wgDone():
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (m *SessionManager) wgDone() <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		m.wg.Wait()
 		close(done)
 	}()
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return done
 }
 
 func (m *SessionManager) startOrphanSweepLocked() {

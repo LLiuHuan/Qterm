@@ -583,6 +583,7 @@ body [data-sonner-toaster] {
   :is(
     .topbar,
     .session-window-titlebar,
+    .session-tabs-bar,
     .session-tabs,
     .sidebar,
     .sidebar-header,

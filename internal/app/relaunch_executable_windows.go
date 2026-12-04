@@ -3,7 +3,7 @@
 package app
 
 import (
-	"fmt"
+	"os"
 	"os/exec"
 	"syscall"
 
@@ -11,8 +11,9 @@ import (
 )
 
 func relaunchExecutable(path string) error {
-	script := fmt.Sprintf(`ping -n 5 127.0.0.1 >nul & start "" "%s"`, path)
-	command := exec.Command("cmd.exe", "/c", script)
+
+	command := exec.Command(path, os.Args[1:]...)
+
 	command.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP,

@@ -195,9 +195,8 @@ func (s *managedSession) openTerminal(
 	if provider, ok := s.connection.(terminalEncodingProvider); ok {
 		encoding = provider.terminalCharacterEncoding()
 	}
-	hub := newTerminalHubWithClock(terminal, s.sessionNow, encoding)
 
-	hub.sessionID = s.snapshot.ID
+	hub := newSessionTerminalHub(terminal, s.sessionNow, encoding, s.snapshot.ID)
 	s.terminal = hub
 	s.terminalCancel = terminalCancel
 	s.mu.Unlock()
@@ -517,7 +516,14 @@ func (s *managedSession) closeConnection() {
 			terminalCancel()
 		}
 		if terminal != nil {
-			if err := terminal.Close(); err != nil {
+			timedOut, err := runCloseStep(terminal.Close)
+			if timedOut {
+				slog.Warn("session terminal close timed out", "event", "session.close.timeout",
+					"session_id", snapshot.ID, "stage", "terminal",
+					"timeout", closeStepTimeout.String())
+
+				dumpHangSnapshot("terminal_close", snapshot.ID)
+			} else if err != nil {
 
 				slog.Warn("session terminal close failed", "event", "session.close.failed",
 					"session_id", snapshot.ID, "stage", "terminal", "error", err)
@@ -529,19 +535,49 @@ func (s *managedSession) closeConnection() {
 			fileSystemCancel()
 		}
 		if fileSystem != nil {
-			if err := fileSystem.Close(); err != nil {
+			timedOut, err := runCloseStep(fileSystem.Close)
+			if timedOut {
+				slog.Warn("session filesystem close timed out", "event", "session.close.timeout",
+					"session_id", snapshot.ID, "stage", "filesystem",
+					"timeout", closeStepTimeout.String())
+				dumpHangSnapshot("filesystem_close", snapshot.ID)
+			} else if err != nil {
 				slog.Warn("session filesystem close failed", "event", "session.close.failed",
 					"session_id", snapshot.ID, "stage", "filesystem", "error", err)
 			}
 		}
 		if connection != nil {
-			if err := connection.Close(); err != nil {
+			timedOut, err := runCloseStep(connection.Close)
+			if timedOut {
+				slog.Warn("session connection close timed out", "event", "session.close.timeout",
+					"session_id", snapshot.ID, "stage", "connection",
+					"timeout", closeStepTimeout.String())
+				dumpHangSnapshot("connection_close", snapshot.ID)
+			} else if err != nil {
 
 				slog.Warn("session connection close failed", "event", "session.close.failed",
 					"session_id", snapshot.ID, "stage", "connection", "error", err)
 			}
 		}
 	})
+}
+
+const closeStepTimeout = 3 * time.Second
+
+func runCloseStep(action func() error) (timedOut bool, err error) {
+	if action == nil {
+		return false, nil
+	}
+	result := make(chan error, 1)
+	go func() {
+		result <- action()
+	}()
+	select {
+	case err := <-result:
+		return false, err
+	case <-time.After(closeStepTimeout):
+		return true, nil
+	}
 }
 
 func (s *managedSession) finishConnectError(now time.Time) {

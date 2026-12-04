@@ -2071,6 +2071,15 @@ function closeActiveTool(): void {
   activeTool.value = null
 }
 
+const sftpTabSudoUsers = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
+  for (const tab of sftpTabs.value) {
+    const host = tab.hostId ? hosts.value.find((item) => item.id === tab.hostId) : undefined
+    if (host?.sftpSudoEnabled) map[tab.id] = host.sftpSudoUser || 'root'
+  }
+  return map
+})
+
 function nextSftpTabTitle(baseTitle: string): string {
   const titles = new Set(sftpTabs.value.map((tab) => tab.title))
   if (!titles.has(baseTitle)) return baseTitle
@@ -2202,6 +2211,14 @@ function requestQuickConnect(): void {
   pickerTargetId.value = null
   pickerMode.value = 'connect'
   pickerOpen.value = true
+}
+
+function handlePickerTemporary(): void {
+  adhocConnectOpen.value = true
+}
+
+function handlePickerCreate(): void {
+  openCreateDialog()
 }
 
 const pickerTarget = computed(() => sessions.value.find((session) => session.id === pickerTargetId.value) ?? null)
@@ -2834,6 +2851,7 @@ onBeforeUnmount(() => {
           @open-session-window="openSessionInNewWindow"
           @request-split="requestSplit"
           :sftp-tabs="sftpTabs"
+          :sftp-tab-sudo-users="sftpTabSudoUsers"
           :active-sftp-tab-id="activeSftpTabId"
           :rdp-tabs="rdpTabs"
           :active-rdp-tab-id="activeRdpTabId"
@@ -3013,8 +3031,11 @@ onBeforeUnmount(() => {
       :hosts="hosts"
       :current="pickerCurrent"
       :show-address="showHostAddress"
+      :show-actions="pickerMode === 'connect'"
       @update:open="pickerOpen = $event"
       @select="selectAsset"
+      @temporary="handlePickerTemporary"
+      @create="handlePickerCreate"
     />
 
     <HostEditorDialog

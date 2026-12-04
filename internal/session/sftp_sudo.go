@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"changeme/internal/errno"
 	"changeme/internal/model"
@@ -88,7 +89,32 @@ func sftpSudoPasswordError(err error) error {
 	}
 }
 
+func sftpElevationReason(err error) string {
+	switch {
+	case errors.Is(err, sshclient.ErrSFTPElevationPasswordRequired):
+		return "password_required"
+	case errors.Is(err, sshclient.ErrSFTPElevationPasswordRejected):
+		return "password_rejected"
+	case errors.Is(err, sshclient.ErrSFTPElevationServerMissing):
+		return "server_missing"
+	case errors.Is(err, sshclient.ErrSFTPElevationRequiresTTY):
+		return "requires_tty"
+	case errors.Is(err, sshclient.ErrSFTPElevationUserDenied):
+		return "user_denied"
+	case errors.Is(err, sshclient.ErrSFTPElevationCommandDenied):
+		return "command_denied"
+	case errors.Is(err, sshclient.ErrSFTPElevationFailed):
+		return "handshake_or_command"
+	default:
+		return "other"
+	}
+}
+
 func sftpElevationError(err error) error {
+	if err != nil {
+		slog.Warn("sftp elevation failed", "event", "sftp.elevation.failed",
+			"reason", sftpElevationReason(err), "error", err)
+	}
 	switch {
 	case errors.Is(err, sshclient.ErrSFTPElevationPasswordRequired):
 		return errno.Wrap(errno.CodePermissionDenied, "sftp.sudo_saved_password_required", err)
@@ -100,6 +126,8 @@ func sftpElevationError(err error) error {
 		return errno.Wrap(errno.CodeUnsupported, "sftp.sudo_requires_tty", err)
 	case errors.Is(err, sshclient.ErrSFTPElevationUserDenied):
 		return errno.Wrap(errno.CodePermissionDenied, "sftp.sudo_user_denied", err)
+	case errors.Is(err, sshclient.ErrSFTPElevationCommandDenied):
+		return errno.Wrap(errno.CodePermissionDenied, "sftp.sudo_command_denied", err)
 	case errors.Is(err, sshclient.ErrSFTPElevationFailed):
 		return errno.Wrap(errno.CodeConnFailed, "sftp.sudo_failed", err)
 	default:

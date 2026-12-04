@@ -804,7 +804,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       tmux: t('shell.tmux.title'),
       ai: t('shell.aiChat.title'),
     }
-    return activeTool.value ? titles[activeTool.value] : ''
+    if (activeTool.value !== 'sftp') return activeTool.value ? titles[activeTool.value] : ''
+
+    const sudoUser = activeSession.value?.sftpSudoUser
+    return sudoUser ? t('shell.toolRail.sftpElevated', { user: sudoUser }) : titles.sftp
   })
 
   const activeSessionStatus = computed(() => {

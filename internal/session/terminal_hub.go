@@ -151,6 +151,21 @@ func newTerminalHub(raw SessionTerminal) *terminalHub {
 }
 
 func newTerminalHubWithClock(raw SessionTerminal, now func() time.Time, encoding string) *terminalHub {
+	return startTerminalHub(buildTerminalHub(raw, now, encoding))
+}
+
+func newSessionTerminalHub(
+	raw SessionTerminal,
+	now func() time.Time,
+	encoding string,
+	sessionID string,
+) *terminalHub {
+	hub := buildTerminalHub(raw, now, encoding)
+	hub.sessionID = sessionID
+	return startTerminalHub(hub)
+}
+
+func buildTerminalHub(raw SessionTerminal, now func() time.Time, encoding string) *terminalHub {
 	reader, writer := io.Reader(raw), io.Writer(raw)
 
 	if decoded, err := sshclient.NewTerminalOutputReader(raw, encoding); err == nil {
@@ -159,7 +174,7 @@ func newTerminalHubWithClock(raw SessionTerminal, now func() time.Time, encoding
 	if encoded, err := sshclient.NewTerminalInputEncoder(raw, encoding); err == nil {
 		writer = encoded
 	}
-	hub := &terminalHub{
+	return &terminalHub{
 		raw:       raw,
 		reader:    reader,
 		writer:    writer,
@@ -170,6 +185,9 @@ func newTerminalHubWithClock(raw SessionTerminal, now func() time.Time, encoding
 		waitDone:  make(chan struct{}),
 		now:       now,
 	}
+}
+
+func startTerminalHub(hub *terminalHub) *terminalHub {
 	go hub.readOutput()
 	go hub.waitTerminal()
 	return hub

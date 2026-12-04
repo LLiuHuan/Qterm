@@ -21,11 +21,15 @@ type UpdatePlan struct {
 	Pid int `json:"pid"`
 
 	Nonce string `json:"nonce"`
+
+	Args []string `json:"args"`
 }
 
 const UpdateHelperFlagPrefix = "--qterm-apply-update="
 
 const planNoncePrefix = "--qterm-apply-update-nonce="
+
+const planBindingPrefix = "--qterm-apply-update-binding="
 
 func ParseUpdatePlanArg(args []string) (string, bool) {
 	for _, arg := range args {
@@ -51,6 +55,20 @@ func ParsePlanNonceArg(args []string) (string, bool) {
 			return "", false
 		}
 		return nonce, true
+	}
+	return "", false
+}
+
+func ParsePlanBindingArg(args []string) (string, bool) {
+	for _, arg := range args {
+		if !strings.HasPrefix(arg, planBindingPrefix) {
+			continue
+		}
+		binding := strings.TrimPrefix(arg, planBindingPrefix)
+		if strings.TrimSpace(binding) == "" {
+			return "", false
+		}
+		return binding, true
 	}
 	return "", false
 }
@@ -81,12 +99,18 @@ func ReadUpdatePlan(path string) (UpdatePlan, error) {
 	return plan, nil
 }
 
-func VerifyUpdatePlan(plan UpdatePlan, expectedNonce, executable string) error {
+func VerifyUpdatePlan(plan UpdatePlan, expectedNonce, expectedBinding, executable string) error {
 	if strings.TrimSpace(expectedNonce) == "" {
 		return errors.New("update plan nonce is missing")
 	}
 	if plan.Nonce != expectedNonce {
 		return errors.New("update plan nonce mismatch")
+	}
+	if !isSHA256Hex(expectedBinding) {
+		return errors.New("update plan binding is invalid")
+	}
+	if !strings.EqualFold(UpdatePlanDigest(plan), expectedBinding) {
+		return errors.New("update plan binding mismatch")
 	}
 	if !samePath(plan.Target, executable) {
 		return errors.New("update plan target mismatch")

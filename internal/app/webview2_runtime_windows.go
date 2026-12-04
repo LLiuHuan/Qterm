@@ -3,6 +3,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,8 +13,6 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
-
-const webView2EnvironmentOverride = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
 
 type webView2Probe struct {
 	Usable bool
@@ -41,9 +40,6 @@ func ensureWebView2Available() error {
 }
 
 func probeWebView2Runtime() webView2Probe {
-	if folder := strings.TrimSpace(os.Getenv(webView2EnvironmentOverride)); folder != "" {
-		return webView2Probe{Usable: true, Reason: "使用固定版本运行时目录 " + folder}
-	}
 	if _, ok := webView2ArchFolder(runtime.GOARCH); !ok {
 		return webView2Probe{Reason: fmt.Sprintf("不支持的架构 %s", runtime.GOARCH)}
 	}
@@ -61,13 +57,21 @@ func probeWebView2Runtime() webView2Probe {
 		for _, root := range roots {
 			value, err := readWebView2InstallRoot(root.key, keyPath)
 			if err != nil {
+				if errors.Is(err, registry.ErrNotExist) || errors.Is(err, os.ErrNotExist) {
 
-				continue
+					continue
+				}
+
+				return webView2Probe{Reason: fmt.Sprintf("读取%s WebView2 注册表失败：%v", root.name, err)}
 			}
 			registered = true
 			last = evaluateWebView2Install(value, runtime.GOARCH, os.Stat)
 			if last.Usable {
 				return webView2Probe{Usable: true, Version: last.Version}
+			}
+			if !last.Conclusive {
+
+				return webView2Probe{Version: last.Version, Reason: last.Reason}
 			}
 		}
 	}
