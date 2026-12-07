@@ -1,0 +1,107 @@
+name: 缺陷报告
+description: 功能异常、崩溃、连接失败、显示错乱等「本来应该正常却没正常」的问题
+title: "[缺陷] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把「发生了什么」写具体——`连不上` 有很多种原因，日志和环境信息能省掉好几轮来回。
+        > 提交前请确认：已升级到[最新版本](https://github.com/LLiuHuan/Qterm/releases)，已看过[文档](https://lliuhuan.github.io/Qterm/zh/)，并搜索过[已有 issue](https://github.com/LLiuHuan/Qterm/issues?q=is%3Aissue)。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 一句话说清现象，例如「经跳板机连接后终端只显示半行提示符」。
+      placeholder: 打开某台主机后，终端里……
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从启动应用开始，按操作顺序写；能稳定复现最好，偶发也请注明频率。
+      value: |
+        1. 打开应用
+        2. 
+        3. 
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      placeholder: 期望终端显示完整的提示符并可以输入。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 与期望的差异；有报错文案请原样贴出。
+      placeholder: 只显示一个字符，回车后才正常。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: 涉及的连接类型
+      description: 与连接无关的界面问题选「不涉及连接」。
+      multiple: true
+      options:
+        - SSH 终端
+        - SFTP
+        - 端口转发
+        - 远程桌面（RDP）
+        - VNC
+        - Telnet
+        - 经跳板机 / 代理
+        - 不涉及连接
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本与系统
+      description: 设置 → 关于 → 支持信息里有完整信息，点右侧复制按钮即可粘贴。
+      placeholder: v0.1.6 · macOS 15.1 · arm64
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: |
+        连接类问题请附上连接日志：设置 → 关于 → 调试日志 → 导出；或直接贴 `connections.log` 里相关片段。
+        日志里不要带密码、密钥、内网地址等敏感信息，请先替换掉。
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图 / 录屏 / 补充说明
+      description: 截图可直接拖入本框；界面问题尽量附上主题（深色/浅色）、界面缩放与是否使用背景图。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经升级到最新版本并仍能复现
+          required: true
+        - label: 我已经搜索过已有 issue，没有找到相同问题
+          required: true
+        - label: 我贴出的日志已去除密码、密钥与内网地址等敏感信息
+          required: true

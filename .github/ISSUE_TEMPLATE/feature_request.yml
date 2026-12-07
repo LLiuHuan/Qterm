@@ -1,0 +1,66 @@
+name: 功能建议
+description: 想要的新功能、使用体验改进，或对现有行为的调整建议
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        建议先说清「要解决什么问题」，再说「希望怎么做」——方案可以改，问题本身才是判断要不要做的依据。
+        提之前可以看看[更新日志](https://lliuhuan.github.io/Qterm/zh/changelog.html)与[已有 issue](https://github.com/LLiuHuan/Qterm/issues?q=is%3Aissue)，避免重复。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题
+      description: 现在哪里不顺手？举一个真实使用场景比抽象描述有用得多。
+      placeholder: 同时开十几个标签时，每次切到非当前标签都要先点一下终端才能输入，希望切过去就能打字。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的做法
+      description: 你设想的交互、入口位置或行为；如果有参考产品（Termius、MobaXterm、motty 等）可以写机型/界面名称。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+      description: 现在用什么办法绕开这个问题？为什么不够用？
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及的功能区域
+      multiple: true
+      options:
+        - 终端（SSH / Telnet）
+        - 标签页与窗口
+        - SFTP
+        - 端口转发
+        - 远程桌面（RDP / VNC）
+        - 跳板机与代理
+        - 资产库 / 主机管理
+        - 密钥与凭据
+        - 设置与主题
+        - 命令面板与快捷键
+        - 更新与发布
+        - 其他
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经搜索过已有 issue 与更新日志，没有找到相同建议
+          required: true
+        - label: 如果需要，我可以补充界面草图或具体交互细节
+          required: false

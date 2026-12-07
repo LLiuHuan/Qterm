@@ -1,0 +1,35 @@
+name: 使用问题
+description: 不知道某个功能怎么用、配置不对、想确认某个行为是否符合预期
+title: "[问题] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        「怎么用」类问题建议先查[文档](https://lliuhuan.github.io/Qterm/zh/)：主机的跳板机/代理配置、SFTP 提权、端口转发、密钥与凭据都在里面有分步说明。
+        如果文档里没写清楚，用这个模板提问，并说明你卡在哪一步——这同时是文档该补哪里的线索。
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题
+      placeholder: 我想让 SFTP 走本机文件选择器上传，应该在哪设置？
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已经试过什么
+      description: 看过的文档页、改过的设置项、以及结果。
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本与系统
+      description: 设置 → 关于 → 支持信息里可一键复制。
+      placeholder: v0.1.6 · Windows 11 · amd64
+    validations:
+      required: false

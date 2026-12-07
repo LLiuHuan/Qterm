@@ -1,0 +1,12 @@
+# 关闭空白 issue：三类模板已覆盖反馈场景，空白框会让用户面对一堆没必要的字段。
+blank_issues_enabled: false
+contact_links:
+  - name: 使用文档
+    url: https://lliuhuan.github.io/Qterm/zh/
+    about: 安装、连接、跳板机与代理、SFTP、端口转发、密钥与凭据的分步说明
+  - name: 更新日志与下载
+    url: https://lliuhuan.github.io/Qterm/zh/changelog.html
+    about: 每个版本改了什么，以及各平台安装包入口
+  - name: Documentation (English)
+    url: https://lliuhuan.github.io/Qterm/en/
+    about: English documentation for setup, connections, SFTP and port forwarding
