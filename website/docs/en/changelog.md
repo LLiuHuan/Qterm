@@ -1,5 +1,63 @@
 # Changelog
 
+## v0.1.6
+
+Published on GitHub: 2026-12-07 (UTC).
+
+- Customizable window / terminal / SFTP toolbars (Settings → Appearance → Toolbars), with a one-click reset.
+- Connection progress is traced step by step into `logs/connections.log` and shown in the terminal as a hop-by-hop topology with the current stage, elapsed time, an expandable log drawer and a copy-path action.
+- Quick connect and the command palette sort hosts by recent use.
+- Jump-host status now appears during the pre-flight probe; failures are attributed to the hop that actually failed.
+- Connection failures keep the underlying cause and target address; elapsed time freezes on failure.
+- Auto-reconnect uses exponential backoff (3s doubling, capped at 60s) and pauses while the progress card is open.
+- The progress card is a single full-window modal and stays for one second after connecting.
+- Session restore no longer overwrites the archive with intermediate state.
+- Telnet compatibility for devices that expect the client to echo; negotiation summary goes to the connection log.
+- “Test connection” failures now include the specific reason (also benefits VNC / RDP).
+- Windows updater relaunches via the new version's own path; a failed relaunch keeps the window and asks the user to open it manually.
+
+Summarized from the [official v0.1.6 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.6).
+
+## v0.1.5
+
+Published on GitHub: 2026-12-04 (UTC).
+
+- Fixes a session-close deadlock that could freeze tabs, new connections and app exit.
+- Windows self-update now relaunches through the app's own helper instead of a shell.
+- Update downloads retry three times and expose a retry button on failure.
+- SFTP sudo elevation detects authentication with `sudo -n -v` and reports failures by category.
+- A goroutine snapshot is written when a session close exceeds its budget.
+
+Summarized from the [official v0.1.5 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.5).
+
+## v0.1.4
+
+Published on GitHub: 2026-12-03 (UTC).
+
+- Windows-only fix: after installing an update, wait for the old process and the single-instance lock before relaunching, so the version no longer rolls back.
+
+Summarized from the [official v0.1.4 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.4).
+
+## v0.1.3
+
+Published on GitHub: 2026-12-03 (UTC).
+
+- Portable data-root detection: a missing `portable` marker is recovered by probing a `Qterm` data folder next to the app instead of silently starting with an empty library.
+- `portable` markers inside `/Applications`, `Program Files` and `/opt` are ignored and removed.
+
+Summarized from the [official v0.1.3 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.3).
+
+## v0.1.2
+
+Published on GitHub: 2026-12-03 (UTC).
+
+- Docker log snapshot dialog (time filter, line count, timestamps, follow, download), disk usage cleanup, pause/resume/rename, Compose image updates.
+- Optional per-host SFTP sudo elevation; failed connections include a redacted underlying cause.
+- Selection gesture hints when a full-screen program captures the mouse.
+- Many Docker, SFTP, migration and portable-update fixes.
+
+Summarized from the [official v0.1.2 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.2).
+
 ## v0.0.16
 
 Published on GitHub: 2026-11-27 (UTC).
