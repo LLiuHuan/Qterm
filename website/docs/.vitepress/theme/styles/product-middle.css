@@ -1,0 +1,1813 @@
+.qt-middle {
+  --qm-panel: #0d0d0f;
+  --qm-inset: #111113;
+  --qm-raised: #242426;
+  --qm-ink: #ededee;
+  --qm-muted: #a3a3ab;
+  --qm-faint: #85858e;
+  --qm-line: #ffffff21;
+  --qm-accent: #aaa6ed;
+  --qm-green: #92c8ac;
+  max-width: 1320px;
+  margin: auto;
+  padding: 76px 32px 0;
+  color: var(--qm-ink);
+}
+html:not(.dark) .qt-middle {
+  --qm-panel: #fff;
+  --qm-inset: #fafafa;
+  --qm-raised: #ededf0;
+  --qm-ink: #242429;
+  --qm-muted: #62626b;
+  --qm-faint: #6d6d76;
+  --qm-line: #dedee4;
+  --qm-accent: #615bc0;
+  --qm-green: #287346;
+}
+.qt-middle-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 40px;
+  margin-bottom: 32px;
+}
+.qt-middle-kicker {
+  display: block;
+  color: var(--qm-accent);
+  font:
+    11px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+}
+.qt-middle-heading h2 {
+  max-width: 720px;
+  font-size: clamp(30px, 3.25vw, 46px);
+  font-weight: 540;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 14px 0 0;
+}
+.qt-middle-heading > p {
+  max-width: 350px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--qm-muted);
+  margin: 0;
+}
+.qt-product-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.qt-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+.qt-middle .spotlight-card.qt-feature-card {
+  border-radius: 2px;
+  box-shadow: none;
+  background-color: var(--qm-panel);
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 420px;
+}
+.qt-feature-hosts,
+.qt-feature-desktop {
+  grid-column: span 5;
+}
+.qt-feature-sessions,
+.qt-feature-files {
+  grid-column: span 7;
+}
+.qt-feature-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--qm-muted);
+}
+.qt-feature-top > span {
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+}
+.qt-feature-card h3 {
+  font-size: 23px;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  line-height: 1.3;
+  margin: 18px 0 10px;
+}
+.qt-feature-card > p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--qm-muted);
+  max-width: 52ch;
+  margin: 0 0 24px;
+}
+.qt-feature-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--qm-ink);
+  margin-top: 20px;
+  padding: 3px 0;
+}
+.qt-feature-link-line {
+  width: 28px;
+  height: 1px;
+  background: var(--qm-accent);
+  transition: width 180ms;
+}
+.qt-feature-link:hover .qt-feature-link-line {
+  width: 42px;
+}
+.qt-feature-screen {
+  margin-top: auto;
+  border: 1px solid var(--qm-line);
+  overflow: hidden;
+  min-height: 218px;
+}
+.qt-feature-screen .qt-app-preview {
+  border: 0;
+  height: 218px;
+  min-height: 0;
+  font-size: 9px;
+}
+.qt-feature-screen .qt-app-status {
+  display: none;
+}
+.qt-feature-screen .qt-app-toolbar {
+  height: 25px;
+}
+.qt-feature-screen .qt-app-assets {
+  width: 118px;
+}
+.qt-feature-screen .qt-app-assets button small {
+  font-size: 8px;
+}
+.qt-feature-screen .qt-app-editor {
+  margin: 12px;
+  width: calc(100% - 24px);
+  max-width: 300px;
+}
+.qt-feature-screen .qt-app-editor header {
+  padding: 8px;
+  font-size: 10px;
+}
+.qt-feature-screen .qt-app-fields {
+  padding: 10px;
+  gap: 8px;
+}
+.qt-feature-screen .qt-app-fields label {
+  font-size: 8px;
+  gap: 4px;
+}
+.qt-feature-screen .qt-app-fields label > span {
+  padding: 5px;
+  font-size: 9px;
+}
+.qt-feature-screen .qt-app-editor footer,
+.qt-feature-screen .qt-app-field-wide {
+  display: none;
+}
+.qt-feature-screen-hosts .qt-app-session-tabs,
+.qt-feature-screen-desktop .qt-app-assets,
+.qt-feature-screen-desktop .qt-app-session-tabs {
+  display: none;
+}
+.qt-feature-screen-files .qt-app-assets {
+  display: none;
+}
+.qt-feature-screen-files .qt-app-tool-panel {
+  width: 52%;
+}
+.qt-feature-screen .qt-app-workspace .qt-preview-terminal {
+  font-size: 9px;
+  padding: 12px;
+}
+.qt-feature-screen .qt-app-workspace .qt-preview-terminal > small {
+  margin-bottom: 14px;
+}
+.qt-feature-screen-sessions .qt-app-tool-panel {
+  display: none;
+}
+.qt-feature-screen .qt-app-file-row {
+  padding: 8px;
+}
+.qt-feature-screen .qt-app-queue {
+  margin: 10px;
+}
+.qt-feature-screen .qt-app-tool-panel header {
+  height: 30px;
+}
+.qt-middle-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font:
+    10px/1.7 ui-monospace,
+    monospace;
+  color: var(--qm-faint);
+  margin-top: 14px;
+}
+.qt-source-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 0;
+  margin-top: 38px;
+}
+.qt-source-strip > .qt-product-icon {
+  color: var(--qm-muted);
+  width: 21px;
+}
+.qt-source-strip p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--qm-muted);
+  margin: 0;
+}
+.qt-source-strip a {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--qm-accent);
+  margin-left: auto;
+}
+.qt-journey {
+  padding-top: 80px;
+}
+.qt-journey-frame {
+  background: transparent;
+}
+.qt-step-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 24px 0;
+  border-bottom: 1px solid var(--qm-line);
+  gap: 16px;
+}
+.qt-step-rail button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--qm-muted);
+  position: relative;
+}
+.qt-step-indicator {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--qm-line);
+  display: grid;
+  place-items: center;
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--qm-faint);
+  flex: none;
+  transition:
+    color 180ms,
+    border-color 180ms;
+}
+.qt-step-rail button > i {
+  flex: 1;
+  height: 1px;
+  background: var(--qm-line);
+  margin-left: 4px;
+}
+.qt-step-rail .is-current {
+  color: var(--qm-ink);
+}
+.qt-step-rail .is-current .qt-step-indicator {
+  border-color: var(--qm-accent);
+  color: var(--qm-accent);
+}
+.qt-step-rail .is-past .qt-step-indicator {
+  color: var(--qm-green);
+}
+.qt-journey-panel {
+  display: grid;
+  grid-template-columns: 0.72fr 1.28fr;
+  gap: 48px;
+  padding: 40px 0;
+  align-items: center;
+  outline-offset: -4px;
+}
+.qt-journey-copy {
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.qt-journey-copy h3 {
+  font-size: 29px;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  font-weight: 500;
+  max-width: 360px;
+  margin: 16px 0 20px;
+  min-height: 76px;
+}
+.qt-journey-copy > p {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--qm-muted);
+  margin: 0 0 16px;
+  max-width: 400px;
+  min-height: 81px;
+}
+.qt-journey-copy > .qt-journey-detail {
+  font-size: 12px;
+  color: var(--qm-faint);
+  margin-top: 8px;
+  min-height: 44px;
+}
+.qt-journey-copy > a {
+  font-size: 13px;
+  color: var(--qm-accent);
+  margin-top: 4px;
+  align-self: start;
+}
+.qt-journey-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--qm-line);
+}
+.qt-journey-controls button {
+  border: 1px solid var(--qm-line);
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--qm-ink);
+}
+.qt-journey-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.qt-playback-status {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font:
+    10px ui-monospace,
+    monospace;
+  color: var(--qm-faint);
+}
+.qt-playback-status .qt-auto-toggle {
+  border: 0;
+  color: var(--qm-muted);
+  padding: 8px 0;
+  font-size: 11px;
+}
+
+.qt-app-preview {
+  height: 408px;
+  border: 1px solid var(--qm-line);
+  background: var(--qm-panel);
+  color: var(--qm-ink);
+  font:
+    11px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.qt-app-preview .qt-product-icon {
+  width: 14px;
+  height: 14px;
+}
+.qt-app-toolbar {
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-toolbar-end {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+}
+.qt-app-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.qt-app-assets {
+  width: 138px;
+  flex: none;
+  border-right: 1px solid var(--qm-line);
+}
+.qt-app-assets-title {
+  height: 33px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-assets-title strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+.qt-app-assets-title > span {
+  margin-left: auto;
+}
+.qt-app-search {
+  display: flex;
+  gap: 8px;
+  padding: 9px;
+  color: var(--qm-muted);
+  font-size: 13px;
+}
+.qt-app-search > span {
+  font-size: 9px;
+  flex: 1;
+}
+.qt-app-assets > small {
+  display: block;
+  font-size: 9px;
+  color: var(--qm-muted);
+  padding: 4px 10px;
+}
+.qt-app-assets button {
+  display: flex;
+  width: calc(100% - 12px);
+  gap: 7px;
+  align-items: center;
+  text-align: left;
+  margin: 4px 6px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--qm-ink);
+}
+.qt-app-assets button[aria-pressed="true"] {
+  border-color: #ffffff28;
+  background: var(--qm-raised);
+}
+.qt-app-assets button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.qt-app-assets button strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+.qt-app-assets button small {
+  font-size: 9px;
+  color: var(--qm-muted);
+  white-space: nowrap;
+}
+.qt-app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.qt-app-session-tabs {
+  height: 33px;
+  border-bottom: 1px solid var(--qm-line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 7px;
+  flex: none;
+}
+.qt-app-session-tabs > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 6px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  background: var(--qm-raised);
+}
+.qt-app-session-tabs i {
+  font-style: normal;
+  color: var(--qm-muted);
+  margin-left: 10px;
+}
+.qt-app-editor {
+  margin: auto;
+  width: calc(100% - 32px);
+  max-width: 330px;
+  border: 1px solid var(--qm-line);
+  border-radius: 6px;
+  background: var(--qm-inset);
+  overflow: hidden;
+}
+.qt-app-editor header,
+.qt-app-identity header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-editor header > span {
+  margin-left: auto;
+  color: var(--qm-muted);
+}
+.qt-app-fields {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.qt-app-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--qm-muted);
+  min-width: 0;
+}
+.qt-app-fields label > span {
+  padding: 6px 8px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  color: var(--qm-ink);
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.qt-app-fields label:first-child,
+.qt-app-field-wide {
+  grid-column: 1/-1;
+}
+.qt-app-fields label > span i {
+  font-style: normal;
+  color: var(--qm-muted);
+}
+.qt-app-editor footer,
+.qt-app-identity footer {
+  display: flex;
+  gap: 8px;
+  justify-content: end;
+  padding: 10px 14px;
+  border-top: 1px solid var(--qm-line);
+}
+.qt-app-editor footer > span,
+.qt-app-identity footer > span,
+.qt-app-identity footer > button {
+  padding: 5px 10px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  font-size: 10px;
+}
+.qt-app-editor footer > span:last-child,
+.qt-app-identity footer > button {
+  background: var(--qm-ink);
+  color: var(--qm-panel);
+}
+.qt-app-identity {
+  margin: auto;
+  width: calc(100% - 24px);
+  max-width: 360px;
+  border: 1px solid var(--qm-line);
+  border-radius: 6px;
+  background: var(--qm-inset);
+}
+.qt-app-identity header strong,
+.qt-app-identity header small {
+  display: block;
+}
+.qt-app-identity header strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.qt-app-identity header small {
+  font-size: 9px;
+  color: var(--qm-muted);
+  margin-top: 4px;
+}
+.qt-app-key-notice {
+  margin: 12px;
+  padding: 7px 9px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  font-size: 10px;
+}
+.qt-app-identity dl {
+  margin: 12px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.qt-app-identity dl > div {
+  display: grid;
+  grid-template-columns: 65px 1fr;
+  gap: 6px;
+  padding: 7px 9px;
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.qt-app-identity dl > div + div {
+  border-top: 1px solid var(--qm-line);
+}
+.qt-app-identity dt {
+  color: var(--qm-muted);
+}
+.qt-app-identity dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qt-app-identity p {
+  font-size: 9px;
+  color: var(--qm-muted);
+  margin: 12px;
+}
+.qt-app-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.qt-app-workspace .qt-preview-terminal {
+  flex: 1;
+  min-width: 0;
+  padding: 22px 14px;
+  font:
+    10px/1.9 ui-monospace,
+    monospace;
+  overflow: hidden;
+  background: var(--qm-panel);
+}
+.qt-preview-terminal > small {
+  display: block;
+  font:
+    9px ui-monospace,
+    monospace;
+  color: var(--qm-faint);
+  margin-bottom: 24px;
+}
+.qt-preview-terminal code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qt-preview-terminal b {
+  color: var(--qm-green);
+  font-weight: 400;
+}
+.qt-preview-terminal pre {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.qt-static-caret {
+  display: inline-block;
+  width: 5px;
+  height: 11px;
+  background: var(--qm-ink);
+  vertical-align: middle;
+  opacity: 0.8;
+}
+.qt-app-tool-panel {
+  width: 40%;
+  min-width: 0;
+  border-left: 1px solid var(--qm-line);
+}
+.qt-app-tool-panel header {
+  height: 35px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-path {
+  display: flex;
+  justify-content: space-between;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  padding: 5px 7px;
+  margin: 8px;
+  font-size: 9px;
+  color: var(--qm-muted);
+}
+.qt-app-file-actions {
+  padding: 0 9px 7px;
+  color: var(--qm-muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-file-heading,
+.qt-app-file-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 9px;
+  font-size: 9px;
+  border-bottom: 1px solid var(--qm-line);
+  white-space: nowrap;
+}
+.qt-app-file-heading {
+  color: var(--qm-muted);
+}
+.qt-app-file-row > span:last-child {
+  color: var(--qm-muted);
+  font-size: 8px;
+}
+.qt-app-queue {
+  margin: 16px 9px;
+  font-size: 8px;
+}
+.qt-app-queue > span {
+  display: block;
+}
+.qt-app-queue b {
+  float: right;
+  font-weight: 400;
+}
+.qt-app-queue i {
+  height: 2px;
+  display: block;
+  background: var(--qm-raised);
+  margin-top: 7px;
+  position: relative;
+}
+.qt-app-queue i:after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--transfer);
+  background: var(--qm-muted);
+  transition: width 400ms linear;
+}
+.qt-app-tool-rail {
+  width: 25px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+  border-left: 1px solid var(--qm-line);
+  color: var(--qm-muted);
+}
+.qt-app-tool-rail > .qt-product-icon {
+  width: 13px;
+  height: 13px;
+}
+.qt-app-snippets button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  position: relative;
+  gap: 5px;
+  width: calc(100% - 12px);
+  padding: 9px 7px;
+  margin: 6px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  text-align: left;
+  min-width: 0;
+}
+.qt-app-snippets button[aria-pressed="true"] {
+  background: var(--qm-raised);
+}
+.qt-app-snippets strong {
+  font-size: 10px;
+  font-weight: 500;
+}
+.qt-app-snippets code {
+  grid-column: 1/-1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    8px ui-monospace,
+    monospace;
+  color: var(--qm-muted);
+  white-space: nowrap;
+}
+.qt-app-snippets small {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+}
+.qt-app-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--qm-line);
+  padding: 7px 10px;
+  font:
+    8px ui-monospace,
+    monospace;
+  color: var(--qm-muted);
+  margin-top: auto;
+}
+.qt-middle :is(a, button, [role="tabpanel"]):focus-visible {
+  outline: 2px solid var(--qm-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  .qt-journey-panel {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .qt-journey-copy {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 30px;
+    min-height: 0;
+  }
+  .qt-journey-copy .qt-middle-kicker {
+    grid-column: 1/-1;
+  }
+  .qt-journey-copy h3 {
+    grid-row: 2/4;
+  }
+  .qt-journey-copy > p {
+    min-height: 0;
+  }
+  .qt-journey-copy > a {
+    grid-column: 2;
+  }
+  .qt-app-preview.qt-journey-visual {
+    height: 420px;
+  }
+  .qt-feature-hosts,
+  .qt-feature-desktop,
+  .qt-feature-sessions,
+  .qt-feature-files {
+    grid-column: span 6;
+  }
+  .qt-feature-screen .qt-app-assets {
+    width: 100px;
+  }
+  .qt-feature-screen .qt-app-assets button small {
+    display: none;
+  }
+  .qt-middle-heading > p {
+    max-width: 290px;
+  }
+  .qt-feature-card h3 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 760px) {
+  .qt-middle {
+    padding: 52px 22px 0;
+  }
+  .qt-middle-heading {
+    display: block;
+  }
+  .qt-middle-heading h2 {
+    font-size: 32px;
+  }
+  .qt-middle-heading > p {
+    max-width: 520px;
+    margin-top: 18px;
+  }
+  .qt-feature-card > p {
+    font-size: 14px;
+  }
+  .qt-capability-grid {
+    gap: 12px;
+  }
+  .qt-feature-hosts,
+  .qt-feature-desktop,
+  .qt-feature-sessions,
+  .qt-feature-files {
+    grid-column: span 12;
+  }
+  .qt-middle .spotlight-card.qt-feature-card {
+    padding: 24px 20px;
+    min-height: 420px;
+  }
+  .qt-feature-screen .qt-app-assets {
+    width: 112px;
+  }
+  .qt-source-strip {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 20px 0;
+  }
+  .qt-source-strip p {
+    flex: 1;
+    font-size: 13px;
+  }
+  .qt-source-strip a {
+    width: 100%;
+    margin-left: 33px;
+  }
+  .qt-journey-panel {
+    gap: 24px;
+    padding: 28px 0;
+  }
+  .qt-journey-copy {
+    display: flex;
+    min-height: 330px;
+    justify-content: start;
+  }
+  .qt-journey-copy h3 {
+    font-size: 27px;
+    max-width: 100%;
+    min-height: 70px;
+    margin: 14px 0;
+  }
+  .qt-journey-copy > p {
+    min-height: 81px;
+  }
+  .qt-journey-copy > .qt-journey-detail {
+    min-height: 44px;
+    margin-top: 0;
+  }
+  .qt-journey-copy > a {
+    margin-top: auto;
+  }
+  .qt-step-rail {
+    gap: 8px;
+    padding: 20px 0;
+  }
+  .qt-step-rail button {
+    flex-direction: column;
+    gap: 9px;
+    text-align: center;
+    font-size: 11px;
+  }
+  .qt-step-rail button > i {
+    position: absolute;
+    left: calc(50% + 20px);
+    right: calc(-50% + 16px);
+    top: 15px;
+    margin: 0;
+  }
+  .qt-app-preview.qt-journey-visual {
+    height: 400px;
+  }
+  .qt-journey-visual .qt-app-assets {
+    width: 94px;
+  }
+  .qt-journey-visual .qt-app-assets-title {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .qt-journey-visual .qt-app-assets-title strong {
+    font-size: 9px;
+  }
+  .qt-journey-visual .qt-app-assets button {
+    padding: 7px 4px;
+    gap: 4px;
+  }
+  .qt-journey-visual .qt-app-assets button strong {
+    font-size: 10px;
+  }
+  .qt-journey-visual .qt-app-assets button small {
+    font-size: 7px;
+  }
+  .qt-journey-visual .qt-app-assets button > .qt-product-icon {
+    display: none;
+  }
+  .qt-journey-visual .qt-app-editor {
+    width: calc(100% - 14px);
+  }
+  .qt-journey-visual .qt-app-fields {
+    padding: 10px;
+    gap: 10px 6px;
+  }
+  .qt-journey-visual .qt-app-fields label > span {
+    font-size: 9px;
+    padding: 5px;
+  }
+  .qt-journey-visual .qt-app-identity {
+    width: calc(100% - 12px);
+  }
+  .qt-app-identity header {
+    padding: 9px;
+  }
+  .qt-app-identity header .qt-product-icon {
+    display: none;
+  }
+  .qt-app-identity header strong {
+    font-size: 11px;
+  }
+  .qt-app-identity dl {
+    margin: 8px;
+  }
+  .qt-app-identity dl > div {
+    grid-template-columns: 1fr;
+    padding: 7px;
+    font-size: 9px;
+  }
+  .qt-app-identity footer {
+    padding: 9px;
+    gap: 5px;
+  }
+  .qt-app-identity footer > button,
+  .qt-app-identity footer > span {
+    font-size: 9px;
+    padding: 5px;
+  }
+  .qt-journey-visual .qt-app-workspace .qt-preview-terminal {
+    font-size: 9px;
+    padding: 14px 8px;
+  }
+  .qt-journey-visual .qt-app-tool-panel {
+    width: 45%;
+  }
+  .qt-journey-visual .qt-app-tool-rail {
+    width: 20px;
+  }
+  .qt-app-file-row > span:last-child {
+    display: none;
+  }
+  .qt-app-file-row {
+    padding: 8px 6px;
+    font-size: 8px;
+  }
+  .qt-app-tool-panel header {
+    font-size: 10px;
+    padding: 0 7px;
+  }
+  .qt-app-file-heading > span:last-child {
+    display: none;
+  }
+  .qt-app-queue {
+    margin: 12px 6px;
+    font-size: 7px;
+  }
+  .qt-app-snippets button {
+    margin: 5px;
+    width: calc(100% - 10px);
+    padding: 8px 5px;
+  }
+  .qt-app-snippets strong {
+    font-size: 8px;
+  }
+  .qt-app-snippets code {
+    font-size: 7px;
+  }
+  .qt-playback-status {
+    gap: 0;
+    flex-direction: column;
+    font-size: 9px;
+  }
+  .qt-playback-status .qt-auto-toggle {
+    font-size: 10px;
+    padding: 4px;
+  }
+  .qt-journey-controls {
+    gap: 8px;
+  }
+  .qt-journey-controls > button {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .qt-middle-caption {
+    font-size: 9px;
+  }
+}
+@media (max-width: 420px) {
+  .qt-middle {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .qt-middle-heading h2 {
+    font-size: 29px;
+  }
+  .qt-feature-card h3 {
+    font-size: 22px;
+  }
+  .qt-middle-caption span:last-child {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qt-middle * {
+    transition: none !important;
+  }
+  .qt-middle .spotlight-card__light,
+  .qt-middle .spotlight-card__edge {
+    display: none;
+  }
+}
+.qt-app-preview {
+  position: relative;
+  isolation: isolate;
+}
+.qt-app-preview:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--preview-wallpaper, none);
+  background-position: center;
+  background-size: var(--preview-fit, cover);
+  background-repeat: var(--preview-repeat, no-repeat);
+  opacity: var(--preview-opacity, 0);
+  z-index: -1;
+}
+.qt-app-terminal-panes {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.qt-app-terminal-panes > .qt-preview-terminal {
+  flex: 1;
+  min-width: 0;
+  background: var(--preview-terminal-bg, var(--qm-panel));
+  color: var(--preview-terminal-fg, var(--qm-ink));
+}
+.qt-app-terminal-panes .qt-preview-terminal b {
+  color: var(--preview-terminal-green, var(--qm-green));
+}
+.qt-app-second-pane {
+  border-left: 1px solid var(--qm-line);
+}
+.qt-app-pane-title {
+  margin: -9px -6px 16px;
+  padding: 6px;
+  border-bottom: 1px solid var(--qm-line);
+  font:
+    9px -apple-system,
+    sans-serif;
+  color: var(--qm-muted);
+}
+.qt-app-pane-title > span {
+  float: right;
+}
+.qt-layout-split .qt-app-tool-panel,
+.qt-layout-stack .qt-app-tool-panel {
+  display: none;
+}
+.qt-layout-stack .qt-app-terminal-panes {
+  flex-direction: column;
+}
+.qt-layout-stack .qt-app-second-pane {
+  border-left: 0;
+  border-top: 1px solid var(--qm-line);
+}
+.qt-layout-stack .qt-app-workspace .qt-preview-terminal {
+  padding-top: 14px;
+  padding-bottom: 10px;
+}
+.qt-layout-stack .qt-preview-terminal > small {
+  margin-bottom: 10px;
+}
+.qt-layout-library .qt-app-assets,
+.qt-layout-library .qt-app-session-tabs {
+  display: none;
+}
+.qt-app-library {
+  padding: 22px;
+  flex: 1;
+  min-width: 0;
+}
+.qt-app-breadcrumb {
+  font-size: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--qm-line);
+}
+.qt-app-breadcrumb > span {
+  color: var(--qm-muted);
+  margin-left: 8px;
+}
+.qt-app-library-tools {
+  margin: 14px 0;
+  padding: 7px 9px;
+  border: 1px solid var(--qm-line);
+  border-radius: 4px;
+  color: var(--qm-muted);
+  font-size: 10px;
+}
+.qt-app-library-tools > span {
+  float: right;
+}
+.qt-app-library > small {
+  font-size: 10px;
+  color: var(--qm-muted);
+  display: block;
+  margin: 15px 0 9px;
+}
+.qt-app-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--qm-line);
+  border-radius: 5px;
+  font-size: 11px;
+  max-width: 230px;
+}
+.qt-app-group > span {
+  margin-left: auto;
+  color: var(--qm-muted);
+}
+.qt-app-host-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.qt-app-host-grid > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--qm-line);
+  border-radius: 5px;
+  padding: 12px;
+  background: var(--qm-inset);
+  min-width: 0;
+}
+.qt-app-host-grid strong,
+.qt-app-host-grid small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.qt-app-host-grid small {
+  font-size: 9px;
+  color: var(--qm-muted);
+  margin-top: 3px;
+}
+.qt-app-host-grid i {
+  margin-left: auto;
+  font:
+    8px ui-monospace,
+    monospace;
+  color: var(--qm-muted);
+}
+.qt-feature-screen .qt-app-library {
+  padding: 10px;
+}
+.qt-feature-screen .qt-app-breadcrumb {
+  font-size: 9px;
+  padding-bottom: 8px;
+}
+.qt-feature-screen .qt-app-library-tools {
+  margin: 7px 0;
+  padding: 4px;
+  font-size: 8px;
+}
+.qt-feature-screen .qt-app-library > small {
+  font-size: 8px;
+  margin: 8px 0 6px;
+}
+.qt-feature-screen .qt-app-host-grid > div {
+  padding: 8px;
+  gap: 5px;
+}
+.qt-feature-screen .qt-app-host-grid strong {
+  font-size: 9px;
+}
+.qt-feature-screen .qt-app-host-grid small,
+.qt-feature-screen .qt-app-host-grid i {
+  display: none;
+}
+.qt-feature-screen .qt-app-group {
+  padding: 7px;
+  font-size: 9px;
+}
+.qt-feature-screen-sessions .qt-app-assets {
+  display: none;
+}
+.qt-personalize-frame {
+  border: 1px solid var(--qm-line);
+  background: var(--qm-panel);
+}
+.qt-layout-options {
+  display: flex;
+  gap: 6px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--qm-line);
+  flex-wrap: wrap;
+}
+.qt-layout-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  font-size: 13px;
+  color: var(--qm-muted);
+  border: 1px solid transparent;
+}
+.qt-layout-options button[aria-pressed="true"] {
+  border-color: var(--qm-line);
+  background: var(--qm-raised);
+  color: var(--qm-ink);
+}
+.qt-layout-glyph {
+  width: 20px;
+  height: 15px;
+  border: 1px solid currentColor;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+.qt-layout-glyph i {
+  flex: 1;
+  background: currentColor;
+  opacity: 0.6;
+}
+.qt-layout-glyph.sidebar i:first-child {
+  flex: 0.4;
+}
+.qt-layout-glyph.library {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.qt-layout-glyph.stack {
+  flex-direction: column;
+}
+.qt-personalize-content {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 0;
+}
+.qt-personalize-content > .qt-app-preview {
+  height: 470px;
+  border: 0;
+  border-right: 1px solid var(--qm-line);
+}
+.qt-personalize-content .qt-app-assets {
+  width: 145px;
+}
+.qt-personalize-content .qt-app-workspace .qt-preview-terminal {
+  font-size: 11px;
+  padding-top: 28px;
+}
+.qt-personalize-controls {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.qt-settings-label {
+  display: block;
+  font-size: 12px;
+  color: var(--qm-muted);
+  margin-bottom: 10px;
+}
+.qt-wallpaper-options {
+  display: flex;
+  gap: 10px;
+}
+.qt-wallpaper-options button {
+  display: grid;
+  gap: 7px;
+  color: var(--qm-muted);
+  font-size: 10px;
+  text-align: center;
+  flex: 1;
+}
+.qt-wallpaper-options button > span {
+  display: block;
+  height: 40px;
+  border: 1px solid var(--qm-line);
+  background-size: cover;
+  border-radius: 3px;
+  background-color: var(--qm-raised);
+}
+.qt-wallpaper-options button[aria-pressed="true"] > span {
+  outline: 1px solid var(--qm-accent);
+  outline-offset: 3px;
+}
+.qt-opacity-control {
+  font-size: 11px;
+  color: var(--qm-muted);
+}
+.qt-opacity-control output {
+  float: right;
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.qt-opacity-control input {
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin-top: 8px;
+  accent-color: var(--qm-accent);
+  cursor: pointer;
+}
+.qt-fit-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--qm-muted);
+}
+.qt-fit-control select {
+  font-size: 11px;
+  padding: 5px;
+  border: 1px solid var(--qm-line);
+  border-radius: 3px;
+  background: var(--qm-panel);
+  color: var(--qm-ink);
+}
+.qt-personalize-controls .qt-theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.qt-personalize-controls .qt-theme-options > .qt-settings-label {
+  grid-column: 1/-1;
+  margin-bottom: 3px;
+}
+.qt-personalize-controls .qt-theme-options button {
+  padding: 7px 6px;
+  border: 1px solid var(--qm-line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+.qt-personalize-controls .qt-theme-options button[aria-pressed="true"] {
+  background: var(--qm-raised);
+}
+.qt-personalize-controls .qt-theme-options i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid;
+}
+.qt-personalize-controls > p {
+  font-size: 10px;
+  color: var(--qm-faint);
+  line-height: 1.7;
+  margin: 0;
+}
+.qt-personalize-frame > footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 20px;
+  border-top: 1px solid var(--qm-line);
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--qm-muted);
+}
+.qt-personalize-frame > footer button {
+  color: var(--qm-ink);
+  font-size: 11px;
+}
+.qt-personalize-frame > footer a {
+  margin-left: auto;
+  color: var(--qm-accent);
+  font-size: 11px;
+}
+.has-wallpaper .qt-app-terminal-panes > .qt-preview-terminal {
+  background: color-mix(
+    in srgb,
+    var(--preview-terminal-bg, var(--qm-panel)) 65%,
+    transparent
+  );
+}
+.has-wallpaper .qt-app-host-grid > div,
+.has-wallpaper .qt-app-session-tabs > span,
+.has-wallpaper .qt-app-assets button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--qm-panel) 65%, transparent);
+}
+.has-wallpaper .qt-app-tool-panel,
+.has-wallpaper .qt-app-assets,
+.has-wallpaper .qt-app-toolbar {
+  background: color-mix(in srgb, var(--qm-panel) 35%, transparent);
+}
+
+.qt-workflows .qt-flow-panel {
+  border-radius: 2px;
+  background: var(--qm-panel);
+}
+.qt-workflows .qt-flow-tabs,
+.qt-workflows .qt-flow-body {
+  background: transparent;
+}
+.qt-workflows .qt-route-node,
+.qt-workflows .qt-sync-results > div {
+  border-radius: 3px;
+  background: var(--qm-inset);
+  color: var(--qm-ink);
+}
+.qt-workflows .qt-route-node {
+  border-color: var(--qm-line);
+}
+.qt-workflows .qt-route-node.lit {
+  border-color: var(--qm-muted);
+  box-shadow: none;
+}
+.qt-workflows .qt-node-state {
+  color: var(--qm-muted);
+}
+.qt-workflows .qt-route-node.lit .qt-node-state {
+  color: var(--qm-green);
+}
+.qt-workflows .qt-flow-action {
+  border-radius: 2px;
+  font-size: 12px;
+}
+.qt-workflows .qt-sync-results > div {
+  position: relative;
+  padding-top: 40px;
+}
+.qt-workflows .qt-sync-results > div > small:first-child {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid var(--qm-line);
+  padding: 8px 12px;
+  background: var(--qm-raised);
+  font-size: 11px;
+}
+.qt-workflows .qt-sync-results > div.delivered {
+  border-color: var(--qm-muted);
+}
+.qt-transfer-app {
+  height: 350px;
+}
+.qt-workflows .qt-flow-body {
+  min-height: 380px;
+}
+.qt-workflows .qt-demo-note {
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  .qt-personalize-content {
+    grid-template-columns: 1fr 220px;
+  }
+  .qt-personalize-controls {
+    padding: 20px 14px;
+  }
+  .qt-personalize-content .qt-app-assets {
+    width: 110px;
+  }
+  .qt-personalize-content .qt-app-tool-panel {
+    width: 38%;
+  }
+  .qt-personalize-content .qt-app-workspace .qt-preview-terminal {
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .qt-personalize-content {
+    grid-template-columns: 1fr;
+  }
+  .qt-personalize-content > .qt-app-preview {
+    height: 400px;
+    border-right: 0;
+    border-bottom: 1px solid var(--qm-line);
+  }
+  .qt-personalize-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 16px;
+    padding: 20px 16px;
+  }
+  .qt-personalize-controls > div:first-child {
+    grid-row: 1/3;
+  }
+  .qt-personalize-controls .qt-theme-options,
+  .qt-personalize-controls > p {
+    grid-column: 1/-1;
+  }
+  .qt-layout-options {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .qt-layout-options button {
+    font-size: 11px;
+    padding: 9px;
+    gap: 8px;
+  }
+  .qt-personalize-content .qt-app-assets {
+    width: 90px;
+  }
+  .qt-personalize-content .qt-app-assets button small {
+    font-size: 7px;
+  }
+  .qt-personalize-content .qt-app-assets button > .qt-product-icon {
+    display: none;
+  }
+  .qt-personalize-content .qt-app-assets-title strong {
+    font-size: 9px;
+  }
+  .qt-personalize-content .qt-app-workspace .qt-preview-terminal {
+    font-size: 9px;
+    padding: 16px 8px;
+  }
+  .qt-personalize-content .qt-app-tool-panel {
+    width: 40%;
+  }
+  .qt-personalize-content .qt-app-tool-rail {
+    width: 20px;
+  }
+  .qt-app-host-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .qt-app-library {
+    padding: 15px;
+  }
+  .qt-app-library > small {
+    margin-top: 12px;
+  }
+  .qt-personalize-frame > footer {
+    font-size: 9px;
+    padding: 14px 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .qt-personalize-frame > footer a {
+    font-size: 10px;
+  }
+  .qt-personalize-frame > footer button {
+    font-size: 10px;
+  }
+  .qt-app-pane-title {
+    font-size: 8px;
+  }
+  .qt-transfer-app .qt-app-assets {
+    width: 85px;
+  }
+  .qt-transfer-app .qt-app-workspace .qt-preview-terminal {
+    font-size: 9px;
+    padding: 14px 8px;
+  }
+  .qt-transfer-app .qt-app-assets button small {
+    display: none;
+  }
+  .qt-transfer-app .qt-app-tool-rail {
+    width: 20px;
+  }
+  .qt-transfer-app .qt-app-tool-panel {
+    width: 43%;
+  }
+  .qt-feature-screen .qt-app-host-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.qt-journey-visual.qt-app-preview {
+  height: 460px;
+}
+.qt-app-editor .qt-app-fields label:nth-child(2) {
+  grid-column: 1/-1;
+}
+.qt-app-editor .qt-app-fields {
+  gap: 8px;
+  padding: 12px;
+}
+.qt-app-editor .qt-app-fields label {
+  gap: 3px;
+}
+.qt-app-editor .qt-app-fields label > span {
+  padding: 5px 7px;
+  font-size: 10px;
+}
+.qt-feature-screen .qt-app-editor .qt-app-fields {
+  gap: 7px;
+  padding: 10px;
+}
+.qt-feature-screen .qt-app-editor .qt-app-fields label > span {
+  padding: 4px;
+  font-size: 9px;
+}
+.qt-feature-screen .qt-app-editor header {
+  padding: 8px;
+}
+.qt-feature-screen .qt-app-editor .qt-app-fields label:nth-child(2) {
+  grid-column: auto;
+}
+.qt-personalize-content .qt-app-status {
+  background: color-mix(in srgb, var(--qm-panel) 65%, transparent);
+}
+@media (max-width: 760px) {
+  .qt-app-preview.qt-journey-visual {
+    height: 460px;
+  }
+  .qt-journey-visual .qt-app-editor header strong {
+    font-size: 10px;
+  }
+  .qt-journey-visual .qt-app-editor footer {
+    padding: 8px;
+  }
+  .qt-journey-visual .qt-app-editor footer > span {
+    font-size: 9px;
+    padding: 4px 7px;
+  }
+}
+.qt-feature-screen .qt-app-editor {
+  margin: 8px;
+  width: calc(100% - 16px);
+}
+.qt-feature-screen .qt-app-editor header {
+  padding: 6px;
+}
+.qt-feature-screen .qt-app-tool-panel header {
+  height: 24px;
+  font-size: 9px;
+}
+.qt-feature-screen .qt-app-tool-panel .qt-app-path {
+  margin: 5px;
+  padding: 3px;
+  font-size: 8px;
+}
+.qt-feature-screen .qt-app-file-actions {
+  display: none;
+}
+.qt-feature-screen .qt-app-file-heading {
+  padding: 5px 7px;
+  font-size: 8px;
+}
+.qt-feature-screen .qt-app-file-row {
+  padding: 4px 7px;
+  font-size: 8px;
+}
+.qt-feature-screen .qt-app-queue {
+  margin: 6px 7px;
+  font-size: 7px;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .qt-journey-copy {
+    min-height: 240px;
+  }
+}
+
+.qt-product-spine {
+  box-sizing: border-box;
+  width: min(1378px, 100% - clamp(28px, 8vw, 88px));
+  margin: 0 auto;
+  border-left: 1px dashed var(--adp-line);
+  border-right: 1px dashed var(--adp-line);
+}
+.qt-product-section {
+  box-sizing: border-box;
+  width: 100%;
+  border-bottom: 1px dashed var(--adp-line);
+}
+.qt-product-section > section {
+  box-sizing: border-box;
+  max-width: 1320px;
+  width: 100%;
+  padding-bottom: 40px;
+}
+@media (max-width: 1100px) {
+  .qt-product-spine {
+    width: calc(100% - 40px);
+  }
+}
+@media (max-width: 768px) {
+  .qt-product-spine {
+    width: auto;
+    margin-left: var(--home-mobile-edge, 12px);
+    margin-right: var(--home-mobile-edge, 12px);
+  }
+  .qt-product-spine .qt-personalize-controls > * {
+    min-width: 0;
+  }
+  .qt-product-spine .qt-wallpaper-options button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 768px) {
+  .qt-product-section > section {
+    padding-bottom: 28px;
+  }
+}
+
+.qt-product-section.qt-section-spotlight {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.qt-section-spotlight > .spotlight-card__border,
+.qt-section-spotlight > .spotlight-card__edge {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qt-section-spotlight > .spotlight-card__light {
+    display: none;
+  }
+}

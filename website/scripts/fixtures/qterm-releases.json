@@ -1,0 +1,250 @@
+[
+  {
+    "tag_name": "v0.0.16",
+    "published_at": "2026-11-27T02:27:50Z",
+    "body": "终端\r\n- 字号滚轮缩放改为「实时但节流」：Ctrl/Cmd+滚轮按 60ms 节拍连续改字号、单拍最多 2px，\r\n  不再把一次滚轮的欠账一把发完（原来鼠标一格 100-120px 会一步跳 2-3px）；快速甩动一拍追平，\r\n  手势结束补齐余量。触摸板小步滚动是 1px 阶梯。\r\n- 侧栏收起/展开期间终端不再逐帧重排：180ms 宽度动画里冻结终端尺寸，动画结束（transitionend）\r\n  统一 fit 一次。原来一次切换会 fit/重排 10-12 次，动画掉帧且终端内容抖动。\r\n\r\n设置\r\n- 关键字高亮规则列表改用容器查询按卡片宽度切换布局，1161px 窗口不再退化成「每条规则占一整行」；\r\n  卡片宽度低于 560px 才堆叠。\r\n\r\n**Full Changelog**: https://github.com/LLiuHuan/Qterm/compare/v0.0.15...v0.0.16",
+    "html_url": "https://github.com/LLiuHuan/Qterm/releases/tag/v0.0.16",
+    "prerelease": false,
+    "draft": false,
+    "assets": [
+      {
+        "name": "qterm-darwin-amd64.dmg",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-darwin-amd64.dmg",
+        "size": 26667679,
+        "digest": "sha256:a9fc02ce6069240609f24e2f9f5138c4a9d72955ce72af8f246ba1c0bf79be77"
+      },
+      {
+        "name": "qterm-darwin-amd64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-darwin-amd64.zip",
+        "size": 25532140,
+        "digest": "sha256:a938dcbc4bc046ae3d6e7404fa606460ea96a807f4b71f91afb22fbd04f23213"
+      },
+      {
+        "name": "qterm-darwin-arm64.dmg",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-darwin-arm64.dmg",
+        "size": 25768594,
+        "digest": "sha256:178b22d9068bfedd45ed06b28823f630679d59cf9799ede2f2c3d1039cb58b44"
+      },
+      {
+        "name": "qterm-darwin-arm64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-darwin-arm64.zip",
+        "size": 24607325,
+        "digest": "sha256:692e18462f1c4797cd71509b71efaef6d46172e959dd26934331876dc8217d12"
+      },
+      {
+        "name": "qterm-linux-amd64.AppImage",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-amd64.AppImage",
+        "size": 156531192,
+        "digest": "sha256:b7db8d3ed027be4108100e31b60b3ccd434b913dc82d3c37cffd52614c9b86c4"
+      },
+      {
+        "name": "qterm-linux-amd64.deb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-amd64.deb",
+        "size": 26149808,
+        "digest": "sha256:b09303765dc50225f32edaef60c63a72ac3543680fe910b5fa32bde009709ebc"
+      },
+      {
+        "name": "qterm-linux-amd64.rpm",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-amd64.rpm",
+        "size": 27018739,
+        "digest": "sha256:3ae1d1e5c108cd50ac1759c3cb35d56921721562fa3aa096c3b8074018fdfb2e"
+      },
+      {
+        "name": "qterm-linux-amd64.tar.gz",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-amd64.tar.gz",
+        "size": 24770654,
+        "digest": "sha256:28721fbb52eb96bb280045e4a0d9956a8715fd8e94a1067a51bb61abd47f4a90"
+      },
+      {
+        "name": "qterm-linux-arm64.AppImage",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-arm64.AppImage",
+        "size": 149817864,
+        "digest": "sha256:f3d01dac98feb006d754e13b42620a1b8ac901fa1d96065ed1b86a9a5582f77c"
+      },
+      {
+        "name": "qterm-linux-arm64.deb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-arm64.deb",
+        "size": 24989716,
+        "digest": "sha256:36139572c7dd3833afec65ed2d3512a6f5f248bb8f05268a2204858cb331749a"
+      },
+      {
+        "name": "qterm-linux-arm64.rpm",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-arm64.rpm",
+        "size": 25785775,
+        "digest": "sha256:66b287332a56b12d93e6f1dc0825f3d4072463319d4f34f48b2c7cd46111f4bb"
+      },
+      {
+        "name": "qterm-linux-arm64.tar.gz",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-linux-arm64.tar.gz",
+        "size": 23495374,
+        "digest": "sha256:5763c843bd997955551e650af8e464c070ea92c99c3fdb91ae12ed56c81024c0"
+      },
+      {
+        "name": "qterm-windows-amd64-setup.exe",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-windows-amd64-setup.exe",
+        "size": 26606682,
+        "digest": "sha256:593e5435e28355e9dda69e0addb0bfde1cb7fdf23eea0585f6a993502f10638a"
+      },
+      {
+        "name": "qterm-windows-amd64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-windows-amd64.zip",
+        "size": 24698622,
+        "digest": "sha256:fe1539103ade0f7ee0ca1e21f52c35b726d8b9c806047afeed62a18f8cb70f04"
+      },
+      {
+        "name": "qterm-windows-arm64-setup.exe",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-windows-arm64-setup.exe",
+        "size": 25594007,
+        "digest": "sha256:060d8df7f76274a553b475a64e6587de5e543d93ac69b9955a123e0d14b661d9"
+      },
+      {
+        "name": "qterm-windows-arm64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm-windows-arm64.zip",
+        "size": 23664122,
+        "digest": "sha256:b59220bf07fb1a7ba6c1268b0b3265d4e3c88ee591508164bde79b06b697d7ab"
+      },
+      {
+        "name": "qterm.rb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/qterm.rb",
+        "size": 738,
+        "digest": "sha256:660b5027932b1c12bba0fb0ea9a2ec505e44ba2a42dee90904a3bc28aacfecb0"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/SHA256SUMS",
+        "size": 1448,
+        "digest": "sha256:d71abeb3e86fb42bff6f379242d25428a2e859e778e800468022dfa875117ee9"
+      },
+      {
+        "name": "SHA256SUMS.sig",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.16/SHA256SUMS.sig",
+        "size": 129,
+        "digest": "sha256:974a101d0c1111c05075187de01769b1ae569466e626fb3e91ca37b4b99b43a0"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.0.15",
+    "published_at": "2026-11-24T14:09:44Z",
+    "body": "**Full Changelog**: https://github.com/LLiuHuan/Qterm/compare/v0.0.14...v0.0.15",
+    "html_url": "https://github.com/LLiuHuan/Qterm/releases/tag/v0.0.15",
+    "prerelease": false,
+    "draft": false,
+    "assets": [
+      {
+        "name": "qterm-darwin-amd64.dmg",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-darwin-amd64.dmg",
+        "size": 26669171,
+        "digest": "sha256:e5dc305fc1518a309203db2bdc5b174a2a2d0a8bc79a37384035d8fee0bf4af2"
+      },
+      {
+        "name": "qterm-darwin-amd64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-darwin-amd64.zip",
+        "size": 25531680,
+        "digest": "sha256:5d72a62edb834d065aaee18d9766eabfaa538ea96d0e06120dc282fbe446c93c"
+      },
+      {
+        "name": "qterm-darwin-arm64.dmg",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-darwin-arm64.dmg",
+        "size": 25767869,
+        "digest": "sha256:6c2d3200084c3643aae82ae5276e85863861ede989684feef38bcb9b4edbcb14"
+      },
+      {
+        "name": "qterm-darwin-arm64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-darwin-arm64.zip",
+        "size": 24606608,
+        "digest": "sha256:62419e1611176819c82b52751193797751d3576bccdd12388c9b6792176cda41"
+      },
+      {
+        "name": "qterm-linux-amd64.AppImage",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-amd64.AppImage",
+        "size": 156527096,
+        "digest": "sha256:4c6779a26427d89b2391f3f50ac401c230932df45c3b208d219f354a311e158f"
+      },
+      {
+        "name": "qterm-linux-amd64.deb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-amd64.deb",
+        "size": 26149548,
+        "digest": "sha256:251c9b193b1e9b9a674fb960ec979db07c7171a9299c44b9fc3a925c24553ae4"
+      },
+      {
+        "name": "qterm-linux-amd64.rpm",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-amd64.rpm",
+        "size": 27169054,
+        "digest": "sha256:ed7442a1151e8a17cd54bf25dd6bd73d6f78c38665b50b60a2308237e94505c1"
+      },
+      {
+        "name": "qterm-linux-amd64.tar.gz",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-amd64.tar.gz",
+        "size": 24771375,
+        "digest": "sha256:c614ef1e830039fb8993d8ea7197f5e10ffec8954139c3329da0c1df3ebdfa3c"
+      },
+      {
+        "name": "qterm-linux-arm64.AppImage",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-arm64.AppImage",
+        "size": 149813768,
+        "digest": "sha256:0227a9f3bd7d3cdc77ff3c35e08b69be0d0f484e48028b770f0f9a64081b6459"
+      },
+      {
+        "name": "qterm-linux-arm64.deb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-arm64.deb",
+        "size": 24989308,
+        "digest": "sha256:fb1558425f02145d47ac0b041b9c3eb999419a5308ffa0e3153ea6c9756082f4"
+      },
+      {
+        "name": "qterm-linux-arm64.rpm",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-arm64.rpm",
+        "size": 25725973,
+        "digest": "sha256:483c969b9dacc0037d653b364948603be07342140cc84afc6d45b44a5b7e123d"
+      },
+      {
+        "name": "qterm-linux-arm64.tar.gz",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-linux-arm64.tar.gz",
+        "size": 23495518,
+        "digest": "sha256:d2e5176fe13973e3ce9dd265f0a6f5b2803715925c90b81d77f2177347a51f3d"
+      },
+      {
+        "name": "qterm-windows-amd64-setup.exe",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-windows-amd64-setup.exe",
+        "size": 26606273,
+        "digest": "sha256:4988ded36dfc1c588d284a234315f0fe96041ccd9028620f6d5c4ec7c1973617"
+      },
+      {
+        "name": "qterm-windows-amd64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-windows-amd64.zip",
+        "size": 24699619,
+        "digest": "sha256:e812d94639c580ad9f092a5040af664cd909cabf38d6a7c349e399395e0024d4"
+      },
+      {
+        "name": "qterm-windows-arm64-setup.exe",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-windows-arm64-setup.exe",
+        "size": 25593344,
+        "digest": "sha256:757fc8cd20ab939ae5aadf26291819718d46ff8e0950dd4cd6aa12edef350bf8"
+      },
+      {
+        "name": "qterm-windows-arm64.zip",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm-windows-arm64.zip",
+        "size": 23663341,
+        "digest": "sha256:0ae0f6b8cead9a0da46edbfe12983328905b4b74437d78ed55872b897969d72e"
+      },
+      {
+        "name": "qterm.rb",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/qterm.rb",
+        "size": 738,
+        "digest": "sha256:c0068d4fe46a24ac746983ff1f254a330e87b2e0efd4ef1f864aacd0ecea857a"
+      },
+      {
+        "name": "SHA256SUMS",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/SHA256SUMS",
+        "size": 1448,
+        "digest": "sha256:08ead293b4394f3e56db7386bab445f2917602e523c32d5bf4eb0774913a2558"
+      },
+      {
+        "name": "SHA256SUMS.sig",
+        "browser_download_url": "https://github.com/LLiuHuan/Qterm/releases/download/v0.0.15/SHA256SUMS.sig",
+        "size": 129,
+        "digest": "sha256:12b6bf6d71a7c14fdd49a4e2c17a8edcf143592f5d8c198b2d559e4c648faf71"
+      }
+    ]
+  }
+]

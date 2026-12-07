@@ -1,0 +1,724 @@
+{
+  "zh": {
+    "workspace-overview": [
+      {
+        "src": "/guide-images/zh/workspace-overview.jpg",
+        "caption": "两个真实 SSH 会话组成的分屏组，叠加原创背景图。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "first-connection": [
+      {
+        "src": "/guide-images/zh/first-connection-config.jpg",
+        "caption": "本地演示 SSH 主机；连接时询问密码，未保存登录密码。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/first-connection.jpg",
+        "caption": "已连接到回环地址上的独立测试容器，只执行 pwd 和目录查看。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "host-editor": [
+      {
+        "src": "/guide-images/zh/host-editor.jpg",
+        "caption": "主机编辑器的实际字段；演示地址不是公网服务器。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "route-chain": [
+      {
+        "src": "/guide-images/zh/route-chain.jpg",
+        "caption": "SSH 跳板连接方式及主机选择入口；本图未执行跳板链连接测试。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "protocol-serial": [
+      {
+        "src": "/guide-images/zh/protocol-serial.jpg",
+        "caption": "串口配置字段；未连接物理串口设备。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "workspace-splits": [
+      {
+        "src": "/guide-images/zh/workspace-split-picker.jpg",
+        "caption": "分屏前选择需要连接的资产。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/workspace-splits.jpg",
+        "caption": "两个实际 SSH 窗格及分隔线。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "sync-batch": [
+      {
+        "src": "/guide-images/zh/sync-batch.jpg",
+        "caption": "同步目标选择器，仅选择本地演示会话。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/batch-editor.jpg",
+        "caption": "准备向两个测试窗格发送一次 pwd。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/batch-result.jpg",
+        "caption": "实际发送日志；发送完成不代表远端命令退出成功。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "sftp-workspace": [
+      {
+        "src": "/guide-images/zh/sftp-workspace.jpg",
+        "caption": "真实 SFTP 目录列表；readme.txt 为专门创建的无敏感测试文件。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/sftp-editor.jpg",
+        "caption": "原生远程文本编辑器中的演示文件，未修改或回写。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "remote-desktop": [
+      {
+        "src": "/guide-images/zh/remote-desktop.jpg",
+        "caption": "RDP 主机配置；本图不代表远程桌面已连接。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/remote-desktop-vnc.jpg",
+        "caption": "VNC 主机配置；未连接第三方桌面。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "port-forwards": [
+      {
+        "src": "/guide-images/zh/port-forwards.jpg",
+        "caption": "本地转发规则的编辑草稿，未启动监听。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "operations": [
+      {
+        "src": "/guide-images/zh/operations.jpg",
+        "caption": "独立测试容器的实时资源读数。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/operations-processes.jpg",
+        "caption": "测试容器内的实际进程列表。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "docker-resources": [
+      {
+        "src": "/guide-images/zh/docker-resources.jpg",
+        "caption": "Docker 工具启用前的提示；未授予 Docker 守护进程访问权。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "tmux-sessions": [
+      {
+        "src": "/guide-images/zh/tmux-sessions.jpg",
+        "caption": "测试容器中创建的 docs-demo 会话，可进入、重命名或结束。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "credentials-otp": [
+      {
+        "src": "/guide-images/zh/credentials-library.jpg",
+        "caption": "登录凭据与双因素验证分类；演示凭据库为空。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/credentials-fingerprint.jpg",
+        "caption": "独立测试服务器的 ED25519 指纹；已通过本地可信来源核对。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/credentials-otp-editor.jpg",
+        "caption": "空白 OTP 编辑表单，未填入密钥、二维码或验证码。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "backup-recovery": [
+      {
+        "src": "/guide-images/zh/backup-export.jpg",
+        "caption": "资产包导出密码表单；未填写密码或导出文件。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/backup-recovery.jpg",
+        "caption": "数据加密与恢复包入口；未更改加密密钥。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "snippets-history": [
+      {
+        "src": "/guide-images/zh/snippets-history.jpg",
+        "caption": "快捷命令管理入口，演示命令库为空。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "recordings": [
+      {
+        "src": "/guide-images/zh/recordings.jpg",
+        "caption": "实际录制并停止的测试终端片段。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/recordings-replay.jpg",
+        "caption": "同一测试片段的原生回放界面。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/recordings-export.jpg",
+        "caption": "TXT / ASCIINEMA 及包含输出选项；未导出文件。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-index": [
+      {
+        "src": "/guide-images/zh/settings-index.jpg",
+        "caption": "设置侧栏及应用分类。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-application": [
+      {
+        "src": "/guide-images/zh/settings-application.jpg",
+        "caption": "界面语言与窗口行为设置。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/settings-application-sftp.jpg",
+        "caption": "历史录制目录与 SFTP 设置分区。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-appearance": [
+      {
+        "src": "/guide-images/zh/settings-appearance.jpg",
+        "caption": "主题模式、界面缩放与资产库布局。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/settings-appearance-background.jpg",
+        "caption": "深浅环境独立背景配置；深色背景已生效。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-terminal": [
+      {
+        "src": "/guide-images/zh/settings-terminal.jpg",
+        "caption": "终端排版、渲染器与预览。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-rdp": [
+      {
+        "src": "/guide-images/zh/settings-rdp.jpg",
+        "caption": "远程桌面状态读数与连接时限。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-highlight": [
+      {
+        "src": "/guide-images/zh/settings-highlight.jpg",
+        "caption": "高亮规则与内置示例预览，非业务日志。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-shortcuts": [
+      {
+        "src": "/guide-images/zh/settings-shortcuts.jpg",
+        "caption": "快捷键动作及当前绑定，未修改常用绑定。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-about": [
+      {
+        "src": "/guide-images/zh/settings-about.jpg",
+        "caption": "本机原生应用显示的版本与支持信息。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "ai-settings": [
+      {
+        "src": "/guide-images/zh/ai-settings.jpg",
+        "caption": "未配置供应商的 AI 设置；不包含 API Key 或对话。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "cli-settings": [
+      {
+        "src": "/guide-images/zh/cli-settings.jpg",
+        "caption": "命令行工具配置分区；私有用户路径已遮挡。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "troubleshooting": [
+      {
+        "src": "/guide-images/en/troubleshooting.jpg",
+        "caption": "测试连接要求认证信息的实际校验提示；草稿未保存。",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "app-lock": [
+      {
+        "src": "/guide-images/zh/app-lock.jpg",
+        "caption": "应用锁关闭状态及说明；未设置口令或改变安全配置。",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ]
+  },
+  "en": {
+    "workspace-overview": [
+      {
+        "src": "/guide-images/en/workspace-splits.jpg",
+        "caption": "Two connected SSH panes with an original background image.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "first-connection": [
+      {
+        "src": "/guide-images/zh/first-connection-config.jpg",
+        "caption": "Local demo SSH host configured to prompt for a password.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/first-connection.jpg",
+        "caption": "Connected to an isolated loopback test container; only directory inspection commands were used.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "host-editor": [
+      {
+        "src": "/guide-images/en/host-editor.jpg",
+        "caption": "Actual host editor fields; the demo address is not a public server.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "route-chain": [
+      {
+        "src": "/guide-images/zh/route-chain.jpg",
+        "caption": "SSH jump-host configuration; no jump-chain connection test is represented.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "protocol-serial": [
+      {
+        "src": "/guide-images/en/protocol-serial.jpg",
+        "caption": "Serial configuration fields; no physical serial device was connected.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "workspace-splits": [
+      {
+        "src": "/guide-images/zh/workspace-split-picker.jpg",
+        "caption": "Choose an asset before opening a new split.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/workspace-splits.jpg",
+        "caption": "Two connected SSH panes and the resize divider.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "sync-batch": [
+      {
+        "src": "/guide-images/zh/sync-batch.jpg",
+        "caption": "Sync target picker with local demo sessions.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/batch-editor.jpg",
+        "caption": "Prepared to send pwd once to two test panes.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/batch-result.jpg",
+        "caption": "Actual delivery log; delivery is not a remote exit-status check.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "sftp-workspace": [
+      {
+        "src": "/guide-images/en/sftp-workspace.jpg",
+        "caption": "Real SFTP directory listing with a purpose-made, non-sensitive readme.txt.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/sftp-editor.jpg",
+        "caption": "Native remote editor showing the demo file, without editing or saving it.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "remote-desktop": [
+      {
+        "src": "/guide-images/en/remote-desktop.jpg",
+        "caption": "RDP host configuration; this is not a connected desktop.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/remote-desktop-vnc.jpg",
+        "caption": "VNC host configuration; no third-party desktop was connected.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "port-forwards": [
+      {
+        "src": "/guide-images/zh/port-forwards.jpg",
+        "caption": "Local forwarding rule draft; no listener was started.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "operations": [
+      {
+        "src": "/guide-images/en/operations.jpg",
+        "caption": "Live resource readings from the isolated test container.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/operations-processes.jpg",
+        "caption": "Actual processes inside the test container.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "docker-resources": [
+      {
+        "src": "/guide-images/en/docker-resources.jpg",
+        "caption": "Docker tool prerequisites before enabling; no daemon access was granted.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "tmux-sessions": [
+      {
+        "src": "/guide-images/en/tmux-sessions.jpg",
+        "caption": "The docs-demo session created in the test container, with Enter, Rename and Destroy actions.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "credentials-otp": [
+      {
+        "src": "/guide-images/en/credentials-library.jpg",
+        "caption": "Login credential and two-factor categories in an empty demo library.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/credentials-fingerprint.jpg",
+        "caption": "ED25519 fingerprint of the isolated server, independently checked locally.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/credentials-otp-editor.jpg",
+        "caption": "Empty OTP form, containing no secret, QR code or active code.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "backup-recovery": [
+      {
+        "src": "/guide-images/zh/backup-export.jpg",
+        "caption": "Asset export password form; no password was entered and no file was exported.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/backup-recovery.jpg",
+        "caption": "Encryption and recovery package controls; the encryption key was not changed.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "snippets-history": [
+      {
+        "src": "/guide-images/en/snippets-history.jpg",
+        "caption": "Snippet management in an empty demo library.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "recordings": [
+      {
+        "src": "/guide-images/en/recordings.jpg",
+        "caption": "A real test terminal recording after stopping.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/recordings-replay.jpg",
+        "caption": "Native replay of the same test segment.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/recordings-export.jpg",
+        "caption": "TXT / ASCIINEMA and output options; no file was exported.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-index": [
+      {
+        "src": "/guide-images/en/settings-index.jpg",
+        "caption": "Settings navigation and the Application category.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-application": [
+      {
+        "src": "/guide-images/en/settings-application.jpg",
+        "caption": "Interface language and window behavior.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/zh/settings-application-sftp.jpg",
+        "caption": "Recording directory and SFTP settings.",
+        "uiLanguage": "zh",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-appearance": [
+      {
+        "src": "/guide-images/en/settings-appearance.jpg",
+        "caption": "Theme mode, UI scale and asset library layout.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      },
+      {
+        "src": "/guide-images/en/settings-appearance-background.jpg",
+        "caption": "Separate light and dark backgrounds, with the dark background enabled.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-terminal": [
+      {
+        "src": "/guide-images/en/settings-terminal.jpg",
+        "caption": "Terminal typography, renderer and preview.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-rdp": [
+      {
+        "src": "/guide-images/en/settings-rdp.jpg",
+        "caption": "Remote desktop readings and connection timeouts.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-highlight": [
+      {
+        "src": "/guide-images/en/settings-highlight.jpg",
+        "caption": "Highlight rules and built-in sample preview, not business logs.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-shortcuts": [
+      {
+        "src": "/guide-images/en/settings-shortcuts.jpg",
+        "caption": "Shortcut actions and bindings, without changing existing bindings.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "settings-about": [
+      {
+        "src": "/guide-images/en/settings-about.jpg",
+        "caption": "Version and support information displayed by the native application.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "ai-settings": [
+      {
+        "src": "/guide-images/en/ai-settings.jpg",
+        "caption": "AI settings without a provider, API key or conversation.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "cli-settings": [
+      {
+        "src": "/guide-images/en/cli-settings.jpg",
+        "caption": "Command-line configuration; private user paths are redacted.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "troubleshooting": [
+      {
+        "src": "/guide-images/en/troubleshooting.jpg",
+        "caption": "Actual validation requesting authentication details before testing; the draft was not saved.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ],
+    "app-lock": [
+      {
+        "src": "/guide-images/en/app-lock.jpg",
+        "caption": "App lock in its disabled state; no passcode or security configuration was changed.",
+        "uiLanguage": "en",
+        "width": 1279,
+        "height": 798
+      }
+    ]
+  }
+}

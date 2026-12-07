@@ -1,0 +1,62 @@
+# SFTP transfers and remote editing
+
+## Browse
+
+Connect to a standard SSH server, then open SFTP/file workspace. Confirm which pane is local and which is remote before acting. Network-device mode, Telnet, serial and remote desktop sessions do not offer equivalent SFTP tools.
+
+Navigate using rows and paths, refresh changes and show hidden files when needed. A host's initial remote directory must be absolute; blank reuses the last directory. Configure the initial local directory in Application → SFTP.
+
+## Transfer and overwrite
+
+1. Verify source, destination, permissions and free space.
+2. Upload/download or drag files. Folder uploads can be normal or archived.
+3. Inspect pending, running, completed and failed queue entries; concurrency overflow waits.
+4. Review overwrite prompts. Cancellation cannot restore overwritten content.
+5. Refresh the destination and verify actual content, not just percentage.
+
+<DocScreenshot id="sftp-workspace" title="Two-pane files and transfer queue" description="Use temporary sample directories; show local/remote paths, file rows, transfer progress and cancel, plus overwrite confirmation and remote editor." />
+## Directory following
+
+- **Session integration** injects hooks in the current Shell without changing remote files.
+- **Remote configuration** reads/updates Shell configuration for reuse; automatic detection applies to this mode.
+- **Disabled** sends no follow information and performs no detection.
+
+Hosts may override global following/hidden-file preferences. Unsupported Shells, device mode or permissions can prevent following; navigate manually rather than repeatedly modifying configuration.
+
+## Edit remote text
+
+Open a remote text file in the built-in editor. Saving writes to the server; see [Shortcuts](./settings-shortcuts). If another process changed it, compare the conflict and decide explicitly; saving again is not automatic merging.
+
+An external local editor can be selected in Application settings. Saves from that editor synchronize back to the remote file: confirm the destination before editing. Binary/large files may not suit text editing.
+
+## Settings and diagnosis
+
+Concurrency is 1–16. Archived uploads help with many small files and fall back to normal when remote tar is missing. Terminal sudo does not elevate SFTP permissions. After disconnection inspect the queue and partial destination files before retrying; arbitrary resumable transfer is not promised.
+
+[Application settings](./settings-application) · [SSH](./ssh)
+
+## Source reference
+
+[SftpWorkspace.vue](https://github.com/LLiuHuan/Qterm/blob/v0.0.16/frontend/src/features/sftp/SftpWorkspace.vue) · [en-US.ts](https://github.com/LLiuHuan/Qterm/blob/v0.0.16/frontend/src/locales/remote-edit/en-US.ts) · [transfer.go](https://github.com/LLiuHuan/Qterm/blob/v0.0.16/internal/sftp/transfer.go)
+
+## Every file-menu and preview action
+
+| Action                         | Purpose and operation                                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Name filter / parent / refresh | Narrow the current list, navigate up or reread without changing files                                                                  |
+| Panel host selection           | An independent workspace can choose this device or a saved host; verify both pane identities                                           |
+| Path / breadcrumbs             | Enter an absolute remote path; local navigation uses breadcrumbs/open directory                                                        |
+| Favorites                      | Add current path, rename display label or remove favorite without deleting the directory                                               |
+| New file/folder                | Create in the current writable directory and confirm a name                                                                            |
+| Rename                         | Change the selected entry, checking path and collisions                                                                                |
+| Information                    | Name/type/path/size/time, owner/group, permissions and symlink target                                                                  |
+| Permissions                    | User/group/other read/write/execute or three-digit octal; requires rights and does not change ownership                                |
+| Copy path                      | Copy path text without executing anything                                                                                              |
+| Delete                         | Verify selection; directories include contents and deletion is irreversible                                                            |
+| sudo delete                    | The special remote action supports one entry; temporary password/passwordless sudo, with unsupported directories/environments rejected |
+| Image preview                  | For supported images, fit/actual size, dimensions and modification time                                                                |
+| Open locally                   | Open the local copy of a remote file; local saves synchronize back to the actual remote destination                                    |
+| Archive download               | Package a directory on supported connections and inspect the queue; requires remote tools/space                                        |
+| Agent analysis                 | Use the selected file for AI; check whether its content may be sent to the configured provider                                         |
+
+Queue controls include pause/resume, cancel and error inspection, subject to task state; arbitrary disconnect-resume is not guaranteed. Two remote panes can transfer only the types supported by the current runtime. Browser preview lacks native local-file and independent SFTP capabilities.

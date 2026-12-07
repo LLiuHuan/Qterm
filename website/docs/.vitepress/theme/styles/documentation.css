@@ -1,0 +1,37 @@
+@media (min-width: 960px) and (max-width: 1279px) {
+  .qt-guide-page .VPLocalNav.has-sidebar {
+    min-height: 48px;
+  }
+  .qt-guide-page .VPLocalNav.has-sidebar.empty {
+    display: block;
+  }
+}
+@media (max-width: 767px) {
+  .vp-doc table {
+    max-width: 100%;
+  }
+  .vp-doc th,
+  .vp-doc td {
+    min-width: 160px;
+  }
+}
+
+.qt-download-page .VPDoc {
+  padding-top: 24px;
+}
+.qt-download-page .VPDoc:not(.has-sidebar) .container {
+  max-width: 1200px;
+}
+.qt-download-page .VPDoc:not(.has-sidebar) .content {
+  max-width: 1200px;
+}
+.qt-download-page .VPDoc .content-container {
+  max-width: none;
+}
+
+@media (min-width: 768px) {
+  .qt-download-page .vp-doc table {
+    display: table;
+    width: 100%;
+  }
+}
