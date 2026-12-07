@@ -1164,6 +1164,12 @@ export interface Session {
 
   sftpSudoUser?: string
 
+  backspaceMode?: string
+
+  connectionType?: string
+
+  terminalType?: string
+
   attachEpoch: number
 
   closeReason?: string

@@ -593,6 +593,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.docker.terminal': 'Терминал',
   'shell.docker.delete': 'Удалить',
   'shell.docker.start': 'Запустить',
+  'shell.docker.actionPending': 'Выполняется…',
   'shell.docker.stop': 'Остановить',
   'shell.docker.restart': 'Перезапустить',
   'shell.docker.pause': 'Приостановить',
@@ -723,6 +724,7 @@ export const shellUiRu: Record<string, string> = {
   'shell.docker.deleteGroup': 'Удалить',
   'shell.docker.containerRemoved': 'Контейнер удалён',
   'shell.docker.imageRemoved': 'Образ удалён',
+  'shell.docker.removingImage': 'Удаление…',
   'shell.docker.projectRemoved': 'Проект удалён',
   'shell.docker.volumeRemoved': 'Том удалён',
   'shell.docker.networkRemoved': 'Сеть удалена',
@@ -1519,7 +1521,10 @@ export const shellUiRu: Record<string, string> = {
     'Для последовательного порта нужны только поведение Backspace и кодировка; остальные параметры не применяются.',
   'shell.hostEditor.connection.type': 'Тип подключения',
   'shell.hostEditor.connection.typeHelp':
-    'Определяет, подключаться к этому хосту как к полноценному серверу или как к сетевому устройству.',
+    'Определяет, подключаться как к полноценному серверу или как к сетевому устройству. По умолчанию — автоопределение.',
+  'shell.hostEditor.connection.typeAuto': 'Автоопределение',
+  'shell.hostEditor.connection.typeAutoHelp':
+    'Определяется после подключения: обычный сервер или сетевое устройство. Если определить не удалось, считается сетевым устройством.',
   'shell.hostEditor.connection.typeStandard': 'Стандартный сервер',
   'shell.hostEditor.connection.typeNetwork': 'Сетевое устройство',
   'shell.hostEditor.connection.typeStandardHelp':
@@ -1581,7 +1586,8 @@ export const shellUiRu: Record<string, string> = {
   'shell.hostEditor.x11.untrusted': 'Недоверенный',
   'shell.hostEditor.terminal.backspace': 'Режим Backspace',
   'shell.hostEditor.terminal.backspaceHelp':
-    'Определяет байт, отправляемый клавишей Backspace; если сетевое устройство не принимает DEL, используйте Ctrl+H.',
+    'Управляет байтом, который отправляет клавиша Backspace. При автоопределении зависит от удалённой платформы: старые Unix (AIX/Solaris/HP-UX) — Ctrl+H, остальные — DEL.',
+  'shell.hostEditor.terminal.backspaceAuto': 'Автоопределение',
   'shell.hostEditor.terminal.backspaceDel': 'DEL (0x7F)',
   'shell.hostEditor.terminal.backspaceBs': 'Ctrl+H (BS)',
   'shell.hostEditor.terminal.encoding': 'Кодировка',
@@ -1756,6 +1762,8 @@ export const shellUiRu: Record<string, string> = {
   'shell.terminal.copy': 'Копировать',
   'shell.terminal.copyAddress': 'Копировать IP',
   'shell.terminal.copyAddressSuccess': 'IP-адрес скопирован',
+  'shell.terminal.trzszMissing':
+    'На удалённом хосте не установлен trzsz (команды trz / tsz не найдены), поэтому передача через trzsz недоступна. Используйте панель SFTP или установите trzsz на удалённый хост и повторите попытку.',
   'shell.terminal.actionLinkCopyIpv4': 'IP-адрес скопирован',
   'shell.terminal.actionLinkCopyHostPort': 'Хост и порт скопированы',
   'shell.terminal.actionLinkCopyArchive': 'Имя файла скопировано',

@@ -43,6 +43,8 @@ type Terminal struct {
 	stopCtx   func() bool
 
 	x11Warning string
+
+	terminalTypeWarning string
 }
 
 type TerminalEnvironmentVariable struct {
@@ -62,6 +64,8 @@ type TerminalOptions struct {
 	PostLoginCommandDelay time.Duration
 
 	TerminalType string
+
+	ProbeTerminalType bool
 
 	NetworkDevice bool
 
@@ -147,6 +151,19 @@ func (c *Connection) OpenTerminalWithOptions(
 	if terminalType == "" {
 		terminalType = defaultTerminalType
 	}
+
+	var terminalTypeWarning string
+	if options.ProbeTerminalType {
+		if resolved, degraded := c.resolveTerminalType(terminalType, options.NetworkDevice); degraded {
+			slog.Info("terminal type fallback",
+				"event", "terminal.type_fallback",
+				"from", terminalType,
+				"to", resolved,
+			)
+			terminalType = resolved
+			terminalTypeWarning = "session.terminal_type_fallback"
+		}
+	}
 	if err := session.RequestPty(terminalType, rows, columns, modes); err != nil {
 		_ = reader.Close()
 		_ = writer.Close()
@@ -220,6 +237,7 @@ func (c *Connection) OpenTerminalWithOptions(
 		done:    make(chan struct{}),
 	}
 	terminal.x11Warning = x11Warning
+	terminal.terminalTypeWarning = terminalTypeWarning
 	terminal.stopCtx = context.AfterFunc(ctx, func() { _ = terminal.Close() })
 	opened = true
 	go terminal.wait()
@@ -352,6 +370,13 @@ func (t *Terminal) X11Warning() string {
 		return ""
 	}
 	return t.x11Warning
+}
+
+func (t *Terminal) TerminalTypeWarning() string {
+	if t == nil {
+		return ""
+	}
+	return t.terminalTypeWarning
 }
 
 func (t *Terminal) Read(target []byte) (int, error) {

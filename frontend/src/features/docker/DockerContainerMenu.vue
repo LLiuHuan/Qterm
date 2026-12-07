@@ -29,6 +29,8 @@ const props = defineProps<{
   busy: boolean
 
   pending?: boolean
+
+  pendingAction?: DockerContainerAction | ''
 }>()
 
 const emit = defineEmits<{
@@ -58,7 +60,31 @@ const stateLabel = computed(() => {
   return key ? t(key) : props.container.status || props.container.state
 })
 
+const dotClass = computed(() => (running.value ? 'bg-qt-success' : 'bg-qt-muted/70'))
+
 const secondary = computed(() => props.container.ports || props.container.status || stateLabel.value)
+
+const pendingLabel = computed(() => {
+  if (!props.pending) return stateLabel.value
+  const suffix = t('shell.docker.actionPending')
+  if (!props.pendingAction) return suffix
+  return `${t(`shell.docker.${props.pendingAction}`)} · ${suffix}`
+})
+
+const pendingArcClass = computed(() => {
+  switch (props.pendingAction) {
+    case 'start':
+    case 'unpause':
+      return 'border-qt-success/25 border-t-qt-success'
+    case 'stop':
+    case 'pause':
+      return 'border-qt-warning/25 border-t-qt-warning'
+    case 'remove':
+      return 'border-qt-danger/25 border-t-qt-danger'
+    default:
+      return 'border-qt-accent/25 border-t-qt-accent'
+  }
+})
 </script>
 
 <template>
@@ -72,12 +98,22 @@ const secondary = computed(() => props.container.ports || props.container.status
         @dblclick="emit('detail')"
       >
         <span
-          class="size-1.5 shrink-0 rounded-full"
-          :class="[running ? 'bg-qt-success' : 'bg-qt-muted/70', props.pending ? 'animate-pulse' : '']"
+          class="relative inline-flex size-3.5 shrink-0 items-center justify-center"
           role="img"
-          :aria-label="stateLabel"
-          :title="stateLabel"
-        />
+          :aria-label="props.pending ? pendingLabel : stateLabel"
+          :title="props.pending ? pendingLabel : stateLabel"
+          :data-pending-indicator="props.pending || undefined"
+        >
+          <template v-if="props.pending">
+            <span
+              class="absolute inset-0 rounded-full border-2 motion-safe:animate-spin"
+              :class="pendingArcClass"
+              aria-hidden="true"
+            />
+            <span class="size-1 rounded-full" :class="dotClass" aria-hidden="true" data-state-dot />
+          </template>
+          <span v-else class="size-1.5 rounded-full" :class="dotClass" aria-hidden="true" data-state-dot />
+        </span>
         <div class="min-w-0 flex-1">
           <span class="block truncate text-xs text-qt-text" :title="props.container.name">{{
             props.container.name

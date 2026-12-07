@@ -326,6 +326,44 @@ func (s *Store) GetHost(ctx context.Context, id string) (model.Host, error) {
 	return host, nil
 }
 
+func (s *Store) SetHostDeviceProfile(ctx context.Context, id string, connectionType string, backspaceMode string, terminalType string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("host device profile update requires host id")
+	}
+	connectionType = normalizeConnectionType(connectionType)
+	backspaceMode = normalizeBackspaceMode(backspaceMode)
+	terminalType = strings.TrimSpace(terminalType)
+	if terminalType != "" && !model.ValidTerminalType(terminalType) {
+		return fmt.Errorf("host device profile update: invalid terminal type %q", terminalType)
+	}
+	assignments := make([]string, 0, 3)
+	args := make([]any, 0, 5)
+	if connectionType != model.ConnectionTypeAuto {
+		assignments = append(assignments,
+			"connection_type = CASE WHEN connection_type = ? THEN ? ELSE connection_type END")
+		args = append(args, model.ConnectionTypeAuto, connectionType)
+	}
+	if backspaceMode != model.BackspaceModeAuto {
+		assignments = append(assignments,
+			"backspace_mode = CASE WHEN backspace_mode = ? THEN ? ELSE backspace_mode END")
+		args = append(args, model.BackspaceModeAuto, backspaceMode)
+	}
+	if terminalType != "" {
+		assignments = append(assignments,
+			"terminal_type = CASE WHEN terminal_type = '' OR terminal_type = ? THEN ? ELSE terminal_type END")
+		args = append(args, model.DefaultTerminalType(model.ConnectionTypeAuto), terminalType)
+	}
+	if len(assignments) == 0 {
+		return nil
+	}
+	args = append(args, id)
+	if _, err := s.db.ExecContext(ctx,
+		"UPDATE hosts SET "+strings.Join(assignments, ", ")+" WHERE id = ?", args...); err != nil {
+		return fmt.Errorf("update host device profile: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) SetHostIcon(ctx context.Context, id string, icon string) error {
 	if strings.TrimSpace(id) == "" || strings.TrimSpace(icon) == "" {
 		return errors.New("host icon update requires identifiers")
@@ -386,10 +424,12 @@ func normalizeShowHiddenFiles(value string) string {
 }
 
 func normalizeBackspaceMode(value string) string {
-	if value != "bs" {
-		return "del"
+	switch value {
+	case model.BackspaceModeDel, model.BackspaceModeBS:
+		return value
+	default:
+		return model.BackspaceModeAuto
 	}
-	return value
 }
 
 func normalizeEncoding(value string) string {
@@ -400,10 +440,13 @@ func normalizeEncoding(value string) string {
 }
 
 func normalizeConnectionType(value string) string {
-	if value != model.ConnectionTypeNetwork {
-		return model.ConnectionTypeStandard
+	switch value {
+	case model.ConnectionTypeStandard, model.ConnectionTypeNetwork:
+		return value
+	default:
+
+		return model.ConnectionTypeAuto
 	}
-	return value
 }
 
 func normalizeTerminalType(connectionType, terminalType string) string {

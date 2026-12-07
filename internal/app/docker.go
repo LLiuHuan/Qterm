@@ -19,6 +19,8 @@ const (
 
 	dockerQueryTimeout = 20 * time.Second
 
+	dockerRemoveImageTimeout = 10 * time.Minute
+
 	dockerPruneTimeout = 5 * time.Minute
 
 	dockerPruneCacheTimeout = 25 * time.Minute
@@ -400,7 +402,7 @@ func (s *Service) DockerRemoveImage(ctx context.Context, sessionID, imageID stri
 	if err != nil {
 		return err
 	}
-	callCtx, cancel := context.WithTimeout(ctx, dockerQueryTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, dockerRemoveImageTimeout)
 	defer cancel()
 	return publicError(docker.NewService(runner).RemoveImage(callCtx, imageID))
 }

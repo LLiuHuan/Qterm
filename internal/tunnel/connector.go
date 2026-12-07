@@ -247,6 +247,112 @@ const (
 	remoteOSProbeTimeout = 4 * time.Second
 )
 
+type RemoteDeviceKind string
+
+const (
+	RemoteDeviceKindStandard RemoteDeviceKind = "standard"
+
+	RemoteDeviceKindNetwork RemoteDeviceKind = "network"
+)
+
+type RemoteDeviceProfile struct {
+	Kind     RemoteDeviceKind
+	Platform string
+	Vendor   string
+
+	Evidence string
+}
+
+var networkDeviceVendorMarkers = []struct {
+	marker string
+	vendor string
+}{
+	{"cisco", "cisco"},
+	{"huawei", "huawei"},
+	{"h3c", "h3c"},
+	{"juniper", "juniper"},
+	{"mikrotik", "mikrotik"},
+	{"routeros", "mikrotik"},
+	{"fortigate", "fortinet"},
+	{"fortiswitch", "fortinet"},
+	{"palo alto", "paloaltonetworks"},
+	{"aruba", "aruba"},
+	{"procurve", "hp"},
+	{"comware", "h3c"},
+	{"ruijie", "ruijie"},
+	{"extreme", "extremenetworks"},
+	{"netscaler", "citrix"},
+	{"brocade", "brocade"},
+	{"alcatel", "alcatel"},
+}
+
+func networkDeviceVendor(serverVersion string) string {
+	lower := strings.ToLower(serverVersion)
+	for _, entry := range networkDeviceVendorMarkers {
+		if strings.Contains(lower, entry.marker) {
+			return entry.vendor
+		}
+	}
+	return ""
+}
+
+const remoteDeviceProbeBudget = 2600 * time.Millisecond
+
+func (c *Connection) RemoteDeviceProfile(ctx context.Context) (RemoteDeviceProfile, error) {
+	if ctx == nil {
+		return RemoteDeviceProfile{}, errors.New("remote device probe context is nil")
+	}
+	if c == nil || c.client == nil {
+		return RemoteDeviceProfile{}, ErrRemoteOSUnsupported
+	}
+	serverVersion := strings.TrimSpace(string(c.client.ServerVersion()))
+	if vendor := networkDeviceVendor(serverVersion); vendor != "" {
+		return RemoteDeviceProfile{
+			Kind:     RemoteDeviceKindNetwork,
+			Vendor:   vendor,
+			Evidence: "服务端标识: " + serverVersion,
+		}, nil
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, remoteDeviceProbeBudget)
+	platform, probeErr := c.DetectRemoteOS(probeCtx)
+	cancel()
+
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return RemoteDeviceProfile{}, ctxErr
+	}
+	return decideDeviceProfile(serverVersion, platform, probeErr), nil
+}
+
+func decideDeviceProfile(serverVersion, platform string, probeErr error) RemoteDeviceProfile {
+	serverVersion = strings.TrimSpace(serverVersion)
+	if probeErr == nil {
+		return RemoteDeviceProfile{
+			Kind:     RemoteDeviceKindStandard,
+			Platform: platform,
+			Evidence: "系统探测: " + platform,
+		}
+	}
+	probeFailure := "系统探测失败"
+	if errors.Is(probeErr, context.DeadlineExceeded) {
+		probeFailure = "系统探测超时"
+	}
+
+	if strings.Contains(strings.ToLower(serverVersion), "openssh") {
+		return RemoteDeviceProfile{
+			Kind:     RemoteDeviceKindStandard,
+			Evidence: "服务端标识: " + serverVersion + "（" + probeFailure + "）",
+		}
+	}
+	evidence := probeFailure
+	if serverVersion != "" {
+		evidence += "，服务端标识: " + serverVersion
+	}
+	return RemoteDeviceProfile{
+		Kind:     RemoteDeviceKindNetwork,
+		Evidence: evidence,
+	}
+}
+
 func (c *Connection) DetectRemoteOS(ctx context.Context) (string, error) {
 	if ctx == nil {
 		return "", errors.New("remote OS context is nil")

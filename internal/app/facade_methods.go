@@ -1242,10 +1242,17 @@ func (s *Service) GetSessionWarnings(ctx context.Context, id string) ([]string, 
 	if err != nil {
 		return nil, publicError(err)
 	}
+	warnings := make([]string, 0, 2)
 	if warning := manager.X11Warning(ctx, id); warning != "" {
-		return []string{warning}, nil
+		warnings = append(warnings, warning)
 	}
-	return []string{}, nil
+	if warning := manager.TerminalTypeWarning(ctx, id); warning != "" {
+		warnings = append(warnings, warning)
+	}
+	if warning := manager.DeviceProfileWarning(ctx, id); warning != "" {
+		warnings = append(warnings, warning)
+	}
+	return warnings, nil
 }
 
 func (s *Service) GetSession(ctx context.Context, id string) (model.Session, error) {

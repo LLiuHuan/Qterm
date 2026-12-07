@@ -40,6 +40,7 @@ export interface RouteDraftInputView {
   sshCiphers?: string[]
   sshMacs?: string[]
   sshProxyCommand?: string
+
   credentialId?: string
   kind?: string
   secret?: string

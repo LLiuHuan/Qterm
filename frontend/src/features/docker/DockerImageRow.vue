@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Info, Package, Trash2 } from '@lucide/vue'
+import { Info, Loader2, Package, Trash2 } from '@lucide/vue'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -40,6 +40,15 @@ const shortId = computed(() => dockerShortId(props.image.id))
           <span class="block truncate text-xs text-qt-text" :title="label">{{ label }}</span>
           <span class="block truncate text-xs text-qt-muted" :title="props.image.id">{{ shortId }}</span>
         </div>
+        <span
+          v-if="props.busy"
+          class="flex shrink-0 items-center text-qt-muted"
+          :title="t('shell.docker.removingImage')"
+          data-image-removing
+        >
+          <Loader2 :size="14" class="animate-spin" aria-hidden="true" />
+          <span class="sr-only">{{ t('shell.docker.removingImage') }}</span>
+        </span>
         <span v-if="props.image.size" class="shrink-0 text-xs text-qt-muted" :title="t('shell.docker.imageSize')">{{
           props.image.size
         }}</span>

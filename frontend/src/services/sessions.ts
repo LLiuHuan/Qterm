@@ -44,6 +44,12 @@ export interface SessionRecord {
   closeReason?: SessionCloseReason
 
   exitCode?: number | null
+
+  backspaceMode?: string
+
+  connectionType?: string
+
+  terminalType?: string
 }
 
 export type SessionCloseReason = 'user_closed' | 'remote_eof' | 'orphan_timeout' | 'error'

@@ -366,10 +366,10 @@ func (c *Connector) connectOverMethods(
 	}
 	if err != nil {
 		detail := connectFailureDetail(connectCtx, err)
-		if mismatch := describeKexMismatch(config.KeyExchanges, serverKexAlgorithms(capture.captured())); mismatch != "" {
+		if mismatch, wrapped := describeHandshakeFailure(capture, config, err); mismatch != "" {
 
 			detail = mismatch
-			err = &kexMismatchError{mismatch: mismatch, original: err}
+			err = wrapped
 		}
 		authStep.Failed(detail)
 		capture.stop()

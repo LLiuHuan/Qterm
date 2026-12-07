@@ -575,6 +575,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.docker.terminal': '터미널',
   'shell.docker.delete': '삭제',
   'shell.docker.start': '시작',
+  'shell.docker.actionPending': '작업 중…',
   'shell.docker.stop': '중지',
   'shell.docker.restart': '다시 시작',
   'shell.docker.pause': '일시 중지',
@@ -705,6 +706,7 @@ export const shellUiKo: Record<string, string> = {
   'shell.docker.deleteGroup': '삭제',
   'shell.docker.containerRemoved': '컨테이너를 삭제했습니다',
   'shell.docker.imageRemoved': '이미지를 삭제했습니다',
+  'shell.docker.removingImage': '삭제 중…',
   'shell.docker.projectRemoved': '프로젝트를 삭제했습니다',
   'shell.docker.volumeRemoved': '볼륨을 삭제했습니다',
   'shell.docker.networkRemoved': '네트워크를 삭제했습니다',
@@ -1490,7 +1492,11 @@ export const shellUiKo: Record<string, string> = {
   'shell.hostEditor.advanced.descriptionSerial':
     '시리얼 호스트는 백스페이스 동작과 문자 인코딩만 설정합니다. 나머지 항목은 적용되지 않습니다.',
   'shell.hostEditor.connection.type': '연결 유형',
-  'shell.hostEditor.connection.typeHelp': '이 호스트를 일반 서버로 연결할지 네트워크 장비로 연결할지 결정합니다.',
+  'shell.hostEditor.connection.typeHelp':
+    '이 호스트를 일반 서버로 연결할지 네트워크 장비로 연결할지 결정합니다. 기본값은 자동 감지입니다.',
+  'shell.hostEditor.connection.typeAuto': '자동 감지',
+  'shell.hostEditor.connection.typeAutoHelp':
+    '연결 후 일반 서버인지 네트워크 장비인지 자동으로 판단합니다. 판단할 수 없으면 네트워크 장비로 취급합니다.',
   'shell.hostEditor.connection.typeStandard': '표준 서버',
   'shell.hostEditor.connection.typeNetwork': '네트워크 장비',
   'shell.hostEditor.connection.typeStandardHelp':
@@ -1548,7 +1554,8 @@ export const shellUiKo: Record<string, string> = {
   'shell.hostEditor.x11.untrusted': '비신뢰',
   'shell.hostEditor.terminal.backspace': '백스페이스 모드',
   'shell.hostEditor.terminal.backspaceHelp':
-    '백스페이스 키가 보내는 바이트를 제어합니다. 네트워크 장비가 DEL을 지원하지 않으면 Ctrl+H를 사용하세요.',
+    '백스페이스 키가 보내는 바이트를 제어합니다. 자동 감지 시 원격 플랫폼을 따릅니다: 구형 Unix(AIX/Solaris/HP-UX)는 Ctrl+H, 그 외는 DEL.',
+  'shell.hostEditor.terminal.backspaceAuto': '자동 감지',
   'shell.hostEditor.terminal.backspaceDel': 'DEL(0x7F)',
   'shell.hostEditor.terminal.backspaceBs': 'Ctrl+H(BS)',
   'shell.hostEditor.terminal.encoding': '인코딩',
@@ -1718,6 +1725,8 @@ export const shellUiKo: Record<string, string> = {
   'shell.terminal.copy': '복사',
   'shell.terminal.copyAddress': 'IP 복사',
   'shell.terminal.copyAddressSuccess': 'IP 주소를 복사했습니다',
+  'shell.terminal.trzszMissing':
+    '원격에 trzsz가 설치되어 있지 않아(trz / tsz 명령을 찾을 수 없음) trzsz 전송을 사용할 수 없습니다. SFTP 패널을 사용하거나 원격에 trzsz를 설치한 뒤 다시 시도하세요.',
   'shell.terminal.actionLinkCopyIpv4': 'IP 주소를 복사했습니다',
   'shell.terminal.actionLinkCopyHostPort': '호스트와 포트를 복사했습니다',
   'shell.terminal.actionLinkCopyArchive': '파일 이름을 복사했습니다',

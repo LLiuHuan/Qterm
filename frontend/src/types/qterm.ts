@@ -42,6 +42,11 @@ export interface SessionTab {
   latencyMs?: number | null
   sftpSudoUser?: string
 
+  backspaceMode?: string
+
+  connectionType?: string
+  terminalType?: string
+
   reconnectInFlight?: boolean
 
   attachEpoch?: number

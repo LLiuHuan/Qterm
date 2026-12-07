@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.1.8
+
+Published on GitHub: 2026-12-07 (UTC).
+
+- New “Auto” mode for connection type and backspace mode: on the first connection Qterm tells whether the host is a standard server or a network device (switch / router / firewall), writes the result back to the host and connects with it directly afterwards instead of probing again; set it back to “Auto” to re-detect.
+- When the remote terminfo lacks `xterm-256color`, the terminal type falls back to `xterm` / `vt100` and the reason is reported.
+- SSH handshake failures now parse all four algorithm categories from the server's KEXINIT, name the missing one and point at the setting; algorithms the library does not implement say so explicitly.
+- Missing remote capabilities are no longer silently degraded: missing trzsz and SSH Agent over a jump host both explain themselves.
+- Docker container actions show a 14px spinning arc colored by action (start green / stop amber / remove red) in a fixed slot, so rows no longer shift.
+- Image removal runs in the background, so large images no longer fail at the 20-second timeout.
+- Fixed: a timed-out device probe abandoned the whole detection, so network devices were never classified and every connection wasted 3 seconds without writing anything back.
+- Fixed: the session layer never forwarded the device-profile probe, so auto-detection never actually ran.
+- Fixed: write-back only overwrites columns still set to “Auto”, so explicit choices survive.
+- Fixed: imported legacy asset bundles fall back to “Auto” instead of silently disabling auto-detection.
+- Fixed: migration 052 keeps the `sftp_sudo_password_source` default when rebuilding `hosts`.
+
+Summarized from the [official v0.1.8 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.8).
+
 ## v0.1.7
 
 Published on GitHub: 2026-12-07 (UTC).

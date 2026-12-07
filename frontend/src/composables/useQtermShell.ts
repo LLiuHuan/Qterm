@@ -999,12 +999,24 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     confirmDelete,
   } = deletion
 
+  let detectedProfileRefreshTimer: number | undefined
+  function noteDetectedDeviceProfile(host: HostRecord, session: SessionTab): void {
+    if (host.connectionType !== 'auto') return
+    if (session.connectionType !== 'standard' && session.connectionType !== 'network') return
+    if (detectedProfileRefreshTimer !== undefined) return
+    detectedProfileRefreshTimer = window.setTimeout(() => {
+      detectedProfileRefreshTimer = undefined
+      void assetState.loadHosts({ silent: true })
+    }, 800)
+  }
+
   async function openHost(host: HostRecord): Promise<void> {
     recordHostUsed(host.id)
     const protocol = hostProtocolDefinition(host.protocol).id
 
     if (protocol !== 'rdp' && protocol !== 'vnc') {
-      await openSession(host)
+      const session = await openSession(host)
+      if (session) noteDetectedDeviceProfile(host, session)
       return
     }
 

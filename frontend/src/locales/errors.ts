@@ -2492,6 +2492,26 @@ export const errorMessages = {
     ja: 'ローカルの X サーバーを利用できないか、リモートが X11 転送を拒否したため、グラフィカルアプリケーションをローカルに表示できません。',
     ru: 'Локальный X-сервер недоступен или удалённый хост отклонил перенаправление X11, поэтому графические программы нельзя показать локально.',
   },
+  'session.terminal_type_fallback': {
+    fr: 'Le serveur distant ne connaît pas xterm-256color dans sa base terminfo ; le type de terminal a été rétrogradé à une valeur compatible (les couleurs peuvent être réduites).',
+    zh: '远端 terminfo 数据库里没有 xterm-256color，已自动降级为兼容的终端类型（颜色可能减少）。',
+    zhHant: '遠端 terminfo 資料庫裡沒有 xterm-256color，已自動降級為相容的終端類型（顏色可能減少）。',
+    en: 'The remote terminfo database has no xterm-256color entry, so the terminal type was automatically downgraded to a compatible one (colors may be reduced).',
+    ko: '원격 terminfo 데이터베이스에 xterm-256color 항목이 없어 호환되는 터미널 유형으로 자동 하향했습니다(색상이 줄어들 수 있습니다).',
+    ja: 'リモートの terminfo データベースに xterm-256color の項目がないため、互換性のある端末タイプへ自動的に切り替えました（色数が減る場合があります）。',
+    ru: 'В базе terminfo удалённого хоста нет записи xterm-256color, поэтому тип терминала автоматически понижен до совместимого (цветов может быть меньше).',
+  },
+
+  'session.device_profile_network': {
+    fr: "Détecté comme équipement réseau : keepalive et intégration du shell sont désactivés pour cette session et le type de terminal est vt100. Si c'est incorrect, choisissez « Serveur standard » comme type de connexion dans les paramètres de l'hôte.",
+    zh: '已自动识别为网络设备：本次连接关闭了保活与 Shell 集成，终端类型按 vt100 处理。如判断有误，请在主机设置里把「连接类型」改为「标准服务器」。',
+    zhHant:
+      '已自動辨識為網路設備：本次連線關閉了保活與 Shell 整合，終端類型按 vt100 處理。如判斷有誤，請在主機設定裡把「連線類型」改為「標準伺服器」。',
+    en: 'Detected as a network device: keepalive and shell integration are off for this session and the terminal type is vt100. If this is wrong, set Connection type to "Standard server" in the host settings.',
+    ko: '네트워크 장비로 감지되었습니다. 이 연결에서는 keepalive와 셸 통합을 끄고 터미널 유형은 vt100을 사용합니다. 잘못 감지된 경우 호스트 설정에서 "연결 유형"을 "표준 서버"로 변경하십시오.',
+    ja: 'ネットワーク機器として検出しました。この接続では keepalive とシェル統合を無効にし、端末種別は vt100 を使用します。誤検出の場合はホスト設定の「接続タイプ」を「標準サーバー」に変更してください。',
+    ru: 'Обнаружено сетевое устройство: для этого подключения отключены keepalive и интеграция с оболочкой, тип терминала — vt100. Если это ошибка, выберите «Обычный сервер» в поле «Тип подключения» в настройках хоста.',
+  },
   'session.hostkey_unknown_reachable': {
     fr: "L'adresse et le port sont accessibles, mais la clé d'hôte n'est pas encore confirmée. Connectez-vous une fois, confirmez l'empreinte, puis réessayez.",
     zh: '地址与端口可达，但主机密钥尚未确认；请先连接一次，确认指纹后重试。',
@@ -2687,6 +2707,16 @@ export const errorMessages = {
     ko: '호스트 자격 증명 유형이 지원되지 않습니다. 호스트 설정에서 비밀번호 또는 개인 키 자격 증명으로 바꾸세요.',
     ja: 'ホストの認証情報の種類に対応していません。ホスト設定でパスワードまたは秘密鍵の認証情報を使用してください。',
     ru: 'Тип учётных данных хоста не поддерживается. В настройках хоста выберите учётные данные с паролем или закрытым ключом.',
+  },
+
+  'session.agent_credential_requires_direct': {
+    fr: "L'agent SSH doit signer localement : il ne peut pas servir pour une connexion passant par un hôte intermédiaire ou un proxy. Choisissez un mot de passe, une clé privée ou un certificat utilisateur pour cet hôte.",
+    zh: 'SSH Agent 需要在本机完成签名，不能用于经过跳板机或代理的连接。请在凭据中改用密码、私钥或用户证书。',
+    zhHant: 'SSH Agent 需要在本機完成簽章，不能用於經過跳板機或代理的連線。請在憑據中改用密碼、私鑰或使用者憑證。',
+    en: 'The SSH agent signs locally, so it cannot be used for a connection that goes through a jump host or proxy. Use a password, private key, or user certificate credential instead.',
+    ko: 'SSH Agent는 로컬에서 서명하므로 점프 호스트나 프록시를 거치는 연결에는 사용할 수 없습니다. 대신 비밀번호, 개인 키 또는 사용자 인증서 자격 증명을 사용하세요.',
+    ja: 'SSH Agent の署名はローカルで行うため、踏み台ホストやプロキシを経由する接続では使用できません。パスワード、秘密鍵、またはユーザー証明書の認証情報を使用してください。',
+    ru: 'SSH-агент подписывает локально и не может использоваться для подключения через промежуточный хост или прокси. Используйте пароль, закрытый ключ или сертификат пользователя.',
   },
   'session.no_pending_key': {
     fr: "Aucune clé d'hôte n'attend de confirmation.",

@@ -304,6 +304,13 @@ func (s *HostService) MoveHost(id, groupID string) error {
 	return nil
 }
 
+func SetDetectedDeviceProfile(s *HostService, ctx context.Context, id string, connectionType string, backspaceMode string, terminalType string) error {
+	if s == nil {
+		return ErrHostServiceNotReady
+	}
+	return s.setDetectedDeviceProfile(ctx, id, connectionType, backspaceMode, terminalType)
+}
+
 func SetDetectedHostIcon(s *HostService, ctx context.Context, id string, icon string) error {
 	if s == nil {
 		return ErrHostServiceNotReady
@@ -373,6 +380,18 @@ func (s *HostService) RememberHostCredential(ctx context.Context, id, credential
 		return ErrHostServiceNotReady
 	}
 	return s.store.RememberHostCredential(ctx, id, credentialID)
+}
+
+func (s *HostService) setDetectedDeviceProfile(ctx context.Context, id string, connectionType string, backspaceMode string, terminalType string) error {
+	if s == nil || ctx == nil {
+		return ErrHostServiceNotReady
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.store == nil {
+		return ErrHostServiceNotReady
+	}
+	return s.store.SetHostDeviceProfile(ctx, id, connectionType, backspaceMode, terminalType)
 }
 
 func (s *HostService) setDetectedHostIcon(ctx context.Context, id string, icon string) error {

@@ -585,6 +585,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.docker.terminal': 'ターミナル',
   'shell.docker.delete': '削除',
   'shell.docker.start': '起動',
+  'shell.docker.actionPending': '処理中…',
   'shell.docker.stop': '停止',
   'shell.docker.restart': '再起動',
   'shell.docker.pause': '一時停止',
@@ -716,6 +717,7 @@ export const shellUiJa: Record<string, string> = {
   'shell.docker.deleteGroup': '削除',
   'shell.docker.containerRemoved': 'コンテナを削除しました',
   'shell.docker.imageRemoved': 'イメージを削除しました',
+  'shell.docker.removingImage': '削除中…',
   'shell.docker.projectRemoved': 'プロジェクトを削除しました',
   'shell.docker.volumeRemoved': 'ボリュームを削除しました',
   'shell.docker.networkRemoved': 'ネットワークを削除しました',
@@ -1516,7 +1518,10 @@ export const shellUiJa: Record<string, string> = {
     'シリアルホストではバックスペースの挙動と文字エンコーディングのみ設定します。他の項目は適用されません。',
   'shell.hostEditor.connection.type': '接続タイプ',
   'shell.hostEditor.connection.typeHelp':
-    'このホストを標準サーバーとして接続するか、ネットワーク機器として接続するかを決めます。',
+    '完全なサーバーとして接続するかネットワーク機器として接続するかを決めます。既定は自動判別です。',
+  'shell.hostEditor.connection.typeAuto': '自動判別',
+  'shell.hostEditor.connection.typeAutoHelp':
+    '接続後に通常のサーバーかネットワーク機器かを自動判別します。判別できない場合はネットワーク機器として扱います。',
   'shell.hostEditor.connection.typeStandard': '標準サーバー',
   'shell.hostEditor.connection.typeNetwork': 'ネットワーク機器',
   'shell.hostEditor.connection.typeStandardHelp':
@@ -1575,7 +1580,8 @@ export const shellUiJa: Record<string, string> = {
   'shell.hostEditor.x11.untrusted': '非信頼',
   'shell.hostEditor.terminal.backspace': 'バックスペースモード',
   'shell.hostEditor.terminal.backspaceHelp':
-    'バックスペースキーが送信するバイトを制御します。ネットワーク機器が DEL を受け付けない場合は Ctrl+H を使用してください。',
+    'バックスペースキーが送るバイトを制御します。自動判別ではリモートのプラットフォームに従います：旧式 Unix（AIX/Solaris/HP-UX）は Ctrl+H、それ以外は DEL。',
+  'shell.hostEditor.terminal.backspaceAuto': '自動判別',
   'shell.hostEditor.terminal.backspaceDel': 'DEL（0x7F）',
   'shell.hostEditor.terminal.backspaceBs': 'Ctrl+H（BS）',
   'shell.hostEditor.terminal.encoding': '文字コード',
@@ -1745,6 +1751,8 @@ export const shellUiJa: Record<string, string> = {
   'shell.terminal.copy': 'コピー',
   'shell.terminal.copyAddress': 'IP をコピー',
   'shell.terminal.copyAddressSuccess': 'IP アドレスをコピーしました',
+  'shell.terminal.trzszMissing':
+    'リモートに trzsz がインストールされていないため（trz / tsz コマンドが見つかりません）、trzsz 転送は使用できません。SFTP パネルを使うか、リモートに trzsz をインストールして再試行してください。',
   'shell.terminal.actionLinkCopyIpv4': 'IP アドレスをコピーしました',
   'shell.terminal.actionLinkCopyHostPort': 'ホストとポートをコピーしました',
   'shell.terminal.actionLinkCopyArchive': 'ファイル名をコピーしました',

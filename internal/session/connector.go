@@ -135,6 +135,10 @@ type SessionHostIconUpdater interface {
 	SetDetectedHostIcon(ctx context.Context, id string, icon string) error
 }
 
+type SessionHostDeviceProfileUpdater interface {
+	SetDetectedDeviceProfile(ctx context.Context, id string, connectionType string, backspaceMode string, terminalType string) error
+}
+
 type remoteOSDetector interface {
 	DetectRemoteOS(ctx context.Context) (string, error)
 }
@@ -249,6 +253,9 @@ var (
 	_ latencyCapableConnection      = (*productionSessionConnection)(nil)
 	_ latencyEnabledConnection      = (*productionSessionConnection)(nil)
 	_ fileSystemCapableConnection   = (*productionSessionConnection)(nil)
+
+	_ remoteDeviceProfileDetector = (*productionSessionConnection)(nil)
+	_ remoteOSDetector            = (*productionSessionConnection)(nil)
 )
 
 type productionSessionConnection struct {
@@ -266,7 +273,86 @@ type productionSessionConnection struct {
 	x11        *sshclient.X11ForwardingOptions
 	x11Warning string
 
+	terminalTypeWarning string
+
+	deviceProfile deviceProfile
+
 	route *resolvedRoute
+}
+
+const autoDetectDeviceTimeout = 3 * time.Second
+
+type remoteDeviceProfileDetector interface {
+	RemoteDeviceProfile(ctx context.Context) (sshclient.RemoteDeviceProfile, error)
+}
+
+type deviceProfile struct {
+	connectionType string
+	platform       string
+	vendor         string
+	terminalType   string
+	backspaceMode  string
+
+	autoDetected bool
+}
+
+func (p deviceProfile) networkDevice() bool {
+	return p.connectionType == model.ConnectionTypeNetwork
+}
+
+func (c *Connector) resolveDeviceProfile(ctx context.Context, connection SessionConnection, host model.Host) deviceProfile {
+	if host.ConnectionType != model.ConnectionTypeAuto || ctx == nil {
+		return plainDeviceProfile(host)
+	}
+	detector, ok := connection.(remoteDeviceProfileDetector)
+	if !ok {
+		return plainDeviceProfile(host)
+	}
+	return mergeDetectedDeviceProfile(ctx, detector, host)
+}
+
+func plainDeviceProfile(host model.Host) deviceProfile {
+	connectionType := host.ConnectionType
+	if connectionType == model.ConnectionTypeAuto || connectionType == "" {
+		connectionType = model.ConnectionTypeStandard
+	}
+	return deviceProfile{
+		connectionType: connectionType,
+		terminalType:   host.TerminalType,
+		backspaceMode:  host.BackspaceMode,
+	}
+}
+
+func mergeDetectedDeviceProfile(ctx context.Context, detector remoteDeviceProfileDetector, host model.Host) deviceProfile {
+	profile := plainDeviceProfile(host)
+	probeCtx, cancel := context.WithTimeout(ctx, autoDetectDeviceTimeout)
+	detected, err := detector.RemoteDeviceProfile(probeCtx)
+	cancel()
+	if err != nil {
+		return profile
+	}
+	profile.autoDetected = true
+	profile.platform = detected.Platform
+	profile.vendor = detected.Vendor
+	profile.connectionType = model.ConnectionTypeStandard
+	if detected.Kind == sshclient.RemoteDeviceKindNetwork {
+		profile.connectionType = model.ConnectionTypeNetwork
+	}
+	if host.TerminalType == "" || host.TerminalType == model.DefaultTerminalType(model.ConnectionTypeAuto) {
+		profile.terminalType = model.DefaultTerminalType(profile.connectionType)
+	}
+	switch host.BackspaceMode {
+	case "", model.BackspaceModeAuto:
+		if profile.networkDevice() {
+
+			profile.backspaceMode = model.BackspaceModeDel
+		} else {
+			profile.backspaceMode = model.BackspaceModeForPlatform(detected.Platform)
+		}
+	default:
+		profile.backspaceMode = host.BackspaceMode
+	}
+	return profile
 }
 
 func resolveX11Forwarding(
@@ -330,6 +416,13 @@ func (c *productionSessionConnection) X11Warning() string {
 	return c.x11Warning
 }
 
+func (c *productionSessionConnection) TerminalTypeWarning() string {
+	if c == nil {
+		return ""
+	}
+	return c.terminalTypeWarning
+}
+
 func (c *productionSessionConnection) terminalCharacterEncoding() string {
 	if c == nil || c.terminalEncoding == "" {
 		return "utf-8"
@@ -355,6 +448,33 @@ func (c *productionSessionConnection) SetFileSystemConnections(count int) {
 
 func (c *productionSessionConnection) setDirectoryFollow(value string) { c.directoryFollowMode = value }
 func (c *productionSessionConnection) LatencyEnabled() bool            { return c.latencyEnabled }
+
+func (c *productionSessionConnection) setDeviceProfile(profile deviceProfile) {
+	c.deviceProfile = profile
+}
+
+func (c *productionSessionConnection) BackspaceMode() string {
+	if c.deviceProfile.backspaceMode == "" {
+		return ""
+	}
+	return c.deviceProfile.backspaceMode
+}
+
+func (c *productionSessionConnection) ConnectionType() string {
+	return c.deviceProfile.connectionType
+}
+
+func (c *productionSessionConnection) TerminalType() string {
+	return c.deviceProfile.terminalType
+}
+
+func (c *productionSessionConnection) DeviceProfileWarning() string {
+	if c.deviceProfile.autoDetected && c.deviceProfile.networkDevice() {
+		return "session.device_profile_network"
+	}
+	return ""
+}
+
 func (c *productionSessionConnection) setConnectionOptions(keepAlive, latencyEnabled bool) {
 	c.latencyEnabled = latencyEnabled
 	if !keepAlive && c.connection != nil {
@@ -368,6 +488,13 @@ func (c *productionSessionConnection) MeasureLatency(ctx context.Context) (time.
 
 func (c *productionSessionConnection) ReadResources(ctx context.Context) (model.ResourceSnapshot, error) {
 	return c.connection.ReadResources(ctx)
+}
+
+func (c *productionSessionConnection) RemoteDeviceProfile(ctx context.Context) (sshclient.RemoteDeviceProfile, error) {
+	if c == nil || c.connection == nil {
+		return sshclient.RemoteDeviceProfile{}, sshclient.ErrRemoteOSUnsupported
+	}
+	return c.connection.RemoteDeviceProfile(ctx)
 }
 
 func (c *productionSessionConnection) DetectRemoteOS(ctx context.Context) (string, error) {
@@ -708,9 +835,20 @@ func (c *Connector) Connect(
 		}
 		setter.setDirectoryFollow(mode)
 	}
+
+	profile := c.resolveDeviceProfile(ctx, connection, host)
+	effectiveHost := host
+	if profile.autoDetected {
+		effectiveHost.ConnectionType = profile.connectionType
+		effectiveHost.TerminalType = profile.terminalType
+		effectiveHost.BackspaceMode = profile.backspaceMode
+	}
+	if configured, ok := connection.(interface{ setDeviceProfile(deviceProfile) }); ok {
+		configured.setDeviceProfile(profile)
+	}
 	if configured, ok := connection.(interface{ setConnectionOptions(bool, bool) }); ok {
 
-		networkDevice := host.ConnectionType == model.ConnectionTypeNetwork
+		networkDevice := effectiveHost.ConnectionType == model.ConnectionTypeNetwork
 		configured.setConnectionOptions(host.SSHKeepAlive && !networkDevice, host.LatencyDetection && !networkDevice)
 	}
 	if configured, ok := connection.(interface {
@@ -720,19 +858,19 @@ func (c *Connector) Connect(
 			host.Encoding,
 			host.PostLoginCommand,
 			time.Duration(host.PostLoginCommandDelaySeconds)*time.Second,
-			host.TerminalType,
-			host.ConnectionType == model.ConnectionTypeNetwork,
+			effectiveHost.TerminalType,
+			effectiveHost.ConnectionType == model.ConnectionTypeNetwork,
 			terminalEnvironmentVariables(host),
 		)
 	}
 	if configured, ok := connection.(interface {
 		setX11Forwarding(*sshclient.X11ForwardingOptions, string)
 	}); ok {
-		options, warning := resolveX11Forwarding(ctx, host, c.currentX11Settings())
+		options, warning := resolveX11Forwarding(ctx, effectiveHost, c.currentX11Settings())
 		configured.setX11Forwarding(options, warning)
 	}
 
-	if host.Icon == "" && host.AutoDetectOSIcon && host.ConnectionType != model.ConnectionTypeNetwork && ctx != nil {
+	if host.Icon == "" && host.AutoDetectOSIcon && effectiveHost.ConnectionType != model.ConnectionTypeNetwork && ctx != nil {
 		if detector, ok := connection.(remoteOSDetector); ok {
 
 			probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -747,13 +885,41 @@ func (c *Connector) Connect(
 			}
 		}
 	}
-	if host.ConnectionType != model.ConnectionTypeNetwork {
+	c.persistDetectedDeviceProfile(ctx, host, profile)
+	if effectiveHost.ConnectionType != model.ConnectionTypeNetwork {
 
 		c.installAuxiliaryProvisioner(connection, host, sessionID, promptCredentialID, promptPassword)
 		c.installSFTPElevation(connection, host)
 	}
 	c.Forget(sessionID)
 	return connection, nil
+}
+
+func (c *Connector) persistDetectedDeviceProfile(ctx context.Context, host model.Host, profile deviceProfile) {
+	updater, ok := c.hosts.(SessionHostDeviceProfileUpdater)
+	if !ok {
+		return
+	}
+	writeBackDeviceProfile(ctx, updater, host, profile)
+}
+
+func writeBackDeviceProfile(ctx context.Context, updater SessionHostDeviceProfileUpdater, host model.Host, profile deviceProfile) {
+	if !profile.autoDetected || host.ConnectionType != model.ConnectionTypeAuto {
+		return
+	}
+	backspaceMode := profile.backspaceMode
+	if backspaceMode != model.BackspaceModeDel && backspaceMode != model.BackspaceModeBS {
+		backspaceMode = ""
+	}
+	terminalType := ""
+	if host.TerminalType == "" || host.TerminalType == model.DefaultTerminalType(model.ConnectionTypeAuto) {
+		terminalType = profile.terminalType
+	}
+
+	if err := updater.SetDetectedDeviceProfile(ctx, host.ID, profile.connectionType, backspaceMode, terminalType); err != nil {
+		slog.Warn("host device profile write-back failed", "event", "host.device_profile.write_failed",
+			"host_id", host.ID, "error", err)
+	}
 }
 
 func (c *Connector) installAuxiliaryProvisioner(
@@ -922,6 +1088,10 @@ func auxiliaryAuthMethod(kind model.CredentialKind, secret []byte) (xssh.AuthMet
 		}
 		return xssh.PublicKeys(certSigner), nil
 	default:
+
+		if kind == model.CredentialKindSSHAgent {
+			return nil, errno.New(errno.CodeInvalidArg, "session.agent_credential_requires_direct", "")
+		}
 		return nil, errno.New(errno.CodeInvalidArg, "session.credential_unsupported", "")
 	}
 }
@@ -1541,9 +1711,11 @@ func (c *productionSessionConnection) OpenTerminal(
 		PostLoginCommand:      c.postLoginCommand,
 		PostLoginCommandDelay: c.postLoginDelay,
 		TerminalType:          c.terminalType,
-		NetworkDevice:         c.networkDevice,
-		Encoding:              c.terminalCharacterEncoding(),
-		X11:                   c.x11,
+
+		ProbeTerminalType: !c.networkDevice,
+		NetworkDevice:     c.networkDevice,
+		Encoding:          c.terminalCharacterEncoding(),
+		X11:               c.x11,
 	})
 	if err != nil {
 		return nil, err
@@ -1551,6 +1723,9 @@ func (c *productionSessionConnection) OpenTerminal(
 
 	if warning := terminal.X11Warning(); warning != "" {
 		c.x11Warning = warning
+	}
+	if warning := terminal.TerminalTypeWarning(); warning != "" {
+		c.terminalTypeWarning = warning
 	}
 	return terminal, nil
 }

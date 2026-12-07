@@ -71,6 +71,12 @@ type Session struct {
 
 	SFTPSudoUser string `json:"sftpSudoUser,omitempty"`
 
+	BackspaceMode string `json:"backspaceMode,omitempty"`
+
+	ConnectionType string `json:"connectionType,omitempty"`
+
+	TerminalType string `json:"terminalType,omitempty"`
+
 	AttachEpoch uint64 `json:"attachEpoch"`
 
 	CloseReason string `json:"closeReason,omitempty"`

@@ -378,6 +378,21 @@ func DefaultTerminalType(connectionType string) string {
 	return "xterm-256color"
 }
 
+const (
+	BackspaceModeAuto = "auto"
+	BackspaceModeDel  = "del"
+	BackspaceModeBS   = "bs"
+)
+
+func BackspaceModeForPlatform(platform string) string {
+	switch strings.ToLower(strings.TrimSpace(platform)) {
+	case "aix", "sunos", "hp-ux", "unix":
+		return BackspaceModeBS
+	default:
+		return BackspaceModeDel
+	}
+}
+
 func sftpDefaultDirectoryValue(value *string) string {
 	if value == nil {
 		return ""
@@ -396,6 +411,7 @@ const (
 	ConnectTimeoutSecondsMin = 1
 	ConnectTimeoutSecondsMax = 300
 
+	ConnectionTypeAuto     = "auto"
 	ConnectionTypeStandard = "standard"
 	ConnectionTypeNetwork  = "network"
 
@@ -633,14 +649,16 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 			}
 		}
 	}
-	connectionType := ConnectionTypeStandard
+	connectionType := ConnectionTypeAuto
 	if input.ConnectionType != nil {
 		if trimmed := strings.TrimSpace(*input.ConnectionType); trimmed != "" {
 			connectionType = trimmed
 		}
 	}
-	if connectionType != ConnectionTypeStandard && connectionType != ConnectionTypeNetwork {
-		return Host{}, hostValidationError("connectionType", "必须是 standard 或 network")
+	switch connectionType {
+	case ConnectionTypeAuto, ConnectionTypeStandard, ConnectionTypeNetwork:
+	default:
+		return Host{}, hostValidationError("connectionType", "必须是 auto、standard 或 network")
 	}
 	input.ConnectionType = &connectionType
 
@@ -908,14 +926,16 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 		return Host{}, err
 	}
 	input.Tags = tags
-	backspaceMode := "del"
+	backspaceMode := BackspaceModeAuto
 	if input.BackspaceMode != nil {
 		if trimmed := strings.TrimSpace(*input.BackspaceMode); trimmed != "" {
 			backspaceMode = trimmed
 		}
 	}
-	if backspaceMode != "del" && backspaceMode != "bs" {
-		return Host{}, hostValidationError("backspaceMode", "必须是 del 或 bs")
+	switch backspaceMode {
+	case BackspaceModeAuto, BackspaceModeDel, BackspaceModeBS:
+	default:
+		return Host{}, hostValidationError("backspaceMode", "必须是 auto、del 或 bs")
 	}
 	input.BackspaceMode = &backspaceMode
 

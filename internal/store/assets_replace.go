@@ -157,8 +157,8 @@ func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) erro
 
 			normalizeSSHAlgorithmsJSON(host.SSHHostKeyAlgorithms), normalizeSSHAlgorithmsJSON(host.SSHKeyExchanges),
 			host.SSHProxyCommand,
-			normalizeSSHAlgorithmsJSON(host.SSHCiphers), normalizeSSHAlgorithmsJSON(host.SSHMACs))
-		clear(payload)
+			normalizeSSHAlgorithmsJSON(host.SSHCiphers), normalizeSSHAlgorithmsJSON(host.SSHMACs),
+		)
 		if err != nil {
 			return fmt.Errorf("insert asset host: %w", err)
 		}

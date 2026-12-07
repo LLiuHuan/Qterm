@@ -3,7 +3,7 @@ import { emitAssetChange } from './assetEvents'
 
 export type HostSftpDirectoryFollowMode = 'inherit' | 'enabled' | 'disabled'
 
-export type HostConnectionType = 'standard' | 'network'
+export type HostConnectionType = 'auto' | 'standard' | 'network'
 
 export type HostTerminalType = 'vt100' | 'vt200' | 'xterm' | 'xterm-256color' | 'ansi' | 'linux'
 
@@ -11,7 +11,7 @@ export function defaultTerminalTypeFor(connectionType: HostConnectionType | unde
   return connectionType === 'network' ? 'vt100' : 'xterm-256color'
 }
 
-export type HostBackspaceMode = 'del' | 'bs'
+export type HostBackspaceMode = 'auto' | 'del' | 'bs'
 
 export type HostTerminalEncoding = 'utf-8' | 'gbk'
 
@@ -269,13 +269,13 @@ class MemoryHostGateway implements HostGateway {
       sftpSudoPasswordSource: input.sftpSudoPasswordSource === 'credential' ? 'credential' : 'hostLogin',
       sftpSudoCredentialId: input.sftpSudoCredentialId?.trim() ?? '',
       sftpSudoServerPath: input.sftpSudoServerPath?.trim() ?? '',
-      backspaceMode: input.backspaceMode ?? 'del',
+      backspaceMode: input.backspaceMode ?? 'auto',
       encoding: input.encoding ?? 'utf-8',
       connectTimeoutSeconds: input.connectTimeoutSeconds ?? 15,
       postLoginCommand: input.postLoginCommand ?? '',
       postLoginCommandDelaySeconds: input.postLoginCommandDelaySeconds ?? 0,
       environmentVariables: input.environmentVariables ?? [],
-      connectionType: input.connectionType ?? 'standard',
+      connectionType: input.connectionType ?? 'auto',
       terminalType: input.terminalType || defaultTerminalTypeFor(input.connectionType),
       x11Forwarding: input.x11Forwarding ?? false,
       rdpDisplayMode: input.rdpDisplayMode ?? 'fit',
@@ -366,14 +366,14 @@ class MemoryHostGateway implements HostGateway {
         input.sftpSudoServerPath !== undefined
           ? input.sftpSudoServerPath.trim()
           : (this.hosts[index].sftpSudoServerPath ?? ''),
-      backspaceMode: input.backspaceMode ?? this.hosts[index].backspaceMode ?? 'del',
+      backspaceMode: input.backspaceMode ?? this.hosts[index].backspaceMode ?? 'auto',
       encoding: input.encoding ?? this.hosts[index].encoding ?? 'utf-8',
       connectTimeoutSeconds: input.connectTimeoutSeconds ?? this.hosts[index].connectTimeoutSeconds ?? 15,
       postLoginCommand: input.postLoginCommand ?? this.hosts[index].postLoginCommand ?? '',
       postLoginCommandDelaySeconds:
         input.postLoginCommandDelaySeconds ?? this.hosts[index].postLoginCommandDelaySeconds ?? 0,
       environmentVariables: input.environmentVariables ?? this.hosts[index].environmentVariables ?? [],
-      connectionType: input.connectionType ?? this.hosts[index].connectionType ?? 'standard',
+      connectionType: input.connectionType ?? this.hosts[index].connectionType ?? 'auto',
       terminalType:
         input.terminalType ||
         this.hosts[index].terminalType ||

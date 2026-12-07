@@ -159,13 +159,18 @@ func (c *Connector) probeHostKey(
 	if macs := effectiveMACs(target.MACs); macs != nil {
 		config.MACs = macs
 	}
-	_, _, _, handshakeErr := ssh.NewClientConn(netConn, address, config)
+
+	capture := newKexCaptureConn(netConn)
+	_, _, _, handshakeErr := ssh.NewClientConn(capture, address, config)
 	if verifyFailure != nil {
 		return nil, false, verifyFailure
 	}
 
 	if observedKey != nil {
 		return observedKey, known, nil
+	}
+	if detail, wrapped := describeHandshakeFailure(capture, config, handshakeErr); detail != "" {
+		return nil, false, connectError(probeCtx, StageHandshake, wrapped)
 	}
 	return nil, false, connectError(probeCtx, StageHandshake, handshakeErr)
 }

@@ -63,6 +63,9 @@ var _ session.ProxySource = (*hostServiceSource)(nil)
 var _ session.ProxyPasswordSource = (*hostServiceSource)(nil)
 var _ session.HostProxyPasswordSource = (*hostServiceSource)(nil)
 
+var _ session.SessionHostIconUpdater = (*hostServiceSource)(nil)
+var _ session.SessionHostDeviceProfileUpdater = (*hostServiceSource)(nil)
+
 func (s *hostServiceSource) ProxyByID(ctx context.Context, id string) (model.ProxyRecord, error) {
 	if s == nil || s.proxies == nil {
 		return model.ProxyRecord{}, errors.New("proxy service is not ready")
@@ -136,6 +139,13 @@ func (s *hostServiceSource) RememberHostCredential(ctx context.Context, id, cred
 
 func (s *hostServiceSource) SetDetectedHostIcon(ctx context.Context, id string, icon string) error {
 	return host.SetDetectedHostIcon(s.service, ctx, id, icon)
+}
+
+func (s *hostServiceSource) SetDetectedDeviceProfile(ctx context.Context, id string, connectionType string, backspaceMode string, terminalType string) error {
+	if _, ok := s.adhoc.load(id); ok {
+		return nil
+	}
+	return host.SetDetectedDeviceProfile(s.service, ctx, id, connectionType, backspaceMode, terminalType)
 }
 
 type credentialServiceSource struct{ service *credential.CredentialService }

@@ -128,6 +128,15 @@ func (s *managedSession) attach(connection SessionConnection, now time.Time) boo
 	if elevated, ok := connection.(interface{ sftpSudoUser() string }); ok {
 		next.SFTPSudoUser = elevated.sftpSudoUser()
 	}
+	if provider, ok := connection.(interface{ BackspaceMode() string }); ok {
+		next.BackspaceMode = provider.BackspaceMode()
+	}
+	if provider, ok := connection.(interface{ ConnectionType() string }); ok {
+		next.ConnectionType = provider.ConnectionType()
+	}
+	if provider, ok := connection.(interface{ TerminalType() string }); ok {
+		next.TerminalType = provider.TerminalType()
+	}
 	s.connection = connection
 	s.snapshot = next
 	s.readyOnce.Do(func() { close(s.ready) })

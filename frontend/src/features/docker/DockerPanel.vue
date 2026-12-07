@@ -187,6 +187,8 @@ const imageTarget = ref<DockerImage | null>(null)
 const volumeTarget = ref<DockerVolume | null>(null)
 const removing = ref(false)
 
+const removingImageIds = ref<string[]>([])
+
 type DockerPruneMode = 'dangling' | 'unused'
 const pruneMode = ref<DockerPruneMode | ''>('')
 const pruning = ref(false)
@@ -942,6 +944,21 @@ function containerState(id: string): string {
   return containers.value.find((item) => item.id === id)?.state ?? ''
 }
 
+function pendingActionOf(id: string): DockerContainerAction | '' {
+  if (busyId.value !== id) return ''
+  switch (busyAction.value) {
+    case 'start':
+    case 'stop':
+    case 'restart':
+    case 'pause':
+    case 'unpause':
+    case 'remove':
+      return busyAction.value
+    default:
+      return ''
+  }
+}
+
 async function settleContainerState(id: string, action: DockerContainerAction): Promise<void> {
   const expected = ACTION_EXPECTED_STATES[action]
   if (expected.length === 0) return
@@ -1225,32 +1242,37 @@ async function confirmDelete(): Promise<void> {
 }
 
 function requestRemoveImage(image: DockerImage): void {
-  if (removing.value) return
+  if (isImageRemoving(image.id)) return
   imageTarget.value = image
 }
 
-async function confirmRemoveImage(): Promise<void> {
+function isImageRemoving(imageId: string): boolean {
+  return removingImageIds.value.includes(imageId)
+}
+
+function confirmRemoveImage(): void {
   const image = imageTarget.value
-  if (!image || removing.value) return
-  removing.value = true
-  busyId.value = image.id
+  if (!image || isImageRemoving(image.id)) return
+  imageTarget.value = null
+  removingImageIds.value = [...removingImageIds.value, image.id]
+  void runRemoveImage(image)
+}
+
+async function runRemoveImage(image: DockerImage): Promise<void> {
   try {
     await props.gateway.removeImage(props.sessionId, dockerRemoveTarget(image))
-    imageTarget.value = null
     toast.success(t('shell.docker.imageRemoved'))
 
     await loadImages()
     void loadDiskUsage(true)
   } catch (cause) {
     if (isNotEnabled(cause)) {
-      imageTarget.value = null
       showEnableCard()
       return
     }
     toast.error(errorMessage(cause, t('shell.docker.actionFailed')))
   } finally {
-    removing.value = false
-    busyId.value = ''
+    removingImageIds.value = removingImageIds.value.filter((id) => id !== image.id)
   }
 }
 
@@ -1637,6 +1659,7 @@ onBeforeUnmount(() => {
                     :container="container"
                     :busy="busyId === container.id || busyId === group.id"
                     :pending="busyId === container.id || settlingId === container.id"
+                    :pending-action="pendingActionOf(container.id)"
                     @action="(action) => runAction(container, action)"
                     @detail="detailTarget = container"
                     @logs="openLogs(container)"
@@ -1678,6 +1701,7 @@ onBeforeUnmount(() => {
                   :container="container"
                   :busy="busyId === container.id"
                   :pending="busyId === container.id || settlingId === container.id"
+                  :pending-action="pendingActionOf(container.id)"
                   @action="(action) => runAction(container, action)"
                   @detail="detailTarget = container"
                   @logs="openLogs(container)"
@@ -1791,7 +1815,7 @@ onBeforeUnmount(() => {
                 v-for="image in visibleItems(imageGroupKey(group.id), group.items, paginateExpanded(true))"
                 :key="`${image.id}:${image.repository}:${image.tag}`"
                 :image="image"
-                :busy="busyId === image.id"
+                :busy="busyId === image.id || isImageRemoving(image.id)"
                 @detail="imageDetailTarget = image"
                 @remove="requestRemoveImage(image)"
               />

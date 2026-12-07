@@ -23,6 +23,8 @@ const (
 
 	dockerComposeMaxDuration = 20 * time.Minute
 
+	dockerRemoveMaxDuration = 10 * time.Minute
+
 	dockerPruneMaxDuration = 30 * time.Minute
 
 	dockerUnavailableExitCode = 127
@@ -58,6 +60,9 @@ func dockerCommandTimeout(args []string) time.Duration {
 	if isDockerPruneArgs(args) {
 		return dockerPruneMaxDuration
 	}
+	if isDockerRemoveImageArgs(args) {
+		return dockerRemoveMaxDuration
+	}
 
 	if isDockerComposeArgs(args) {
 		return dockerComposeMaxDuration
@@ -67,6 +72,10 @@ func dockerCommandTimeout(args []string) time.Duration {
 
 func isDockerComposeArgs(args []string) bool {
 	return len(args) > 0 && args[0] == "compose"
+}
+
+func isDockerRemoveImageArgs(args []string) bool {
+	return len(args) > 0 && args[0] == "rmi"
 }
 
 func isDockerPruneArgs(args []string) bool {

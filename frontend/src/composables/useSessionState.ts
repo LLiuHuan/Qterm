@@ -298,6 +298,9 @@ export function useSessionState(options: SessionStateOptions) {
       streamState: 'idle',
       error: '',
       sftpSudoUser: opened.session.sftpSudoUser,
+      backspaceMode: opened.session.backspaceMode,
+      connectionType: opened.session.connectionType,
+      terminalType: opened.session.terminalType,
       attachEpoch: opened.session.attachEpoch ?? 0,
     }
     sessions.value.push(session)
@@ -363,6 +366,9 @@ export function useSessionState(options: SessionStateOptions) {
         streamState: 'idle',
         error: '',
         sftpSudoUser: opened.session.sftpSudoUser,
+        backspaceMode: opened.session.backspaceMode,
+        connectionType: opened.session.connectionType,
+        terminalType: opened.session.terminalType,
         attachEpoch: opened.session.attachEpoch ?? 0,
       }
       sessions.value.push(session)
@@ -692,6 +698,8 @@ export function useSessionState(options: SessionStateOptions) {
       tab.state = snapshot.state
       tab.latencyMs = snapshot.latencyMs ?? null
       tab.sftpSudoUser = snapshot.sftpSudoUser
+
+      if (snapshot.backspaceMode) tab.backspaceMode = snapshot.backspaceMode
 
       tab.attachEpoch = snapshot.attachEpoch ?? tab.attachEpoch ?? 0
       if (snapshot.state === 'connected') {

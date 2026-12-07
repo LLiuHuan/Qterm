@@ -32,7 +32,11 @@ type Options struct {
 	Ciphers []string
 	MACs    []string
 
+	ServerVersion string
+
 	ExecCommands map[string]string
+
+	ExecHangs []string
 }
 
 type Server struct {
@@ -41,9 +45,11 @@ type Server struct {
 	listener net.Listener
 	config   *ssh.ServerConfig
 
-	mu       sync.Mutex
-	conns    map[net.Conn]struct{}
-	closed   bool
+	mu     sync.Mutex
+	conns  map[net.Conn]struct{}
+	closed bool
+
+	done     chan struct{}
 	forwards int
 	execs    int
 
@@ -78,6 +84,9 @@ func Start(t *testing.T, options Options) *Server {
 			return nil, nil
 		},
 	}
+	if options.ServerVersion != "" {
+		config.ServerVersion = options.ServerVersion
+	}
 	if len(options.KeyExchanges) > 0 {
 		config.KeyExchanges = append([]string(nil), options.KeyExchanges...)
 	}
@@ -98,6 +107,7 @@ func Start(t *testing.T, options Options) *Server {
 		listener: listener,
 		config:   config,
 		conns:    make(map[net.Conn]struct{}),
+		done:     make(chan struct{}),
 		auths:    auths,
 	}
 	server.wg.Add(1)
@@ -169,6 +179,7 @@ func (s *Server) Close() {
 		return
 	}
 	s.closed = true
+	close(s.done)
 	conns := make([]net.Conn, 0, len(s.conns))
 	for conn := range s.conns {
 		conns = append(conns, conn)
@@ -349,6 +360,11 @@ func (s *Server) handleSession(newChannel ssh.NewChannel) {
 }
 
 func (s *Server) runExec(channel ssh.Channel, command string) {
+	if s.execHangs(command) {
+
+		<-s.done
+		return
+	}
 	status := uint32(0)
 	switch {
 	case s.hasExecOverride(command):
@@ -368,4 +384,13 @@ func (s *Server) runExec(channel ssh.Channel, command string) {
 func (s *Server) hasExecOverride(command string) bool {
 	_, ok := s.options.ExecCommands[command]
 	return ok
+}
+
+func (s *Server) execHangs(command string) bool {
+	for _, hang := range s.options.ExecHangs {
+		if hang == command {
+			return true
+		}
+	}
+	return false
 }

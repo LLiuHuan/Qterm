@@ -99,6 +99,7 @@ import {
 import { selectZmodemUpload, selectZmodemDestination } from '../../services/zmodem-files'
 import { ZmodemManager, type ZmodemDirection, type ZmodemProgress } from '../../services/zmodem'
 import { TrzszManager } from '../../services/trzsz'
+import { detectMissingTrzszCommand } from './trzszHint'
 import alibabaCloudIcon from '../../assets/app-icons/alibaba-cloud.svg'
 import baiduIcon from '../../assets/app-icons/baidu.svg'
 import deeplIcon from '../../assets/app-icons/deepl.svg'
@@ -515,6 +516,22 @@ const CREDENTIAL_OUTPUT_TAIL_LIMIT = 4096
 let credentialOutputTail = ''
 
 let credentialOutputDecoder = new TextDecoder('utf-8')
+
+const TRZSZ_HINT_TAIL_LIMIT = 512
+let trzszHintTail = ''
+let trzszHintShown = false
+
+function resetTrzszHint(): void {
+  trzszHintTail = ''
+  trzszHintShown = false
+}
+
+function checkTrzszHint(): void {
+  if (trzszHintShown) return
+  if (!detectMissingTrzszCommand(trzszHintTail)) return
+  trzszHintShown = true
+  toast.warning(t('shell.terminal.trzszMissing'))
+}
 
 function closeCredentialSuggestion(): void {
   credentialOpen.value = false
@@ -2822,10 +2839,11 @@ function routeTerminalOutput(data: Uint8Array): void {
 }
 
 function zmodemToTerminal(data: Uint8Array): void {
-  credentialOutputTail = (credentialOutputTail + credentialOutputDecoder.decode(data, { stream: true })).slice(
-    -CREDENTIAL_OUTPUT_TAIL_LIMIT,
-  )
+  const decoded = credentialOutputDecoder.decode(data, { stream: true })
+  credentialOutputTail = (credentialOutputTail + decoded).slice(-CREDENTIAL_OUTPUT_TAIL_LIMIT)
+  trzszHintTail = (trzszHintTail + decoded).slice(-TRZSZ_HINT_TAIL_LIMIT)
   queueCredentialPromptCheck()
+  checkTrzszHint()
   const instance = terminal
   if (!instance) return
 
@@ -2928,6 +2946,7 @@ function connectIfReady(): void {
   }
   channel?.close()
   clearCredentialInputState()
+  resetTrzszHint()
 
   closePromptWritten = false
   closingRequested = false

@@ -310,6 +310,11 @@ function rdpTabHost(tab: RdpWorkspaceTab): HostRecord | null {
   return host.icon || host.protocol === 'vnc' ? host : null
 }
 
+function backspaceModeOf(session: { backspaceMode?: string; host?: { backspaceMode?: string } }): 'del' | 'bs' {
+  if (session.backspaceMode === 'bs' || session.backspaceMode === 'del') return session.backspaceMode
+  return session.host?.backspaceMode === 'bs' ? 'bs' : 'del'
+}
+
 function jumpHostsFor(hostId: string | undefined): string[] {
   if (!hostId) return []
   return jumpChainNames(props.hosts ?? [], hostId)
@@ -1567,7 +1572,7 @@ function finishSplitResize(): void {
             :session-id="session.id"
             :host-id="session.hostId"
             :kind="session.kind"
-            :backspace-mode="session.host?.backspaceMode || 'del'"
+            :backspace-mode="backspaceModeOf(session)"
             :jump-hosts="jumpHostsFor(session.hostId)"
             :host-icon="session.host?.icon ?? ''"
             :host-protocol="session.host?.protocol ?? session.kind"

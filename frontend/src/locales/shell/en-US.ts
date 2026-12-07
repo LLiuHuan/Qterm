@@ -590,6 +590,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.docker.terminal': 'Terminal',
   'shell.docker.delete': 'Delete',
   'shell.docker.start': 'Start',
+  'shell.docker.actionPending': 'Working…',
   'shell.docker.stop': 'Stop',
   'shell.docker.restart': 'Restart',
   'shell.docker.pause': 'Pause',
@@ -720,6 +721,7 @@ export const shellUiEn: Record<string, string> = {
   'shell.docker.deleteGroup': 'Delete',
   'shell.docker.containerRemoved': 'Container deleted',
   'shell.docker.imageRemoved': 'Image deleted',
+  'shell.docker.removingImage': 'Deleting…',
   'shell.docker.projectRemoved': 'Project deleted',
   'shell.docker.volumeRemoved': 'Volume deleted',
   'shell.docker.networkRemoved': 'Network deleted',
@@ -1507,7 +1509,11 @@ export const shellUiEn: Record<string, string> = {
   'shell.hostEditor.advanced.descriptionSerial':
     'Serial hosts only need backspace behavior and character encoding; other options do not apply.',
   'shell.hostEditor.connection.type': 'Connection type',
-  'shell.hostEditor.connection.typeHelp': 'Controls whether this host connects as a full server or a network device.',
+  'shell.hostEditor.connection.typeHelp':
+    'Controls whether this host connects as a full server or as a network device. Auto-detect by default.',
+  'shell.hostEditor.connection.typeAuto': 'Auto-detect',
+  'shell.hostEditor.connection.typeAutoHelp':
+    'Detects after connecting whether the remote is a normal server or a network device; falls back to network device when it cannot be determined.',
   'shell.hostEditor.connection.typeStandard': 'Standard server',
   'shell.hostEditor.connection.typeNetwork': 'Network device',
   'shell.hostEditor.connection.typeStandardHelp':
@@ -1567,7 +1573,8 @@ export const shellUiEn: Record<string, string> = {
   'shell.hostEditor.x11.untrusted': 'Untrusted',
   'shell.hostEditor.terminal.backspace': 'Backspace mode',
   'shell.hostEditor.terminal.backspaceHelp':
-    'Controls the byte sent by the backspace key; switch to Ctrl+H when a network device rejects DEL.',
+    'Controls the byte sent by the backspace key. With auto-detect it follows the remote platform: legacy Unix (AIX/Solaris/HP-UX) uses Ctrl+H, everything else uses DEL.',
+  'shell.hostEditor.terminal.backspaceAuto': 'Auto-detect',
   'shell.hostEditor.terminal.backspaceDel': 'DEL (0x7F)',
   'shell.hostEditor.terminal.backspaceBs': 'Ctrl+H (BS)',
   'shell.hostEditor.terminal.encoding': 'Encoding',
@@ -1739,6 +1746,8 @@ export const shellUiEn: Record<string, string> = {
   'shell.terminal.copy': 'Copy',
   'shell.terminal.copyAddress': 'Copy IP',
   'shell.terminal.copyAddressSuccess': 'IP address copied',
+  'shell.terminal.trzszMissing':
+    'The remote host does not have trzsz installed (no trz / tsz command), so trzsz transfers are unavailable. Use the SFTP panel instead, or install trzsz on the remote host and try again.',
   'shell.terminal.actionLinkCopyIpv4': 'IP address copied',
   'shell.terminal.actionLinkCopyHostPort': 'Host and port copied',
   'shell.terminal.actionLinkCopyArchive': 'File name copied',

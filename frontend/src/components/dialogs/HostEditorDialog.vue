@@ -826,9 +826,10 @@ const usernamePlaceholder = computed(() => {
   return t('shell.hostEditor.usernamePlaceholder')
 })
 
-const networkDevice = computed(() => (props.draft.connectionType ?? 'standard') === 'network')
+const networkDevice = computed(() => (props.draft.connectionType ?? 'auto') === 'network')
 
 const connectionTypeOptions = computed(() => [
+  { value: 'auto', label: t('shell.hostEditor.connection.typeAuto') },
   { value: 'standard', label: t('shell.hostEditor.connection.typeStandard') },
   { value: 'network', label: t('shell.hostEditor.connection.typeNetwork') },
 ])
@@ -838,9 +839,10 @@ const terminalTypeOptions = computed(() =>
 )
 
 function updateConnectionType(value: string): void {
-  const next = value === 'network' ? 'network' : 'standard'
-  const previous = props.draft.connectionType ?? 'standard'
+  const next: HostDraft['connectionType'] = value === 'network' || value === 'standard' ? value : 'auto'
+  const previous = props.draft.connectionType ?? 'auto'
   const patch: Partial<HostDraft> = { connectionType: next }
+
   const current = props.draft.terminalType || defaultTerminalTypeFor(previous)
   if (current === defaultTerminalTypeFor(previous)) {
     patch.terminalType = defaultTerminalTypeFor(next)
@@ -854,9 +856,14 @@ const x11TrustOptions = computed(() => [
 ])
 
 const backspaceModeOptions = computed(() => [
+  { value: 'auto', label: t('shell.hostEditor.terminal.backspaceAuto') },
   { value: 'del', label: t('shell.hostEditor.terminal.backspaceDel') },
   { value: 'bs', label: t('shell.hostEditor.terminal.backspaceBs') },
 ])
+
+const serialBackspaceModeOptions = computed(() =>
+  backspaceModeOptions.value.filter((option) => option.value !== 'auto'),
+)
 
 const encodingOptions = computed(() => [
   { value: 'utf-8', label: 'UTF-8' },
@@ -1807,8 +1814,8 @@ function updateAddress(value: unknown): void {
                         <Label>{{ t('shell.hostEditor.terminal.backspace') }}</Label>
                         <small class="text-xs">{{ t('shell.hostEditor.terminal.backspaceHelp') }}</small>
                         <SegmentedTabs
-                          :model-value="props.draft.backspaceMode || 'del'"
-                          :options="backspaceModeOptions"
+                          :model-value="props.draft.backspaceMode === 'bs' ? 'bs' : 'del'"
+                          :options="serialBackspaceModeOptions"
                           :label="t('shell.hostEditor.terminal.backspace')"
                           @update:model-value="
                             (value) => updateDraft({ backspaceMode: value as HostDraft['backspaceMode'] })
@@ -1853,7 +1860,7 @@ function updateAddress(value: unknown): void {
                         <Label>{{ t('shell.hostEditor.connection.type') }}</Label>
                         <small class="text-xs">{{ t('shell.hostEditor.connection.typeHelp') }}</small>
                         <SegmentedTabs
-                          :model-value="props.draft.connectionType || 'standard'"
+                          :model-value="props.draft.connectionType || 'auto'"
                           :options="connectionTypeOptions"
                           :label="t('shell.hostEditor.connection.type')"
                           @update:model-value="updateConnectionType"
@@ -1861,7 +1868,9 @@ function updateAddress(value: unknown): void {
                         <small class="mt-1 text-xs text-qt-muted">{{
                           props.draft.connectionType === 'network'
                             ? t('shell.hostEditor.connection.typeNetworkHelp')
-                            : t('shell.hostEditor.connection.typeStandardHelp')
+                            : props.draft.connectionType === 'standard'
+                              ? t('shell.hostEditor.connection.typeStandardHelp')
+                              : t('shell.hostEditor.connection.typeAutoHelp')
                         }}</small>
                       </div>
                       <div class="form-field mt-3 min-w-0 grid gap-[6px] text-qt-muted">

@@ -602,6 +602,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.docker.terminal': 'Terminal',
   'shell.docker.delete': 'Supprimer',
   'shell.docker.start': 'Démarrer',
+  'shell.docker.actionPending': 'Traitement…',
   'shell.docker.stop': 'Arrêter',
   'shell.docker.restart': 'Redémarrer',
   'shell.docker.pause': 'Suspendre',
@@ -735,6 +736,7 @@ export const shellUiFr: Record<string, string> = {
   'shell.docker.deleteGroup': 'Supprimer',
   'shell.docker.containerRemoved': 'Conteneur supprimé',
   'shell.docker.imageRemoved': 'Image supprimée',
+  'shell.docker.removingImage': 'Suppression…',
   'shell.docker.projectRemoved': 'Projet supprimé',
   'shell.docker.volumeRemoved': 'Volume supprimé',
   'shell.docker.networkRemoved': 'Réseau supprimé',
@@ -1542,7 +1544,10 @@ export const shellUiFr: Record<string, string> = {
     'Un hôte série ne garde que le comportement de la touche retour et l’encodage ; les autres options ne s’appliquent pas.',
   'shell.hostEditor.connection.type': 'Type de connexion',
   'shell.hostEditor.connection.typeHelp':
-    'Détermine si cet hôte se connecte comme un serveur complet ou comme un équipement réseau.',
+    'Détermine si cet hôte se connecte comme serveur complet ou comme équipement réseau. Détection automatique par défaut.',
+  'shell.hostEditor.connection.typeAuto': 'Détection automatique',
+  'shell.hostEditor.connection.typeAutoHelp':
+    "Détecté après connexion : serveur classique ou équipement réseau ; en cas de doute, l'équipement réseau est retenu.",
   'shell.hostEditor.connection.typeStandard': 'Serveur standard',
   'shell.hostEditor.connection.typeNetwork': 'Équipement réseau',
   'shell.hostEditor.connection.typeStandardHelp':
@@ -1604,7 +1609,8 @@ export const shellUiFr: Record<string, string> = {
   'shell.hostEditor.x11.untrusted': 'Non fiable',
   'shell.hostEditor.terminal.backspace': 'Mode retour arrière',
   'shell.hostEditor.terminal.backspaceHelp':
-    'Contrôle l’octet envoyé par la touche retour arrière ; passez à Ctrl+H si un équipement réseau refuse DEL.',
+    "Contrôle l'octet envoyé par la touche retour arrière. En détection automatique, il suit la plateforme distante : Unix ancien (AIX/Solaris/HP-UX) utilise Ctrl+H, sinon DEL.",
+  'shell.hostEditor.terminal.backspaceAuto': 'Détection automatique',
   'shell.hostEditor.terminal.backspaceDel': 'DEL (0x7F)',
   'shell.hostEditor.terminal.backspaceBs': 'Ctrl+H (BS)',
   'shell.hostEditor.terminal.encoding': 'Encodage',
@@ -1780,6 +1786,8 @@ export const shellUiFr: Record<string, string> = {
   'shell.terminal.copy': 'Copier',
   'shell.terminal.copyAddress': 'Copier l’IP',
   'shell.terminal.copyAddressSuccess': 'Adresse IP copiée',
+  'shell.terminal.trzszMissing':
+    'L’hôte distant n’a pas trzsz installé (commandes trz / tsz introuvables), les transferts trzsz sont donc indisponibles. Utilisez le panneau SFTP ou installez trzsz sur l’hôte distant puis réessayez.',
   'shell.terminal.actionLinkCopyIpv4': 'Adresse IP copiée',
   'shell.terminal.actionLinkCopyHostPort': 'Hôte et port copiés',
   'shell.terminal.actionLinkCopyArchive': 'Nom du fichier copié',

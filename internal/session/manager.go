@@ -366,6 +366,34 @@ func (m *SessionManager) X11Warning(ctx context.Context, id string) string {
 	return ""
 }
 
+func (m *SessionManager) TerminalTypeWarning(ctx context.Context, id string) string {
+	worker, err := m.lookup(ctx, id)
+	if err != nil {
+		return ""
+	}
+	worker.mu.RLock()
+	connection := worker.connection
+	worker.mu.RUnlock()
+	if provider, ok := connection.(interface{ TerminalTypeWarning() string }); ok {
+		return provider.TerminalTypeWarning()
+	}
+	return ""
+}
+
+func (m *SessionManager) DeviceProfileWarning(ctx context.Context, id string) string {
+	worker, err := m.lookup(ctx, id)
+	if err != nil {
+		return ""
+	}
+	worker.mu.RLock()
+	connection := worker.connection
+	worker.mu.RUnlock()
+	if provider, ok := connection.(interface{ DeviceProfileWarning() string }); ok {
+		return provider.DeviceProfileWarning()
+	}
+	return ""
+}
+
 func (m *SessionManager) ActiveCount() int {
 	if m == nil {
 		return 0

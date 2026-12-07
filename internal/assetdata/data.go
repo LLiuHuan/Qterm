@@ -50,14 +50,14 @@ func (h *Host) UnmarshalJSON(data []byte) error {
 		VncWsPath:           "/",
 		VncAllowInsecureTLS: false,
 
-		BackspaceMode:         "del",
+		BackspaceMode:         "auto",
 		Encoding:              "utf-8",
 		ConnectTimeoutSeconds: 15,
 		X11Trusted:            true,
 		RdpDisplayMode:        "fit",
 		RdpWidth:              1280,
 		RdpHeight:             800,
-		ConnectionType:        "standard",
+		ConnectionType:        "auto",
 
 		VncRfbPasswordMode: model.VncRfbPasswordAuto,
 
@@ -202,6 +202,7 @@ func (s *Snapshot) Validate() error {
 			Username: h.Username, CredentialID: h.CredentialID, Notes: h.Notes,
 			Password:     string(h.Password),
 			SSHKeepAlive: &keepAlive, LatencyDetection: &latency, AutoDetectOSIcon: &autoIcon,
+
 			DirectoryFollow: h.DirectoryFollow,
 
 			SFTPShowHiddenFiles:    &showHidden,
