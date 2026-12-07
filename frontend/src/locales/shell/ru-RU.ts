@@ -2189,12 +2189,18 @@ export const shellUiRu: Record<string, string> = {
     'Ослабить или ограничить алгоритмы согласования для старых устройств либо пропустить первый участок через локальную команду. По умолчанию используется встроенный список.',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': 'Алгоритмы ключей хоста',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    'Оставьте пустым, чтобы использовать список по умолчанию; если заполнить, он **полностью заменяет** значения по умолчанию — будут предложены только перечисленные алгоритмы.',
+    'Оставьте пустым, чтобы использовать список по умолчанию; если заполнить, он «полностью заменяет» значения по умолчанию — будут предложены только перечисленные алгоритмы.',
   'shell.hostEditor.sshHandshake.keyExchanges': 'Алгоритмы обмена ключами',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     'Оставьте пустым, чтобы использовать список по умолчанию; заполняйте только если старое устройство требует, например, group1-sha1.',
+  'shell.hostEditor.sshHandshake.ciphers': 'Симметричные шифры',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    'Оставьте пустым, чтобы использовать список по умолчанию; заполняйте только если старое устройство требует, например, 3des-cbc.',
+  'shell.hostEditor.sshHandshake.macs': 'Алгоритмы MAC',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    'Оставьте пустым, чтобы использовать список по умолчанию; заполняйте только если старое устройство требует, например, hmac-sha1-96.',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    'Алгоритмы с пометкой «устаревший» имеют известные слабости. Используйте их только если удалённое устройство не поддерживает ничего лучше.',
+    'Алгоритмы с пометкой «устаревший» имеют известные уязвимости. Используйте их только если удалённое устройство не поддерживает ничего лучше.',
   'shell.hostEditor.sshHandshake.addAlgorithm': 'Добавить алгоритм…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': 'По умолчанию',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2205,7 +2211,7 @@ export const shellUiRu: Record<string, string> = {
     'Если нужно просто пройти через другой сохранённый SSH-хост, используйте «Промежуточный хост». ProxyCommand нужен для каналов, которые SSH не выражает: AWS SSM, Kubernetes, Cloudflare Tunnel.',
   'shell.hostEditor.sshHandshake.deprecatedTag': 'устаревший',
   'shell.hostEditor.sshHandshake.defaultGroup': 'Включены по умолчанию',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Устаревшие (известные слабости)',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Устаревшие (известные уязвимости)',
   'shell.hostEditor.sshHandshake.usingDefaults': 'Используется встроенный список по умолчанию',
   'shell.hostEditor.sshHandshake.removeAlgorithm': 'Удалить {name}',
   'shell.otp.search': 'Поиск сервиса или аккаунта',

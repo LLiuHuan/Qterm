@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component, HTMLAttributes } from 'vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Check, ChevronDown } from '@lucide/vue'
 import {
   Combobox,
@@ -59,6 +59,8 @@ const props = withDefaults(
 
     menuWidth?: 'trigger' | 'auto'
 
+    keepOpenOnSelect?: boolean
+
     menuClass?: HTMLAttributes['class']
     class?: HTMLAttributes['class']
   }>(),
@@ -78,6 +80,7 @@ const props = withDefaults(
     class: undefined,
     align: 'start',
     openOnFocus: false,
+    keepOpenOnSelect: false,
   },
 )
 
@@ -97,6 +100,46 @@ const focused = ref(false)
 
 const menuOpen = ref(false)
 
+const internalOpen = ref(false)
+
+const keepOpenReopening = ref(false)
+const openValue = computed<boolean | undefined>(() => {
+  if (props.open !== undefined) return props.open
+  return props.keepOpenOnSelect ? internalOpen.value : undefined
+})
+
+function onSelectValue(value: string | number): void {
+  emit('update:modelValue', value)
+  if (!props.keepOpenOnSelect) return
+  keepOpenReopening.value = true
+
+  const keepSearch = searchModel.value
+  void nextTick(() => {
+    internalOpen.value = true
+    focusSurface()
+
+    void nextTick(() => {
+      if (keepSearch !== '') {
+        setSearchText(keepSearch)
+
+        void nextTick(() => replaySearchInput(keepSearch))
+      }
+      focusSurface()
+      keepOpenReopening.value = false
+    })
+  })
+}
+
+function onOpenChange(value: boolean): void {
+  menuOpen.value = value
+  if (props.keepOpenOnSelect) {
+    internalOpen.value = value
+
+    if (!value) return
+  }
+  emit('update:open', value)
+}
+
 const selectedLabel = computed(() => {
   const value = props.modelValue
   if (value === null || value === undefined || value === '') return ''
@@ -107,6 +150,13 @@ const selectedLabel = computed(() => {
 function setSearchText(text: string): void {
   if (internalSearch.value !== text) internalSearch.value = text
   emit('update:search', '')
+}
+
+function replaySearchInput(text: string): void {
+  const input = surface.value?.querySelector('input')
+  if (!input) return
+  if (input.value !== text) input.value = text
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 function surfaceHasFocus(): boolean {
@@ -166,6 +216,8 @@ watch(focused, (value) => {
 watch(
   [() => props.modelValue, () => menuOpen.value],
   ([, open]) => {
+    if (props.keepOpenOnSelect && keepOpenReopening.value) return
+
     if (focused.value && !open && !surfaceHasFocus()) {
       focused.value = false
       return
@@ -191,20 +243,15 @@ setSearchText(selectedLabel.value)
   <Combobox
     class="flex-1"
     :model-value="props.modelValue ?? undefined"
-    :open="props.open"
+    :open="openValue"
     :disabled="props.disabled"
     :ignore-filter="props.filter === false"
     :open-on-click="true"
     :open-on-focus="props.openOnFocus"
     :reset-search-term-on-blur="false"
     :reset-search-term-on-select="false"
-    @update:model-value="(value) => emit('update:modelValue', value as string | number)"
-    @update:open="
-      (value) => {
-        menuOpen = value
-        emit('update:open', value)
-      }
-    "
+    @update:model-value="(value) => onSelectValue(value as string | number)"
+    @update:open="onOpenChange"
   >
     <ComboboxAnchor as-child>
       <div

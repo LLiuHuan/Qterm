@@ -2064,12 +2064,18 @@ export const shellUiZhHant: Record<string, string> = {
     '為老舊設備或特殊網路放開/收緊協商演算法，或用本機指令建立第一段連線。預設沿用程式內建設定。',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': '主機金鑰演算法',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    '留空表示使用預設清單；一旦填寫就**整體驗換**預設清單，只保留這裡列出的演算法。',
+    '留空表示使用預設清單；一旦填寫就「整體取代」預設清單，只保留這裡列出的演算法。',
   'shell.hostEditor.sshHandshake.keyExchanges': '金鑰交換演算法',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     '留空表示使用預設清單；只有老舊設備要求 group1-sha1 這類演算法時才需要填寫。',
+  'shell.hostEditor.sshHandshake.ciphers': '對稱加密演算法',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    '留空表示使用預設清單；只有老舊設備要求 3des-cbc 這類演算法時才需要填寫。',
+  'shell.hostEditor.sshHandshake.macs': '訊息認證演算法',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    '留空表示使用預設清單；只有老舊設備要求 hmac-sha1-96 這類演算法時才需要填寫。',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    '標有「已廢棄」的演算法有已知弱點，僅在對方設備不支援更好的演算法時使用。',
+    '標有「已廢棄」的演算法有已知漏洞，僅在對方設備不支援更好的演算法時使用。',
   'shell.hostEditor.sshHandshake.addAlgorithm': '新增演算法…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': '恢復預設',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2080,7 +2086,7 @@ export const shellUiZhHant: Record<string, string> = {
     '若只是要經過另一台已儲存的 SSH 主機，用「跳板」更合適；ProxyCommand 適合 AWS SSM、Kubernetes、Cloudflare Tunnel 這類無法用 SSH 協定表達的通道。',
   'shell.hostEditor.sshHandshake.deprecatedTag': '已廢棄',
   'shell.hostEditor.sshHandshake.defaultGroup': '預設可用',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': '已廢棄（有已知弱點）',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': '已廢棄（有已知漏洞）',
   'shell.hostEditor.sshHandshake.usingDefaults': '目前使用程式內建的預設演算法清單',
   'shell.hostEditor.sshHandshake.removeAlgorithm': '移除 {name}',
   'shell.otp.search': '搜尋發行商或帳號',

@@ -447,6 +447,8 @@ func (c *Connector) Connect(
 
 		HostKeyAlgorithms: host.SSHHostKeyAlgorithms,
 		KeyExchanges:      host.SSHKeyExchanges,
+		Ciphers:           host.SSHCiphers,
+		MACs:              host.SSHMACs,
 	}
 	hopInfo := &hopState{}
 
@@ -793,6 +795,8 @@ func (c *Connector) installAuxiliaryProvisioner(
 
 		HostKeyAlgorithms: host.SSHHostKeyAlgorithms,
 		KeyExchanges:      host.SSHKeyExchanges,
+		Ciphers:           host.SSHCiphers,
+		MACs:              host.SSHMACs,
 	})
 	hostID := host.ID
 	hostPassword := host.PasswordConfigured

@@ -29,6 +29,8 @@ func (s *Service) SetPreference(ctx context.Context, key, value string) error {
 		return publicError(err)
 	}
 	if key == "qterm.settings.v1" {
+
+		applySSHAlgorithmCompatibility(value)
 		var settings struct {
 			SessionHistoryLimit     int    `json:"sessionHistoryLimit"`
 			SFTPAutoFollow          *bool  `json:"sftpAutoDirectoryFollow"`

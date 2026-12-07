@@ -149,6 +149,10 @@ export interface HostDraft {
 
   sshKeyExchanges?: string[]
 
+  sshCiphers?: string[]
+
+  sshMacs?: string[]
+
   sshProxyCommand?: string
 
   password?: string
@@ -303,6 +307,8 @@ class MemoryHostGateway implements HostGateway {
 
       sshHostKeyAlgorithms: input.sshHostKeyAlgorithms ?? [],
       sshKeyExchanges: input.sshKeyExchanges ?? [],
+      sshCiphers: input.sshCiphers ?? [],
+      sshMacs: input.sshMacs ?? [],
       sshProxyCommand: input.sshProxyCommand ?? '',
       passwordSource: input.passwordSource ?? (input.password ? 'saved' : 'none'),
     }
@@ -399,6 +405,8 @@ class MemoryHostGateway implements HostGateway {
 
       sshHostKeyAlgorithms: input.sshHostKeyAlgorithms ?? this.hosts[index].sshHostKeyAlgorithms ?? [],
       sshKeyExchanges: input.sshKeyExchanges ?? this.hosts[index].sshKeyExchanges ?? [],
+      sshCiphers: input.sshCiphers ?? this.hosts[index].sshCiphers ?? [],
+      sshMacs: input.sshMacs ?? this.hosts[index].sshMacs ?? [],
       sshProxyCommand: input.sshProxyCommand ?? this.hosts[index].sshProxyCommand ?? '',
       passwordSource: input.passwordSource ?? this.hosts[index].passwordSource ?? 'none',
     }
@@ -637,6 +645,8 @@ function toRecord(host: HostRecord): HostRecord {
 
     sshHostKeyAlgorithms: host.sshHostKeyAlgorithms ?? [],
     sshKeyExchanges: host.sshKeyExchanges ?? [],
+    sshCiphers: host.sshCiphers ?? [],
+    sshMacs: host.sshMacs ?? [],
     sshProxyCommand: host.sshProxyCommand || '',
     tags: host.tags ?? [],
     passwordSource: host.passwordSource || (host.passwordConfigured ? 'saved' : 'none'),
@@ -693,6 +703,8 @@ class WailsHostGateway implements HostGateway {
 
       sshHostKeyAlgorithms: input.sshHostKeyAlgorithms ?? [],
       sshKeyExchanges: input.sshKeyExchanges ?? [],
+      sshCiphers: input.sshCiphers ?? [],
+      sshMacs: input.sshMacs ?? [],
       sshProxyCommand: input.sshProxyCommand ?? '',
     } as Parameters<typeof CreateHost>[0]
 
@@ -732,6 +744,8 @@ class WailsHostGateway implements HostGateway {
 
       sshHostKeyAlgorithms: input.sshHostKeyAlgorithms ?? [],
       sshKeyExchanges: input.sshKeyExchanges ?? [],
+      sshCiphers: input.sshCiphers ?? [],
+      sshMacs: input.sshMacs ?? [],
       sshProxyCommand: input.sshProxyCommand ?? '',
     } as Parameters<typeof UpdateHost>[1]
     return toRecord((await UpdateHost(id, payload)) as HostRecord)

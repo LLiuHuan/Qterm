@@ -66,6 +66,8 @@ const props = withDefaults(
 
     restoreOpenSessions?: boolean
 
+    sshLegacyAlgorithms?: boolean
+
     quitConfirm?: boolean
 
     settingsInWindow?: boolean
@@ -110,6 +112,7 @@ const emit = defineEmits<{
   'update:closeToTray': [value: boolean]
   'update:singleInstance': [value: boolean]
   'update:restoreOpenSessions': [value: boolean]
+  'update:sshLegacyAlgorithms': [value: boolean]
   'update:quitConfirm': [value: boolean]
   'update:settingsInWindow': [value: boolean]
   'update:windowRememberPosition': [value: boolean]
@@ -382,6 +385,25 @@ function updateDragFolderUploadMode(value: string): void {
         <QtermSwitch
           :model-value="props.windowRememberPosition"
           @update:model-value="emit('update:windowRememberPosition', $event)"
+        />
+      </QtermSettingsRow>
+    </div>
+
+    <QtermSettingsSectionHeader
+      class="mt-2"
+      :label="t('application.compat.title')"
+      :description="t('application.compat.description')"
+    />
+    <div
+      class="settings-card border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+    >
+      <QtermSettingsRow
+        :label="t('application.compat.sshAlgorithms')"
+        :description="t('application.compat.sshAlgorithmsHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.sshLegacyAlgorithms ?? true"
+          @update:model-value="emit('update:sshLegacyAlgorithms', $event)"
         />
       </QtermSettingsRow>
     </div>

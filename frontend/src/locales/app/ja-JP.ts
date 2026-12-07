@@ -143,6 +143,11 @@ export const appJa: Record<string, string> = {
   'application.window.restoreOpenSessions': '起動時にセッションを復元',
   'application.window.restoreOpenSessionsHelp':
     '前回開いていたセッションタブを記憶し、次回起動時に同じホストへ再接続します（一時接続とローカルシェルは復元しません）。',
+  'application.compat.title': '互換性',
+  'application.compat.description': '古い機器や旧システムに接続できないときは、まずここのスイッチを確認してください。',
+  'application.compat.sshAlgorithms': '旧式デバイス向けアルゴリズム',
+  'application.compat.sshAlgorithmsHelp':
+    '古い機器で接続できないときにまず確認してください。有効にすると非推奨アルゴリズム（弱い鍵交換、3des-cbc/arcfour、ssh-dss など）をネゴシエーションに加えます。代わりに弱いアルゴリズムへ降格される可能性があります。セキュリティ要件が高い場合は無効にするか、ホストごとのホワイトリストで絞り込んでください。',
   'application.window.closeToTray': '閉じるときにトレイへ最小化',
   'application.window.closeToTrayHelp':
     'メインウィンドウを閉じてもメニューバーのトレイで動作を続けます。トレイアイコンをクリックすると復元します。',

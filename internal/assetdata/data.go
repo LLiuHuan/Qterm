@@ -230,6 +230,8 @@ func (s *Snapshot) Validate() error {
 
 			SSHHostKeyAlgorithms: h.SSHHostKeyAlgorithms,
 			SSHKeyExchanges:      h.SSHKeyExchanges,
+			SSHCiphers:           h.SSHCiphers,
+			SSHMACs:              h.SSHMACs,
 			SSHProxyCommand:      h.SSHProxyCommand,
 		}
 		if h.ConnectTimeoutSeconds != 0 {

@@ -147,6 +147,8 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
 
       sshHostKeyAlgorithms: [],
       sshKeyExchanges: [],
+      sshCiphers: [],
+      sshMacs: [],
       sshProxyCommand: '',
     }
   }
@@ -330,6 +332,8 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
     }
     const sshHostKeyAlgorithms = connectionVisible ? normalizeAlgorithms(snapshot.sshHostKeyAlgorithms) : []
     const sshKeyExchanges = connectionVisible ? normalizeAlgorithms(snapshot.sshKeyExchanges) : []
+    const sshCiphers = connectionVisible ? normalizeAlgorithms(snapshot.sshCiphers) : []
+    const sshMacs = connectionVisible ? normalizeAlgorithms(snapshot.sshMacs) : []
     const sshProxyCommand = connectionVisible ? (snapshot.sshProxyCommand ?? '').trim() : ''
 
     if (sshProxyCommand && (proxyId !== '' || proxyMode !== 'none')) {
@@ -403,6 +407,8 @@ export function useHostEditor({ hostGateway, sessionGateway, credentials, onSave
         clearProxyPassword: proxyMode === 'none' ? true : snapshot.clearProxyPassword === true,
         sshHostKeyAlgorithms,
         sshKeyExchanges,
+        sshCiphers,
+        sshMacs,
         sshProxyCommand,
         sftpSudoEnabled,
         sftpSudoUser,

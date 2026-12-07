@@ -122,6 +122,11 @@ export const appZh: Record<string, string> = {
   'application.window.restoreOpenSessions': '启动时恢复上次的会话',
   'application.window.restoreOpenSessionsHelp':
     '记住最近一次打开的会话标签，下次启动时按同一批主机重新连接（临时连接与本地终端不恢复）。',
+  'application.compat.title': '兼容性',
+  'application.compat.description': '连不上老设备或旧系统时，先看这里的开关。',
+  'application.compat.sshAlgorithms': '兼容旧设备算法',
+  'application.compat.sshAlgorithmsHelp':
+    '连不上老设备时先看这里。开启后会在协商里加入已废弃的算法（弱密钥交换、3des-cbc/arcfour、ssh-dss 等），代价是连接可能被降级到较弱的算法；安全要求高的环境可关闭，或给具体主机配置握手算法白名单收紧。',
   'application.window.closeToTray': '关闭时最小化到托盘',
   'application.window.closeToTrayHelp': '关闭主窗口时不退出应用，而是隐藏到菜单栏托盘；点击托盘图标可恢复窗口。',
   'application.window.globalShortcut.label': '全局热键',

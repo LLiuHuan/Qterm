@@ -198,6 +198,19 @@ var hostKeyAlgorithms = []string{
 	ssh.KeyAlgoRSA,
 }
 
+var keyExchanges = []string{
+	ssh.KeyExchangeMLKEM768X25519,
+	ssh.KeyExchangeCurve25519,
+	"curve25519-sha256@libssh.org",
+	ssh.KeyExchangeECDHP256,
+	ssh.KeyExchangeECDHP384,
+	ssh.KeyExchangeECDHP521,
+	ssh.KeyExchangeDH14SHA256,
+	ssh.KeyExchangeDH16SHA512,
+	ssh.KeyExchangeDHGEXSHA256,
+	ssh.InsecureKeyExchangeDH14SHA1,
+}
+
 func handshakeAlgorithms(candidates, fallback []string) []string {
 	if len(candidates) == 0 {
 		return append([]string(nil), fallback...)
@@ -329,15 +342,22 @@ func (c *Connector) connectOverMethods(
 		Auth:            filteredAuth,
 		HostKeyCallback: c.hostKey,
 
-		HostKeyAlgorithms: handshakeAlgorithms(target.HostKeyAlgorithms, hostKeyAlgorithms),
+		HostKeyAlgorithms: effectiveHostKeyAlgorithms(target.HostKeyAlgorithms),
 	}
 
-	if len(target.KeyExchanges) > 0 {
-		config.KeyExchanges = append([]string(nil), target.KeyExchanges...)
+	config.KeyExchanges = effectiveKeyExchanges(target.KeyExchanges)
+
+	if ciphers := effectiveCiphers(target.Ciphers); ciphers != nil {
+		config.Ciphers = ciphers
+	}
+	if macs := effectiveMACs(target.MACs); macs != nil {
+		config.MACs = macs
 	}
 
 	type dialGuardReleaser interface{ ReleaseDialGuard() }
-	clientConn, channels, requests, err := ssh.NewClientConn(netConn, address, config)
+
+	capture := newKexCaptureConn(netConn)
+	clientConn, channels, requests, err := ssh.NewClientConn(capture, address, config)
 	if !stopCancellation() {
 		if contextErr := connectCtx.Err(); contextErr != nil {
 			authStep.Failed(connectFailureDetail(connectCtx, contextErr))
@@ -345,9 +365,17 @@ func (c *Connector) connectOverMethods(
 		}
 	}
 	if err != nil {
-		authStep.Failed(connectFailureDetail(connectCtx, err))
+		detail := connectFailureDetail(connectCtx, err)
+		if mismatch := describeKexMismatch(config.KeyExchanges, serverKexAlgorithms(capture.captured())); mismatch != "" {
+
+			detail = mismatch
+			err = &kexMismatchError{mismatch: mismatch, original: err}
+		}
+		authStep.Failed(detail)
+		capture.stop()
 		return nil, connectError(connectCtx, StageHandshake, err)
 	}
+	capture.stop()
 	if releaser, ok := netConn.(dialGuardReleaser); ok {
 		releaser.ReleaseDialGuard()
 	}

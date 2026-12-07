@@ -123,6 +123,11 @@ export const appZhHant: Record<string, string> = {
   'application.window.restoreOpenSessions': '啟動時還原上次的會話',
   'application.window.restoreOpenSessionsHelp':
     '記住最近一次開啟的會話標籤，下次啟動時依同一批主機重新連線（臨時連線與本機終端不還原）。',
+  'application.compat.title': '相容性',
+  'application.compat.description': '連不上舊裝置或舊系統時，先看這裡的開關。',
+  'application.compat.sshAlgorithms': '相容舊裝置演算法',
+  'application.compat.sshAlgorithmsHelp':
+    '連不上舊裝置時先看這裡。開啟後會在協商中加入已廢棄的演算法（弱金鑰交換、3des-cbc/arcfour、ssh-dss 等），代價是連線可能被降級到較弱的演算法；安全要求高的環境可關閉，或給具體主機設定握手演算法白名單收緊。',
   'application.window.closeToTray': '關閉時最小化到系統匣',
   'application.window.closeToTrayHelp':
     '關閉主視窗時不結束應用程式，而是隱藏到選單列系統匣；按一下系統匣圖示可恢復視窗。',

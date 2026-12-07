@@ -179,6 +179,8 @@ type HostInput struct {
 
 	SSHHostKeyAlgorithms []string `json:"sshHostKeyAlgorithms,omitempty"`
 	SSHKeyExchanges      []string `json:"sshKeyExchanges,omitempty"`
+	SSHCiphers           []string `json:"sshCiphers,omitempty"`
+	SSHMACs              []string `json:"sshMacs,omitempty"`
 
 	SSHProxyCommand string `json:"sshProxyCommand,omitempty"`
 }
@@ -287,6 +289,8 @@ type Host struct {
 
 	SSHHostKeyAlgorithms []string `json:"sshHostKeyAlgorithms,omitempty"`
 	SSHKeyExchanges      []string `json:"sshKeyExchanges,omitempty"`
+	SSHCiphers           []string `json:"sshCiphers,omitempty"`
+	SSHMACs              []string `json:"sshMacs,omitempty"`
 	SSHProxyCommand      string   `json:"sshProxyCommand,omitempty"`
 }
 
@@ -729,6 +733,14 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 	if err != nil {
 		return Host{}, err
 	}
+	ciphers, err := NormalizeSSHCiphers("sshCiphers", input.SSHCiphers)
+	if err != nil {
+		return Host{}, err
+	}
+	macs, err := NormalizeSSHMACs("sshMacs", input.SSHMACs)
+	if err != nil {
+		return Host{}, err
+	}
 	proxyCommand, err := NormalizeSSHProxyCommand(input.SSHProxyCommand)
 	if err != nil {
 		return Host{}, err
@@ -739,6 +751,8 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 	}
 	input.SSHHostKeyAlgorithms = hostKeyAlgorithms
 	input.SSHKeyExchanges = keyExchanges
+	input.SSHCiphers = ciphers
+	input.SSHMACs = macs
 	input.SSHProxyCommand = proxyCommand
 
 	if input.X11Forwarding == nil {
@@ -1159,6 +1173,8 @@ func NewHost(id string, input HostInput, now time.Time) (Host, error) {
 
 		SSHHostKeyAlgorithms: input.SSHHostKeyAlgorithms,
 		SSHKeyExchanges:      input.SSHKeyExchanges,
+		SSHCiphers:           input.SSHCiphers,
+		SSHMACs:              input.SSHMACs,
 		SSHProxyCommand:      input.SSHProxyCommand,
 		CreatedAt:            now,
 		UpdatedAt:            now,

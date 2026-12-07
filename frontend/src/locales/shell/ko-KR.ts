@@ -2144,10 +2144,16 @@ export const shellUiKo: Record<string, string> = {
     '구형 장비를 위해 협상 알고리즘을 완화하거나 제한하고, 로컬 명령으로 첫 구간을 터널링합니다. 기본값은 내장 목록을 따릅니다.',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': '호스트 키 알고리즘',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    '비워 두면 기본 목록을 사용합니다. 입력하면 기본 목록을 **전체 교체**하여 여기 나열한 알고리즘만 사용합니다.',
+    '비워 두면 기본 목록을 사용합니다. 입력하면 기본 목록을 “전체 교체”하여 여기 나열한 알고리즘만 사용합니다.',
   'shell.hostEditor.sshHandshake.keyExchanges': '키 교환 알고리즘',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     '비워 두면 기본 목록을 사용합니다. group1-sha1 같은 알고리즘을 요구하는 구형 장비에서만 입력하세요.',
+  'shell.hostEditor.sshHandshake.ciphers': '대칭 암호화',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    '비워 두면 기본 목록을 사용합니다. 3des-cbc 같은 알고리즘을 요구하는 구형 장비에서만 입력하세요.',
+  'shell.hostEditor.sshHandshake.macs': '메시지 인증 알고리즘',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    '비워 두면 기본 목록을 사용합니다. hmac-sha1-96 같은 알고리즘을 요구하는 구형 장비에서만 입력하세요.',
   'shell.hostEditor.sshHandshake.deprecatedHint':
     '"사용 중단"으로 표시된 알고리즘은 알려진 취약점이 있습니다. 상대 장비가 더 나은 방식을 지원하지 않을 때만 사용하세요.',
   'shell.hostEditor.sshHandshake.addAlgorithm': '알고리즘 추가…',

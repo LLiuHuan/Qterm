@@ -486,6 +486,8 @@ export interface Host {
 
   sshHostKeyAlgorithms?: string[] | null
   sshKeyExchanges?: string[] | null
+  sshCiphers?: string[] | null
+  sshMacs?: string[] | null
   sshProxyCommand?: string
 }
 
@@ -609,6 +611,8 @@ export interface HostInput {
 
   sshHostKeyAlgorithms?: string[] | null
   sshKeyExchanges?: string[] | null
+  sshCiphers?: string[] | null
+  sshMacs?: string[] | null
 
   sshProxyCommand?: string
 }
@@ -1018,6 +1022,8 @@ export interface RouteDraftInput {
 
   sshHostKeyAlgorithms?: string[] | null
   sshKeyExchanges?: string[] | null
+  sshCiphers?: string[] | null
+  sshMacs?: string[] | null
   sshProxyCommand?: string
 
   kind?: string
@@ -1101,6 +1107,14 @@ export interface SSHHandshakeAlgorithms {
   keyExchanges: string[] | null
 
   deprecatedKeyExchanges: string[] | null
+
+  ciphers: string[] | null
+
+  deprecatedCiphers: string[] | null
+
+  macs: string[] | null
+
+  deprecatedMacs: string[] | null
 }
 
 export interface ServiceDetail {

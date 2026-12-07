@@ -362,6 +362,7 @@ const {
   globalShortcutError,
   singleInstance,
   restoreOpenSessions,
+  sshLegacyAlgorithms,
   quitConfirm,
   settingsInWindow,
   windowRememberPosition,
@@ -3246,6 +3247,7 @@ onBeforeUnmount(() => {
       :global-shortcut-error="globalShortcutError"
       :single-instance="singleInstance"
       :restore-open-sessions="restoreOpenSessions"
+      :ssh-legacy-algorithms="sshLegacyAlgorithms"
       :quit-confirm="quitConfirm"
       :settings-in-window="settingsInWindow"
       @update:settings-in-window="setAppSetting('settingsInWindow', $event)"
@@ -3355,6 +3357,7 @@ onBeforeUnmount(() => {
       @update:global-shortcut="setAppSetting('globalShortcut', $event)"
       @update:single-instance="setAppSetting('singleInstance', $event)"
       @update:restore-open-sessions="setAppSetting('restoreOpenSessions', $event)"
+      @update:ssh-legacy-algorithms="setAppSetting('sshLegacyAlgorithms', $event)"
       @update:quit-confirm="setAppSetting('quitConfirm', $event)"
       @update:window-remember-position="setAppSetting('windowRememberPosition', $event)"
       @update:keyword-highlight-enabled="setKeywordHighlightEnabled"

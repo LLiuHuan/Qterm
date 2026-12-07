@@ -112,6 +112,7 @@ function remove(name: string): void {
         :aria-label="props.label"
         :disabled="props.disabled || groups.length === 0"
         menu-width="auto"
+        keep-open-on-select
         class="min-w-[16rem] flex-1"
         @update:model-value="add"
       />

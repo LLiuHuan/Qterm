@@ -137,6 +137,11 @@ export const appKo: Record<string, string> = {
   'application.window.restoreOpenSessions': '시작 시 세션 복원',
   'application.window.restoreOpenSessionsHelp':
     '마지막으로 열었던 세션 탭을 기억해 다음 실행 시 같은 호스트로 다시 연결합니다(임시 연결과 로컬 셸은 복원하지 않음).',
+  'application.compat.title': '호환성',
+  'application.compat.description': '구형 장치나 이전 시스템에 연결되지 않을 때 먼저 여기 스위치를 확인하세요.',
+  'application.compat.sshAlgorithms': '레거시 장치 알고리즘',
+  'application.compat.sshAlgorithmsHelp':
+    '구형 장치가 연결되지 않을 때 먼저 확인하세요. 켜면 사용 중단된 알고리즘(취약한 키 교환, 3des-cbc/arcfour, ssh-dss 등)이 협상에 포함되며, 대신 더 약한 알고리즘으로 협상이 내려갈 수 있습니다. 보안이 중요한 환경에서는 끄거나 호스트별 화이트리스트로 좁히세요.',
   'application.window.closeToTray': '닫을 때 트레이로 최소화',
   'application.window.closeToTrayHelp':
     '기본 창을 닫아도 앱은 메뉴 막대 트레이에서 계속 실행됩니다. 트레이 아이콘을 누르면 창이 복원됩니다.',

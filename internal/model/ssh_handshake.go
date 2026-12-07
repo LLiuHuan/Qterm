@@ -41,6 +41,32 @@ func sshKeyExchangeSet() map[string]struct{} {
 	return set
 }
 
+func sshCipherSet() map[string]struct{} {
+	supported := ssh.SupportedAlgorithms()
+	insecure := ssh.InsecureAlgorithms()
+	set := make(map[string]struct{}, len(supported.Ciphers)+len(insecure.Ciphers))
+	for _, name := range supported.Ciphers {
+		set[name] = struct{}{}
+	}
+	for _, name := range insecure.Ciphers {
+		set[name] = struct{}{}
+	}
+	return set
+}
+
+func sshMACSet() map[string]struct{} {
+	supported := ssh.SupportedAlgorithms()
+	insecure := ssh.InsecureAlgorithms()
+	set := make(map[string]struct{}, len(supported.MACs)+len(insecure.MACs))
+	for _, name := range supported.MACs {
+		set[name] = struct{}{}
+	}
+	for _, name := range insecure.MACs {
+		set[name] = struct{}{}
+	}
+	return set
+}
+
 func SupportedSSHHostKeyAlgorithms() []string {
 	return append([]string{}, ssh.SupportedAlgorithms().HostKeys...)
 }
@@ -55,6 +81,22 @@ func SupportedSSHKeyExchanges() []string {
 
 func DeprecatedSSHKeyExchanges() []string {
 	return append([]string{}, ssh.InsecureAlgorithms().KeyExchanges...)
+}
+
+func SupportedSSHCiphers() []string {
+	return append([]string{}, ssh.SupportedAlgorithms().Ciphers...)
+}
+
+func DeprecatedSSHCiphers() []string {
+	return append([]string{}, ssh.InsecureAlgorithms().Ciphers...)
+}
+
+func SupportedSSHMACs() []string {
+	return append([]string{}, ssh.SupportedAlgorithms().MACs...)
+}
+
+func DeprecatedSSHMACs() []string {
+	return append([]string{}, ssh.InsecureAlgorithms().MACs...)
 }
 
 func NormalizeSSHAlgorithms(field string, values []string, allowed map[string]struct{}) ([]string, error) {
@@ -97,6 +139,14 @@ func NormalizeSSHKeyExchanges(field string, values []string) ([]string, error) {
 	return NormalizeSSHAlgorithms(field, values, sshKeyExchangeSet())
 }
 
+func NormalizeSSHCiphers(field string, values []string) ([]string, error) {
+	return NormalizeSSHAlgorithms(field, values, sshCipherSet())
+}
+
+func NormalizeSSHMACs(field string, values []string) ([]string, error) {
+	return NormalizeSSHAlgorithms(field, values, sshMACSet())
+}
+
 func NormalizeSSHProxyCommand(value string) (string, error) {
 	command := strings.TrimSpace(value)
 	if command == "" {
@@ -122,6 +172,14 @@ type SSHHandshakeAlgorithms struct {
 	KeyExchanges []string `json:"keyExchanges"`
 
 	DeprecatedKeyExchanges []string `json:"deprecatedKeyExchanges"`
+
+	Ciphers []string `json:"ciphers"`
+
+	DeprecatedCiphers []string `json:"deprecatedCiphers"`
+
+	MACs []string `json:"macs"`
+
+	DeprecatedMACs []string `json:"deprecatedMacs"`
 }
 
 func NewSSHHandshakeAlgorithms() SSHHandshakeAlgorithms {
@@ -130,5 +188,9 @@ func NewSSHHandshakeAlgorithms() SSHHandshakeAlgorithms {
 		DeprecatedHostKeyAlgorithms: DeprecatedSSHHostKeyAlgorithms(),
 		KeyExchanges:                SupportedSSHKeyExchanges(),
 		DeprecatedKeyExchanges:      DeprecatedSSHKeyExchanges(),
+		Ciphers:                     SupportedSSHCiphers(),
+		DeprecatedCiphers:           DeprecatedSSHCiphers(),
+		MACs:                        SupportedSSHMACs(),
+		DeprecatedMACs:              DeprecatedSSHMACs(),
 	}
 }

@@ -2063,12 +2063,16 @@ export const shellUiZh: Record<string, string> = {
     '为老设备或特殊网络放开/收紧协商算法，或用本机命令建立第一段连接。默认沿用程序内置设置。',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': '主机密钥算法',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    '留空表示使用默认列表；一旦填写就**整体替换**默认列表，只保留这里列出的算法。',
+    '留空表示使用默认列表；一旦填写就「整体替换」默认列表，只保留这里列出的算法。',
   'shell.hostEditor.sshHandshake.keyExchanges': '密钥交换算法',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     '留空表示使用默认列表；只有老设备要求 group1-sha1 这类算法时才需要填写。',
+  'shell.hostEditor.sshHandshake.ciphers': '对称加密算法',
+  'shell.hostEditor.sshHandshake.ciphersHelp': '留空表示使用默认列表；只有老设备要求 3des-cbc 这类算法时才需要填写。',
+  'shell.hostEditor.sshHandshake.macs': '消息认证算法',
+  'shell.hostEditor.sshHandshake.macsHelp': '留空表示使用默认列表；只有老设备要求 hmac-sha1-96 这类算法时才需要填写。',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    '标有「已废弃」的算法存在已知弱点，仅在对方设备不支持更好的算法时使用。',
+    '标有「已废弃」的算法存在已知漏洞，仅在对方设备不支持更好的算法时使用。',
   'shell.hostEditor.sshHandshake.addAlgorithm': '添加算法…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': '恢复默认',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2079,7 +2083,7 @@ export const shellUiZh: Record<string, string> = {
     '如果只是要经过另一台已保存的 SSH 主机，用「跳板」更合适；ProxyCommand 适合 AWS SSM、Kubernetes、Cloudflare Tunnel 这类无法用 SSH 协议表达的通道。',
   'shell.hostEditor.sshHandshake.deprecatedTag': '已废弃',
   'shell.hostEditor.sshHandshake.defaultGroup': '默认可用',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': '已废弃（有已知弱点）',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': '已废弃（有已知漏洞）',
   'shell.hostEditor.sshHandshake.usingDefaults': '当前使用程序内置的默认算法列表',
   'shell.hostEditor.sshHandshake.removeAlgorithm': '移除 {name}',
   'shell.otp.search': '搜索发行商或账号',

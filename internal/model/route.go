@@ -44,6 +44,8 @@ type RouteDraftInput struct {
 
 	SSHHostKeyAlgorithms []string `json:"sshHostKeyAlgorithms,omitempty"`
 	SSHKeyExchanges      []string `json:"sshKeyExchanges,omitempty"`
+	SSHCiphers           []string `json:"sshCiphers,omitempty"`
+	SSHMACs              []string `json:"sshMacs,omitempty"`
 	SSHProxyCommand      string   `json:"sshProxyCommand,omitempty"`
 	Kind                 string   `json:"kind,omitempty"`
 	Secret               string   `json:"secret,omitempty"`

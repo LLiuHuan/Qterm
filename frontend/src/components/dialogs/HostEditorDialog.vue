@@ -518,6 +518,21 @@ const handshakeHostKeyDeprecated = computed(() => sshHandshakeCatalog.value?.dep
 const handshakeKeyExchangesSupported = computed(() => sshHandshakeCatalog.value?.keyExchanges ?? [])
 const handshakeKeyExchangesDeprecated = computed(() => sshHandshakeCatalog.value?.deprecatedKeyExchanges ?? [])
 
+const ciphersModel = computed({
+  get: () => props.draft.sshCiphers ?? [],
+  set: (value: string[]) => updateDraft({ sshCiphers: value }),
+})
+
+const macsModel = computed({
+  get: () => props.draft.sshMacs ?? [],
+  set: (value: string[]) => updateDraft({ sshMacs: value }),
+})
+
+const handshakeCiphersSupported = computed(() => sshHandshakeCatalog.value?.ciphers ?? [])
+const handshakeCiphersDeprecated = computed(() => sshHandshakeCatalog.value?.deprecatedCiphers ?? [])
+const handshakeMacsSupported = computed(() => sshHandshakeCatalog.value?.macs ?? [])
+const handshakeMacsDeprecated = computed(() => sshHandshakeCatalog.value?.deprecatedMacs ?? [])
+
 const connectionModeOptions = computed(() => [
   { value: 'direct', label: t('shell.hostEditor.direct') },
   { value: 'jump', label: t('shell.hostEditor.jump') },
@@ -647,6 +662,8 @@ watch(
     props.draft.sshProxyCommand,
     props.draft.sshHostKeyAlgorithms,
     props.draft.sshKeyExchanges,
+    props.draft.sshCiphers,
+    props.draft.sshMacs,
     props.draft.credentialId,
     props.authMode,
     props.directSecret,
@@ -692,6 +709,8 @@ async function runConnectionTest(): Promise<void> {
       clearProxyPassword: props.draft.clearProxyPassword === true,
       sshHostKeyAlgorithms: props.draft.sshHostKeyAlgorithms ?? [],
       sshKeyExchanges: props.draft.sshKeyExchanges ?? [],
+      sshCiphers: props.draft.sshCiphers ?? [],
+      sshMacs: props.draft.sshMacs ?? [],
       sshProxyCommand: props.draft.sshProxyCommand || '',
       credentialId: props.authMode === 'credential' ? props.draft.credentialId : '',
       kind: props.authMode === 'password' ? 'password' : '',
@@ -2246,6 +2265,30 @@ function updateAddress(value: unknown): void {
                           :help="t('shell.hostEditor.sshHandshake.keyExchangesHelp')"
                           :supported="handshakeKeyExchangesSupported"
                           :deprecated="handshakeKeyExchangesDeprecated"
+                          :deprecated-hint="t('shell.hostEditor.sshHandshake.deprecatedHint')"
+                          :deprecated-tag="t('shell.hostEditor.sshHandshake.deprecatedTag')"
+                          :add-label="t('shell.hostEditor.sshHandshake.addAlgorithm')"
+                          :reset-label="t('shell.hostEditor.sshHandshake.resetAlgorithms')"
+                        />
+                        <SshHandshakeAlgorithms
+                          id="host-ssh-ciphers"
+                          v-model="ciphersModel"
+                          :label="t('shell.hostEditor.sshHandshake.ciphers')"
+                          :help="t('shell.hostEditor.sshHandshake.ciphersHelp')"
+                          :supported="handshakeCiphersSupported"
+                          :deprecated="handshakeCiphersDeprecated"
+                          :deprecated-hint="t('shell.hostEditor.sshHandshake.deprecatedHint')"
+                          :deprecated-tag="t('shell.hostEditor.sshHandshake.deprecatedTag')"
+                          :add-label="t('shell.hostEditor.sshHandshake.addAlgorithm')"
+                          :reset-label="t('shell.hostEditor.sshHandshake.resetAlgorithms')"
+                        />
+                        <SshHandshakeAlgorithms
+                          id="host-ssh-macs"
+                          v-model="macsModel"
+                          :label="t('shell.hostEditor.sshHandshake.macs')"
+                          :help="t('shell.hostEditor.sshHandshake.macsHelp')"
+                          :supported="handshakeMacsSupported"
+                          :deprecated="handshakeMacsDeprecated"
                           :deprecated-hint="t('shell.hostEditor.sshHandshake.deprecatedHint')"
                           :deprecated-tag="t('shell.hostEditor.sshHandshake.deprecatedTag')"
                           :add-label="t('shell.hostEditor.sshHandshake.addAlgorithm')"

@@ -140,6 +140,11 @@ export const appEn: Record<string, string> = {
   'application.window.restoreOpenSessions': 'Restore sessions on startup',
   'application.window.restoreOpenSessionsHelp':
     'Reopen the sessions that were open last time by reconnecting to the same hosts (temporary connections and local shells are not restored).',
+  'application.compat.title': 'Compatibility',
+  'application.compat.description': 'Check the switches here first when an older device or system refuses to connect.',
+  'application.compat.sshAlgorithms': 'Legacy device algorithms',
+  'application.compat.sshAlgorithmsHelp':
+    'Look here first when an older device refuses to connect. Turning this on adds deprecated algorithms to the negotiation (weak key exchange, 3des-cbc/arcfour, ssh-dss, ...), at the cost of allowing a downgrade to weaker algorithms. Disable it in security-sensitive environments, or tighten a specific host with a handshake algorithm whitelist.',
   'application.window.closeToTray': 'Minimize to tray on close',
   'application.window.closeToTrayHelp':
     'Closing the main window keeps Qterm running in the menu bar tray; click the tray icon to restore it.',

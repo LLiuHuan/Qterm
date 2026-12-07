@@ -149,10 +149,15 @@ func (c *Connector) probeHostKey(
 			return verifyErr
 		},
 
-		HostKeyAlgorithms: handshakeAlgorithms(target.HostKeyAlgorithms, hostKeyAlgorithms),
+		HostKeyAlgorithms: effectiveHostKeyAlgorithms(target.HostKeyAlgorithms),
 	}
-	if len(target.KeyExchanges) > 0 {
-		config.KeyExchanges = append([]string(nil), target.KeyExchanges...)
+
+	config.KeyExchanges = effectiveKeyExchanges(target.KeyExchanges)
+	if ciphers := effectiveCiphers(target.Ciphers); ciphers != nil {
+		config.Ciphers = ciphers
+	}
+	if macs := effectiveMACs(target.MACs); macs != nil {
+		config.MACs = macs
 	}
 	_, _, _, handshakeErr := ssh.NewClientConn(netConn, address, config)
 	if verifyFailure != nil {

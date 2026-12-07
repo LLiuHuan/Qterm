@@ -37,6 +37,8 @@ export interface RouteDraftInputView {
 
   sshHostKeyAlgorithms?: string[]
   sshKeyExchanges?: string[]
+  sshCiphers?: string[]
+  sshMacs?: string[]
   sshProxyCommand?: string
   credentialId?: string
   kind?: string
@@ -93,6 +95,8 @@ export async function testRouteDraft(input: RouteDraftInputView): Promise<RouteT
     clearProxyPassword: input.clearProxyPassword === true,
     sshHostKeyAlgorithms: input.sshHostKeyAlgorithms ?? [],
     sshKeyExchanges: input.sshKeyExchanges ?? [],
+    sshCiphers: input.sshCiphers ?? [],
+    sshMacs: input.sshMacs ?? [],
     sshProxyCommand: input.sshProxyCommand || '',
     credentialId: input.credentialId || '',
     kind: input.kind || '',

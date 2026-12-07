@@ -2167,12 +2167,18 @@ export const shellUiEn: Record<string, string> = {
     'Loosen or tighten negotiation algorithms for legacy devices, or tunnel the first leg through a local command. Defaults follow the built-in list.',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': 'Host key algorithms',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    'Leave empty to use the default list; once set, it **replaces** the defaults entirely and only the listed algorithms are offered.',
+    'Leave empty to use the default list; once set, it “replaces” the defaults entirely and only the listed algorithms are offered.',
   'shell.hostEditor.sshHandshake.keyExchanges': 'Key exchange algorithms',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     'Leave empty to use the default list; only fill this in when a legacy device requires something like group1-sha1.',
+  'shell.hostEditor.sshHandshake.ciphers': 'Ciphers',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    'Leave empty to use the default list; only fill this in when a legacy device requires something like 3des-cbc.',
+  'shell.hostEditor.sshHandshake.macs': 'MAC algorithms',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    'Leave empty to use the default list; only fill this in when a legacy device requires something like hmac-sha1-96.',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    'Algorithms marked “deprecated” have known weaknesses. Use them only when the remote device supports nothing better.',
+    'Algorithms marked “deprecated” have known vulnerabilities. Use them only when the remote device supports nothing better.',
   'shell.hostEditor.sshHandshake.addAlgorithm': 'Add algorithm…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': 'Use defaults',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2183,7 +2189,7 @@ export const shellUiEn: Record<string, string> = {
     'If you only need to go through another saved SSH host, use “Jump host” instead. ProxyCommand is for channels that SSH itself cannot express, such as AWS SSM, Kubernetes, or Cloudflare Tunnel.',
   'shell.hostEditor.sshHandshake.deprecatedTag': 'deprecated',
   'shell.hostEditor.sshHandshake.defaultGroup': 'Enabled by default',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Deprecated (known weaknesses)',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Deprecated (known vulnerabilities)',
   'shell.hostEditor.sshHandshake.usingDefaults': 'Using the built-in default algorithm list',
   'shell.hostEditor.sshHandshake.removeAlgorithm': 'Remove {name}',
   'shell.otp.search': 'Search issuer or account',

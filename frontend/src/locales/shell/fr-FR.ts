@@ -2220,12 +2220,18 @@ export const shellUiFr: Record<string, string> = {
     'Assouplir ou restreindre les algorithmes de négociation pour les appareils anciens, ou faire passer le premier saut par une commande locale. Par défaut, la liste intégrée est utilisée.',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': 'Algorithmes de clé d’hôte',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    'Laissez vide pour utiliser la liste par défaut ; dès que ce champ est rempli, il **remplace** entièrement les valeurs par défaut et seuls les algorithmes listés sont proposés.',
+    'Laissez vide pour utiliser la liste par défaut ; dès que ce champ est rempli, il « remplace » entièrement les valeurs par défaut et seuls les algorithmes listés sont proposés.',
   'shell.hostEditor.sshHandshake.keyExchanges': 'Algorithmes d’échange de clés',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     'Laissez vide pour utiliser la liste par défaut ; à remplir uniquement si un appareil ancien exige par exemple group1-sha1.',
+  'shell.hostEditor.sshHandshake.ciphers': 'Chiffrements',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    'Laissez vide pour utiliser la liste par défaut ; à remplir uniquement si un appareil ancien exige par exemple 3des-cbc.',
+  'shell.hostEditor.sshHandshake.macs': 'Algorithmes MAC',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    'Laissez vide pour utiliser la liste par défaut ; à remplir uniquement si un appareil ancien exige par exemple hmac-sha1-96.',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    'Les algorithmes marqués « obsolète » ont des faiblesses connues. Ne les utilisez que si l’appareil distant ne prend rien de mieux en charge.',
+    'Les algorithmes marqués « obsolète » ont des vulnérabilités connues. Ne les utilisez que si l’appareil distant ne prend rien de mieux en charge.',
   'shell.hostEditor.sshHandshake.addAlgorithm': 'Ajouter un algorithme…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': 'Valeurs par défaut',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2236,7 +2242,7 @@ export const shellUiFr: Record<string, string> = {
     'S’il s’agit seulement de passer par un autre hôte SSH enregistré, utilisez « Hôte intermédiaire ». ProxyCommand sert aux canaux que SSH ne peut pas exprimer : AWS SSM, Kubernetes, Cloudflare Tunnel.',
   'shell.hostEditor.sshHandshake.deprecatedTag': 'obsolète',
   'shell.hostEditor.sshHandshake.defaultGroup': 'Activés par défaut',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Obsolètes (faiblesses connues)',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': 'Obsolètes (vulnérabilités connues)',
   'shell.hostEditor.sshHandshake.usingDefaults': 'Liste d’algorithmes intégrée utilisée',
   'shell.hostEditor.sshHandshake.removeAlgorithm': 'Retirer {name}',
   'shell.otp.search': 'Rechercher un émetteur ou un compte',

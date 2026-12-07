@@ -195,6 +195,8 @@ const props = withDefaults(
 
     restoreOpenSessions?: boolean
 
+    sshLegacyAlgorithms?: boolean
+
     quitConfirm?: boolean
     windowRememberPosition?: boolean
     keywordHighlightEnabled?: boolean
@@ -417,6 +419,7 @@ const emit = defineEmits<{
   'update:globalShortcut': [value: string]
   'update:singleInstance': [value: boolean]
   'update:restoreOpenSessions': [value: boolean]
+  'update:sshLegacyAlgorithms': [value: boolean]
   'update:quitConfirm': [value: boolean]
   'update:settingsInWindow': [value: boolean]
   'update:windowRememberPosition': [value: boolean]
@@ -721,6 +724,8 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 :single-instance="props.singleInstance ?? true"
                 @update:single-instance="emit('update:singleInstance', $event)"
                 :restore-open-sessions="props.restoreOpenSessions ?? true"
+                :ssh-legacy-algorithms="props.sshLegacyAlgorithms ?? true"
+                @update:ssh-legacy-algorithms="emit('update:sshLegacyAlgorithms', $event)"
                 :quit-confirm="props.quitConfirm ?? true"
                 @update:quit-confirm="emit('update:quitConfirm', $event)"
                 :settings-in-window="props.settingsInWindow ?? true"

@@ -146,6 +146,12 @@ export const appFr: Record<string, string> = {
   'application.window.restoreOpenSessions': 'Restaurer les sessions au démarrage',
   'application.window.restoreOpenSessionsHelp':
     'Rouvre les sessions de la dernière fois en se reconnectant aux mêmes hôtes (les connexions temporaires et les shells locaux ne sont pas restaurés).',
+  'application.compat.title': 'Compatibilité',
+  'application.compat.description':
+    "Vérifiez d'abord ces options lorsqu'un appareil ou système ancien refuse la connexion.",
+  'application.compat.sshAlgorithms': "Algorithmes d'appareils anciens",
+  'application.compat.sshAlgorithmsHelp':
+    "À consulter en premier si un appareil ancien refuse la connexion. Activé, des algorithmes obsolètes sont proposés à la négociation (échange de clés faible, 3des-cbc/arcfour, ssh-dss, ...), au prix d'une possible rétrogradation vers des algorithmes plus faibles. À désactiver dans un contexte sensible, ou à restreindre par hôte avec une liste blanche d'algorithmes.",
   'application.window.closeToTray': 'Réduire dans la barre au lieu de quitter',
   'application.window.closeToTrayHelp':
     'Fermer la fenêtre principale ne quitte pas Qterm : l’application reste dans la barre de menus. Cliquez sur l’icône pour la restaurer.',

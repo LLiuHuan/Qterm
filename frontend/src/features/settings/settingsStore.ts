@@ -98,6 +98,8 @@ export interface QtermSettings {
 
   restoreOpenSessions?: boolean
 
+  sshLegacyAlgorithms?: boolean
+
   quitConfirm?: boolean
 
   settingsInWindow?: boolean
@@ -274,6 +276,7 @@ export const DEFAULT_SETTINGS: QtermSettings = {
   globalShortcut: DEFAULT_GLOBAL_SHORTCUT,
   singleInstance: true,
   restoreOpenSessions: true,
+  sshLegacyAlgorithms: true,
   quitConfirm: true,
   settingsInWindow: false,
   themeMode: 'system',
@@ -947,6 +950,10 @@ export function normalizeSettings(value: unknown): QtermSettings {
       typeof candidate.restoreOpenSessions === 'boolean'
         ? candidate.restoreOpenSessions
         : DEFAULT_SETTINGS.restoreOpenSessions,
+    sshLegacyAlgorithms:
+      typeof candidate.sshLegacyAlgorithms === 'boolean'
+        ? candidate.sshLegacyAlgorithms
+        : DEFAULT_SETTINGS.sshLegacyAlgorithms,
     quitConfirm: typeof candidate.quitConfirm === 'boolean' ? candidate.quitConfirm : DEFAULT_SETTINGS.quitConfirm,
     themeMode,
     minimalAppearance,

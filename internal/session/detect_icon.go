@@ -77,6 +77,8 @@ func detectIconTarget(input DetectIconInput, host model.Host) (sshclient.Target,
 
 		HostKeyAlgorithms: host.SSHHostKeyAlgorithms,
 		KeyExchanges:      host.SSHKeyExchanges,
+		Ciphers:           host.SSHCiphers,
+		MACs:              host.SSHMACs,
 	}
 	if target.Address == "" {
 		target.Address = strings.TrimSpace(host.Address)

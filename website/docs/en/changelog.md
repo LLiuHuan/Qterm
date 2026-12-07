@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.7
+
+Published on GitHub: 2026-12-07 (UTC).
+
+- Per-host whitelists for ciphers and MACs, alongside host key algorithms and key exchanges — all four categories can be tightened or relaxed per device.
+- New “Compatible with legacy devices” switch (Settings → Application → Compatibility, on by default) that offers every algorithm implemented by the library, including ones marked deprecated.
+- The algorithm editor keeps its menu open after a selection and preserves the search term, so the list keeps filtering while you tick several entries.
+- SSH handshake failures now report the algorithms the server actually accepts and point at the per-host setting, instead of only “no common algorithm”.
+- `diffie-hellman-group-exchange-sha256` and `diffie-hellman-group16-sha512` are enabled by default, so devices that only support them (Cisco ASA/IOS, Juniper, …) connect out of the box.
+- Algorithm whitelists are no longer dropped when saving a host or testing a connection.
+- The deprecated-algorithm warning now consistently says “known vulnerabilities”.
+
+Summarized from the [official v0.1.7 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.7).
+
 ## v0.1.6
 
 Published on GitHub: 2026-12-07 (UTC).

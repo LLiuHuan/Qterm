@@ -2178,12 +2178,18 @@ export const shellUiJa: Record<string, string> = {
     '旧式デバイス向けにネゴシエーションアルゴリズムを緩和・制限したり、ローカルコマンドで最初の区間をトンネルしたりします。既定では内蔵の一覧を使用します。',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithms': 'ホスト鍵アルゴリズム',
   'shell.hostEditor.sshHandshake.hostKeyAlgorithmsHelp':
-    '空欄なら既定の一覧を使用します。入力すると既定の一覧を**丸ごと置き換え**、ここに列挙したアルゴリズムだけを使います。',
+    '空欄なら既定の一覧を使用します。入力すると既定の一覧を「丸ごと置き換え」、ここに列挙したアルゴリズムだけを使います。',
   'shell.hostEditor.sshHandshake.keyExchanges': '鍵交換アルゴリズム',
   'shell.hostEditor.sshHandshake.keyExchangesHelp':
     '空欄なら既定の一覧を使用します。group1-sha1 などを要求する旧式デバイスの場合のみ入力してください。',
+  'shell.hostEditor.sshHandshake.ciphers': '暗号化アルゴリズム',
+  'shell.hostEditor.sshHandshake.ciphersHelp':
+    '空欄なら既定の一覧を使用します。3des-cbc などを要求する旧式デバイスの場合のみ入力してください。',
+  'shell.hostEditor.sshHandshake.macs': 'メッセージ認証アルゴリズム',
+  'shell.hostEditor.sshHandshake.macsHelp':
+    '空欄なら既定の一覧を使用します。hmac-sha1-96 などを要求する旧式デバイスの場合のみ入力してください。',
   'shell.hostEditor.sshHandshake.deprecatedHint':
-    '「非推奨」のアルゴリズムには既知の弱点があります。相手側がより安全な方式に対応していない場合のみ使用してください。',
+    '「非推奨」のアルゴリズムには既知の脆弱性があります。相手側がより安全な方式に対応していない場合のみ使用してください。',
   'shell.hostEditor.sshHandshake.addAlgorithm': 'アルゴリズムを追加…',
   'shell.hostEditor.sshHandshake.resetAlgorithms': '既定に戻す',
   'shell.hostEditor.sshHandshake.proxyCommand': 'ProxyCommand',
@@ -2194,7 +2200,7 @@ export const shellUiJa: Record<string, string> = {
     '保存済みの SSH ホストを経由するだけなら「踏み台」を使ってください。ProxyCommand は AWS SSM、Kubernetes、Cloudflare Tunnel など SSH では表現できない経路向けです。',
   'shell.hostEditor.sshHandshake.deprecatedTag': '非推奨',
   'shell.hostEditor.sshHandshake.defaultGroup': '既定で有効',
-  'shell.hostEditor.sshHandshake.deprecatedGroup': '非推奨（既知の弱点あり）',
+  'shell.hostEditor.sshHandshake.deprecatedGroup': '非推奨（既知の脆弱性あり）',
   'shell.hostEditor.sshHandshake.usingDefaults': '内蔵の既定アルゴリズム一覧を使用中',
   'shell.hostEditor.sshHandshake.removeAlgorithm': '{name} を削除',
   'shell.otp.search': '発行元またはアカウントを検索',

@@ -448,6 +448,8 @@ func hopTarget(host model.Host) sshclient.Target {
 
 		HostKeyAlgorithms: host.SSHHostKeyAlgorithms,
 		KeyExchanges:      host.SSHKeyExchanges,
+		Ciphers:           host.SSHCiphers,
+		MACs:              host.SSHMACs,
 	}
 }
 

@@ -408,6 +408,8 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	}
 	s.started = true
 
+	s.applySSHAlgorithmCompatibilityFromPreferences(ctx)
+
 	s.registerGlobalShortcutFromPreferences(ctx)
 	return nil
 }

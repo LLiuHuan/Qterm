@@ -5,6 +5,10 @@ export interface SSHHandshakeAlgorithmCatalog {
   deprecatedHostKeyAlgorithms: string[]
   keyExchanges: string[]
   deprecatedKeyExchanges: string[]
+  ciphers: string[]
+  deprecatedCiphers: string[]
+  macs: string[]
+  deprecatedMacs: string[]
 }
 
 function toList(value: unknown): string[] {
@@ -21,5 +25,9 @@ export async function loadSSHHandshakeAlgorithms(): Promise<SSHHandshakeAlgorith
     deprecatedHostKeyAlgorithms: toList(result.deprecatedHostKeyAlgorithms),
     keyExchanges: toList(result.keyExchanges),
     deprecatedKeyExchanges: toList(result.deprecatedKeyExchanges),
+    ciphers: toList(result.ciphers),
+    deprecatedCiphers: toList(result.deprecatedCiphers),
+    macs: toList(result.macs),
+    deprecatedMacs: toList(result.deprecatedMacs),
   }
 }

@@ -108,6 +108,9 @@ type Target struct {
 	HostKeyAlgorithms []string
 
 	KeyExchanges []string
+
+	Ciphers []string
+	MACs    []string
 }
 
 type Connector struct {

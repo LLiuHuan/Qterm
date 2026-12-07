@@ -81,6 +81,8 @@ export function hostToDraft(host: HostRecord): HostEditorDraft {
 
     sshHostKeyAlgorithms: [...(host.sshHostKeyAlgorithms ?? [])],
     sshKeyExchanges: [...(host.sshKeyExchanges ?? [])],
+    sshCiphers: [...(host.sshCiphers ?? [])],
+    sshMacs: [...(host.sshMacs ?? [])],
     sshProxyCommand: host.sshProxyCommand || '',
   }
 }

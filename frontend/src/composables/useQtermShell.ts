@@ -355,6 +355,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     () => !isSettingsWindowMode() && !isSessionWindowMode() && !isNewWorkspaceWindowMode(),
   )
   const restoreOpenSessions = computed(() => settings.restoreOpenSessions ?? true)
+  const sshLegacyAlgorithms = computed(() => settings.sshLegacyAlgorithms ?? true)
   const quitConfirm = computed(() => settings.quitConfirm ?? true)
 
   const settingsInWindow = computed(() => settings.settingsInWindow ?? true)
@@ -504,6 +505,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       | 'globalShortcut'
       | 'singleInstance'
       | 'restoreOpenSessions'
+      | 'sshLegacyAlgorithms'
       | 'quitConfirm'
       | 'settingsInWindow'
       | 'windowRememberPosition',
@@ -556,6 +558,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       key === 'closeToTray' ||
       key === 'singleInstance' ||
       key === 'restoreOpenSessions' ||
+      key === 'sshLegacyAlgorithms' ||
       key === 'quitConfirm' ||
       key === 'settingsInWindow'
     ) {
@@ -1529,6 +1532,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     globalShortcutError,
     singleInstance,
     restoreOpenSessions,
+    sshLegacyAlgorithms,
     quitConfirm,
     settingsInWindow,
     sidebarWidth,

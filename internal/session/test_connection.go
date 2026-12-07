@@ -296,6 +296,8 @@ func (s *Service) TestRouteDraft(ctx context.Context, input model.RouteDraftInpu
 
 	host.SSHHostKeyAlgorithms = input.SSHHostKeyAlgorithms
 	host.SSHKeyExchanges = input.SSHKeyExchanges
+	host.SSHCiphers = input.SSHCiphers
+	host.SSHMACs = input.SSHMACs
 
 	host.SSHProxyCommand = strings.TrimSpace(input.SSHProxyCommand)
 
@@ -507,6 +509,8 @@ func (s *Service) testRouteForHost(
 			Timeout:           hostConnectTimeout(host),
 			HostKeyAlgorithms: host.SSHHostKeyAlgorithms,
 			KeyExchanges:      host.SSHKeyExchanges,
+			Ciphers:           host.SSHCiphers,
+			MACs:              host.SSHMACs,
 		},
 		Auth: targetAuth,
 	})

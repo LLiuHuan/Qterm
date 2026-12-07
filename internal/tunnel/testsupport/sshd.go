@@ -27,6 +27,11 @@ type Options struct {
 
 	EnableSFTP bool
 
+	KeyExchanges []string
+
+	Ciphers []string
+	MACs    []string
+
 	ExecCommands map[string]string
 }
 
@@ -72,6 +77,15 @@ func Start(t *testing.T, options Options) *Server {
 			}
 			return nil, nil
 		},
+	}
+	if len(options.KeyExchanges) > 0 {
+		config.KeyExchanges = append([]string(nil), options.KeyExchanges...)
+	}
+	if len(options.Ciphers) > 0 {
+		config.Ciphers = append([]string(nil), options.Ciphers...)
+	}
+	if len(options.MACs) > 0 {
+		config.MACs = append([]string(nil), options.MACs...)
 	}
 	config.AddHostKey(signer)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
