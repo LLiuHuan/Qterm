@@ -168,6 +168,24 @@ export interface HostRecord extends Omit<
   proxyPasswordConfigured?: boolean
 }
 
+const MAX_JUMP_CHAIN_DEPTH = 5
+
+export function jumpChainNames(hosts: readonly HostRecord[], hostId: string): string[] {
+  const byId = new Map(hosts.map((host) => [host.id, host]))
+  const names: string[] = []
+
+  const visited = new Set<string>([hostId])
+  let current = byId.get(hostId)?.jumpHostId?.trim() ?? ''
+  while (current && !visited.has(current) && names.length < MAX_JUMP_CHAIN_DEPTH) {
+    visited.add(current)
+    const hop = byId.get(current)
+    if (!hop) break
+    names.push(hop.name.trim() || hop.address.trim())
+    current = hop.jumpHostId?.trim() ?? ''
+  }
+  return names.reverse()
+}
+
 type HostProxyFields = Required<Pick<HostDraft, 'proxyMode' | 'proxyHost' | 'proxyPort' | 'proxyUsername'>>
 
 function proxyFields(input: HostDraft, fallback?: HostRecord): HostProxyFields {

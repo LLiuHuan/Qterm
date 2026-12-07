@@ -59,6 +59,7 @@ import {
   type TerminalGutterMode,
   type TerminalGutterTimestampFormat,
   type TerminalRenderEngine,
+  type ToolbarVisibility,
 } from '../features/settings/settingsStore'
 import {
   hostIconLabel as getHostIconLabel,
@@ -75,7 +76,8 @@ import {
   showCurrentWindow,
 } from '../services/sessionWindows'
 import { hasWailsRuntime, whenWailsRuntime } from '../services/runtime'
-import { readOpenSessions, writeOpenSessions } from '../services/sessionRestore'
+import { mergeRestoreHostIds, readOpenSessions, writeOpenSessions } from '../services/sessionRestore'
+import { recordHostUsed } from '../services/recentHosts'
 import { setQuitConfirm } from '../services/quitConfirm'
 
 export interface QtermShellOptions {
@@ -320,6 +322,8 @@ export function useQtermShell(options: QtermShellOptions = {}) {
 
   const hostColorStyle = computed<HostColorStyle>(() => settings.hostColorStyle ?? 'block')
   const sessionHistoryLimit = computed(() => settings.sessionHistoryLimit ?? 200)
+
+  const toolbarVisibility = computed<ToolbarVisibility>(() => settings.toolbarVisibility ?? {})
   const recordAllSessions = computed(() => settings.recordAllSessions ?? false)
   const sftpDirectoryFollowMode = computed<SftpDirectoryFollowMode>(() => settings.sftpDirectoryFollowMode ?? 'remote')
   const sftpDragFolderUploadMode = computed<SftpDragFolderUploadMode>(
@@ -472,6 +476,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
 
   function setLocalShellSetting(key: 'localShellPath' | 'localShellWorkingDirectory', value: string): void {
     settings[key] = String(value ?? '').trim()
+  }
+
+  function setToolbarVisibility(value: ToolbarVisibility): void {
+    settings.toolbarVisibility = normalizeSettings({ toolbarVisibility: value }).toolbarVisibility
   }
   function setAppSetting(
     key:
@@ -989,6 +997,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   } = deletion
 
   async function openHost(host: HostRecord): Promise<void> {
+    recordHostUsed(host.id)
     const protocol = hostProtocolDefinition(host.protocol).id
 
     if (protocol !== 'rdp' && protocol !== 'vnc') {
@@ -1010,6 +1019,19 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   }
 
   let restoreAttempted = false
+
+  let restoreRemainingHostIds: string[] = []
+
+  let restoringSessions = false
+
+  function openSessionStorageHostIds(): string[] {
+    return mergeRestoreHostIds(
+      sessions.value.map((session) => session.hostId),
+      restoreRemainingHostIds,
+      (hostId) => hosts.value.some((host) => host.id === hostId),
+    )
+  }
+
   async function restoreOpenSessionsIfNeeded(): Promise<void> {
     if (restoreAttempted) return
     restoreAttempted = true
@@ -1018,11 +1040,26 @@ export function useQtermShell(options: QtermShellOptions = {}) {
 
     if (isNewWorkspaceWindowMode() || isSessionWindowMode()) return
     if (!restoreOpenSessions.value || sessions.value.length > 0) return
-    for (const hostId of readOpenSessions()) {
-      const host = hosts.value.find((item) => item.id === hostId)
-      if (!host) continue
+    const pending = readOpenSessions()
+    if (!pending.length) return
+    restoreRemainingHostIds = pending
+    restoringSessions = true
+    try {
+      while (restoreRemainingHostIds.length > 0) {
+        const hostId = restoreRemainingHostIds[0]
 
-      await openSession(host, 'restore')
+        restoreRemainingHostIds = restoreRemainingHostIds.slice(1)
+        const host = hosts.value.find((item) => item.id === hostId)
+        try {
+          if (host) await openSession(host, 'restore')
+        } catch {}
+
+        writeOpenSessions(openSessionStorageHostIds())
+      }
+    } finally {
+      restoringSessions = false
+      restoreRemainingHostIds = []
+      writeOpenSessions(openSessionStorageHostIds())
     }
   }
 
@@ -1067,7 +1104,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
 
   watch(
     () => sessions.value.map((session) => session.hostId),
-    (hostIds) => writeOpenSessions(hostIds),
+    () => {
+      if (restoringSessions) return
+      writeOpenSessions(sessions.value.map((session) => session.hostId))
+    },
     { flush: 'post' },
   )
 
@@ -1464,6 +1504,8 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     appLocale,
     assetLibraryLayout,
     hostColorStyle,
+    toolbarVisibility,
+    setToolbarVisibility,
     sessionHistoryLimit,
     recordAllSessions,
     sftpDirectoryFollowMode,

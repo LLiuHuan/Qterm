@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -22,6 +21,8 @@ const (
 )
 
 const relaunchWaitTimeout = 30 * time.Second
+
+var ErrRelaunchFailed = errors.New("update installed but relaunch failed")
 
 type RelaunchRequest struct {
 	Target string
@@ -57,10 +58,6 @@ func SpawnRelaunchHelper(target string, waitPID int, passthrough []string) error
 	if target == "" {
 		return errors.New("重启助手缺少目标程序")
 	}
-	executable, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("定位可执行文件失败：%w", err)
-	}
 	arguments := []string{
 		RelaunchHelperFlag,
 		relaunchTargetFlagPrefix + target,
@@ -69,7 +66,7 @@ func SpawnRelaunchHelper(target string, waitPID int, passthrough []string) error
 	}
 
 	arguments = append(arguments, passthrough...)
-	command := exec.Command(executable, arguments...)
+	command := exec.Command(target, arguments...)
 	command.SysProcAttr = detachSysProcAttr()
 
 	command.Stdin = nil

@@ -34,6 +34,10 @@ async function installNow(): Promise<void> {
     return
   }
   open.value = false
+  if (state.status.state === 'restart-required') {
+    toast.warning(t('about.update.restartRequired'))
+    return
+  }
   toast.info(t('about.update.restarting'))
 
   window.setTimeout(() => {

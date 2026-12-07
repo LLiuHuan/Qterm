@@ -3,9 +3,12 @@ package session
 import (
 	"context"
 	"errors"
+	"net"
+	"strconv"
 	"sync"
 	"time"
 
+	"changeme/internal/connecttrace"
 	"changeme/internal/errno"
 	"changeme/internal/model"
 	sshclient "changeme/internal/tunnel"
@@ -59,8 +62,13 @@ func (c *TelnetConnector) Connect(
 		Columns: telnetSessionDefaultColumns,
 		Rows:    telnetSessionDefaultRows,
 	}
+
+	connecttrace.Mark(ctx, connecttrace.StageRoute, connecttrace.StatusOK, 0, "", "直连目标（Telnet 不支持跳板/代理）")
+	dialAddress := net.JoinHostPort(host.Address, strconv.Itoa(effectiveTelnetPort(host.Port)))
+	tcpStep := connecttrace.BeginWith(ctx, connecttrace.StageTCP, 0, "", "拨号 "+dialAddress)
 	terminal, err := sshclient.DialTelnet(ctx, target)
 	if err != nil {
+		tcpStep.Failed(describeFailureCause(err))
 
 		key := SessionConnectionFailureKey(err)
 		var connectErr *sshclient.ConnectError
@@ -70,6 +78,10 @@ func (c *TelnetConnector) Connect(
 		c.rememberFailure(sessionID, key, err)
 		return nil, err
 	}
+	tcpStep.OK("")
+
+	connecttrace.Mark(ctx, connecttrace.StageAuth, connecttrace.StatusSkipped, 0, "",
+		"Telnet 无认证阶段，登录在终端内完成")
 	return &telnetConnection{terminal: terminal, encoding: host.Encoding}, nil
 }
 
@@ -130,6 +142,17 @@ type telnetConnection struct {
 	encoding string
 }
 
+func (c *telnetConnection) terminalPhaseDetails(columns int, rows int) (string, string) {
+	return "建立 Telnet 终端 " + strconv.Itoa(columns) + "x" + strconv.Itoa(rows), "Telnet 终端已就绪"
+}
+
+func (c *telnetConnection) terminalNegotiationSummary() string {
+	if c == nil || c.terminal == nil {
+		return ""
+	}
+	return c.terminal.NegotiationSummary()
+}
+
 func (c *telnetConnection) Wait() error {
 	if c == nil || c.terminal == nil {
 		return nil
@@ -180,3 +203,10 @@ var (
 	_ terminalCapableConnection = (*telnetConnection)(nil)
 	_ terminalEncodingProvider  = (*telnetConnection)(nil)
 )
+
+func effectiveTelnetPort(port int) int {
+	if port <= 0 || port > 65535 {
+		return 23
+	}
+	return port
+}

@@ -47,6 +47,24 @@ export function translateErrorKey(messageKey: string, fallback = '', locale = cu
   return pickLocalized(entry, locale)
 }
 
+export function localizedErrorKey(messageKey: string, locale = currentLocale()): string | undefined {
+  const entry = errorMessages[messageKey as keyof typeof errorMessages]
+  if (!entry) return undefined
+  return pickLocalized(entry, locale)
+}
+
+const ERROR_KEY_PATTERN = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$/
+
+export function localizeErrorDetail(detail: string, locale = currentLocale()): string {
+  if (!detail) return ''
+  const separator = detail.indexOf(' · ')
+  const key = separator === -1 ? detail : detail.slice(0, separator)
+  if (!ERROR_KEY_PATTERN.test(key)) return detail
+  const message = localizedErrorKey(key, locale)
+  if (!message) return detail
+  return separator === -1 ? message : `${message} · ${detail.slice(separator + 3)}`
+}
+
 export function translateAppError(error: AppError, fallback = '', locale = currentLocale()): string {
   return translateErrorKey(error.messageKey, fallback, locale)
 }
@@ -60,6 +78,13 @@ export function errorMessage(error: unknown, fallback: string, locale = currentL
   }
   if (typeof error === 'string' && error.trim()) return error
   return fallback
+}
+
+export function errorMessageWithDetail(error: unknown, fallback: string, locale = currentLocale()): string {
+  const message = errorMessage(error, fallback, locale)
+  const detail = decodeAppError(error)?.safeDetail?.trim()
+  if (!detail || message.includes(detail)) return message
+  return `${message} · ${detail}`
 }
 
 export function credentialStatusMessage(status: { messageKey: string }, fallback: string): string {

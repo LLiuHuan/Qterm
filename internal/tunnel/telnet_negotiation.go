@@ -155,6 +155,8 @@ func newTelnetNegotiator() *telnetNegotiator {
 		telnetOptTerminalType,
 		telnetOptSuppressGA,
 		telnetOptBinary,
+
+		telnetOptEcho,
 	} {
 		n.acceptLocal[option] = true
 	}

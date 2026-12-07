@@ -1,4 +1,4 @@
-import { errorMessage } from './errors'
+import { errorMessageWithDetail } from './errors'
 
 import type { CredentialKind as BindingCredentialKind } from '../../bindings/changeme/internal/model/models'
 import { hasWailsRuntime } from './runtime'
@@ -545,7 +545,7 @@ export function createSessionGateway(): SessionGateway {
 }
 
 export function sessionErrorMessage(error: unknown, fallback: string): string {
-  return errorMessage(error, fallback)
+  return errorMessageWithDetail(error, fallback)
 }
 
 function shouldUseWailsGateway(): boolean {

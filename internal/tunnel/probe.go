@@ -7,6 +7,8 @@ import (
 	"net"
 
 	"golang.org/x/crypto/ssh"
+
+	"changeme/internal/connecttrace"
 )
 
 var errHostKeyProbeComplete = errors.New("SSH host key probe complete")
@@ -56,7 +58,11 @@ func (c *Connector) ProbeHostKeys(
 		if err != nil {
 			return &ConnectError{Stage: StageValidation, Err: err}
 		}
-		key, known, err := c.probeHostKey(ctx, segment, hopIndex, label, dial, verify)
+
+		segmentCtx := connecttrace.WithHop(ctx, hopIndex, label)
+
+		segmentCtx = connecttrace.WithPhase(segmentCtx, phasePreflight)
+		key, known, err := c.probeHostKey(segmentCtx, segment, hopIndex, label, dial, verify)
 		if err != nil {
 			return probeSegmentFailure(err, index, total)
 		}
@@ -69,7 +75,8 @@ func (c *Connector) ProbeHostKeys(
 		if !known {
 			accepted[address] = key
 		}
-		relay, err := c.probeRelay(ctx, legs[index], dial, accepted, verify)
+
+		relay, err := c.probeRelay(segmentCtx, legs[index], dial, accepted, verify)
 		if err != nil {
 			return HopConnectError(err, index)
 		}
@@ -78,6 +85,8 @@ func (c *Connector) ProbeHostKeys(
 	}
 	return nil
 }
+
+const phasePreflight = "预检查"
 
 func (c *Connector) probeHostKey(
 	ctx context.Context,
@@ -188,7 +197,8 @@ func probeSegmentFailure(err error, index, total int) error {
 	var connectErr *ConnectError
 	if total > 0 && errors.As(err, &connectErr) &&
 		connectErr.Stage == StageTCP && IsForwardDenied(err) {
-		return &ConnectError{Stage: StageJumpDial, Hop: total - 1, Err: err}
+
+		return &ConnectError{Stage: StageJumpDial, Hop: total, Err: err}
 	}
 	return err
 }

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"changeme/internal/connecttrace"
+
 	"golang.org/x/crypto/ssh"
 )
 
@@ -127,7 +129,8 @@ func (c *Connector) ConnectChainAuthMethodsObserved(
 	}
 	for index, hop := range hops {
 		report(index, hop.Label)
-		if _, err := builder.Connect(ctx, hop); err != nil {
+
+		if _, err := builder.Connect(connecttrace.WithHop(ctx, index+1, hop.Label), hop); err != nil {
 			builder.Close()
 			return nil, HopConnectError(err, index)
 		}
@@ -136,7 +139,8 @@ func (c *Connector) ConnectChainAuthMethodsObserved(
 	hopChain := builder.Chain()
 	dial := builder.Dialer()
 	report(len(hops), "")
-	final, err := c.connectOverMethods(ctx, target, targetAuth, interactive, dial)
+
+	final, err := c.connectOverMethods(connecttrace.WithHop(ctx, 0, ""), target, targetAuth, interactive, dial)
 	if err != nil {
 		builder.Close()
 
@@ -145,7 +149,12 @@ func (c *Connector) ConnectChainAuthMethodsObserved(
 		}
 
 		if len(hops) > 0 && IsForwardDenied(err) {
-			return nil, &ConnectError{Stage: StageJumpDial, Hop: len(hops) - 1, Err: err}
+			return nil, &ConnectError{
+				Stage:    StageJumpDial,
+				Hop:      len(hops),
+				HopLabel: hops[len(hops)-1].Label,
+				Err:      err,
+			}
 		}
 		return nil, err
 	}
@@ -156,17 +165,28 @@ func (c *Connector) ConnectChainAuthMethodsObserved(
 func HopConnectError(err error, hop int) error {
 	var connectErr *ConnectError
 	stage := StageJump
-	owner := hop
-	if errors.As(err, &connectErr) && connectErr.Stage == StageTCP {
-		switch {
-		case IsProxyError(err):
-			stage = StageProxy
-		case hop > 0:
-			stage = StageJumpDial
-			owner = hop - 1
+	owner := hop + 1
+	label := ""
+	if errors.As(err, &connectErr) {
+
+		if connectErr.Hop > 0 {
+			owner = connectErr.Hop
+		}
+		label = connectErr.HopLabel
+		if connectErr.Stage == StageTCP {
+			switch {
+			case IsProxyError(err):
+				stage = StageProxy
+			case hop > 0:
+				stage = StageJumpDial
+				owner = connectErr.Hop - 1
+				if owner < 1 {
+					owner = 1
+				}
+			}
 		}
 	}
-	return &ConnectError{Stage: stage, Hop: owner, Err: err}
+	return &ConnectError{Stage: stage, Hop: owner, HopLabel: label, Err: err}
 }
 
 func IsForwardDenied(err error) bool {

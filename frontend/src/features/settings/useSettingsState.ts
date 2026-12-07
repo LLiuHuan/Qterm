@@ -32,6 +32,7 @@ import {
 } from './shortcutStore'
 import { loadCustomTerminalThemesFromPreferences } from '../sessions/terminalThemes'
 import { applyRdpDisplayPreferences } from './rdpDisplayPreferences'
+import { applyToolbarVisibility } from './toolbarCustomization'
 
 export function useSettingsState() {
   const settings = reactive<QtermSettings>(loadSettings())
@@ -142,11 +143,13 @@ export function useSettingsState() {
   let settingsSync: ReturnType<typeof connectSettingsSync> | undefined
 
   applyRdpDisplayPreferences(settings)
+  applyToolbarVisibility(settings.toolbarVisibility)
   watch(
     settings,
     () => {
       if (hydrating && !applyingRemote) settingsEditedDuringHydration = true
       applyRdpDisplayPreferences(settings)
+      applyToolbarVisibility(settings.toolbarVisibility)
 
       if (applyingRemote) return
       saveSettings({ ...settings })

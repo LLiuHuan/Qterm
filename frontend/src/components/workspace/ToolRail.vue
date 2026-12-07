@@ -26,6 +26,7 @@ import IconButton from '../common/button/IconButton.vue'
 import RefreshIconButton from '../common/button/RefreshIconButton.vue'
 import type { ToolPanel } from '@/types/qterm.ts'
 import { useI18n } from '@/locales'
+import { isToolbarItemVisible } from '../../features/settings/toolbarCustomization'
 
 const props = withDefaults(
   defineProps<{
@@ -85,8 +86,9 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
   const snippetTool = entry('snippets', t('shell.toolRail.snippets'), Braces)
 
   const aiTool = entry('ai', t('shell.aiChat.title'), Sparkles)
-  if (props.localSession) return [snippetTool, aiTool]
-  if (props.sshCapable === false) return [snippetTool, aiTool]
+  if (props.localSession) return [snippetTool, aiTool].filter((tool) => isToolbarItemVisible('terminal', tool.id))
+  if (props.sshCapable === false)
+    return [snippetTool, aiTool].filter((tool) => isToolbarItemVisible('terminal', tool.id))
   return [
     entry('resources', t('shell.toolRail.resources'), Activity),
     snippetTool,
@@ -99,7 +101,7 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
 
     entry('services', t('shell.services.title'), Server),
     aiTool,
-  ]
+  ].filter((tool) => isToolbarItemVisible('terminal', tool.id))
 })
 </script>
 
@@ -168,7 +170,7 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
         <component :is="tool.icon" :size="17" aria-hidden="true" />
       </IconButton>
     </template>
-    <template v-if="!props.rdpActive && !props.localSession">
+    <template v-if="!props.rdpActive && !props.localSession && isToolbarItemVisible('terminal', 'history')">
       <Separator class="tool-rail-divider self-center" />
       <IconButton
         tooltip-side="left"
@@ -214,6 +216,7 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
         <Unplug :size="17" aria-hidden="true" />
       </IconButton>
       <IconButton
+        v-if="isToolbarItemVisible('terminal', 'themes')"
         tooltip-side="left"
         :label="t('shell.toolRail.theme')"
         :active="props.activeTool === 'themes'"

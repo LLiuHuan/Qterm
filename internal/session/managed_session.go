@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"sync"
 	"time"
 
+	"changeme/internal/connecttrace"
 	"changeme/internal/model"
 	sshclient "changeme/internal/tunnel"
 )
@@ -33,6 +35,8 @@ type managedSession struct {
 	finishOnce        sync.Once
 
 	now func() time.Time
+
+	tracer connecttrace.Tracer
 
 	expectedRebindUntil time.Time
 }
@@ -130,6 +134,14 @@ func (s *managedSession) attach(connection SessionConnection, now time.Time) boo
 	return true
 }
 
+type terminalNegotiationSummaryProvider interface {
+	terminalNegotiationSummary() string
+}
+
+type terminalPhaseDescription interface {
+	terminalPhaseDetails(columns int, rows int) (opening string, ready string)
+}
+
 func (s *managedSession) openTerminal(
 	ctx context.Context,
 	columns int,
@@ -168,7 +180,23 @@ func (s *managedSession) openTerminal(
 	s.mu.Unlock()
 
 	stopCallerCancellation := context.AfterFunc(ctx, terminalCancel)
+
+	traceCtx := s.ctx
+	if s.tracer != nil {
+		traceCtx = connecttrace.With(traceCtx, s.tracer)
+	}
+	openDetail := "申请伪终端 " + strconv.Itoa(columns) + "x" + strconv.Itoa(rows)
+	readyDetail := "远端 shell 已启动"
+	if provider, ok := s.connection.(terminalPhaseDescription); ok {
+		openDetail, readyDetail = provider.terminalPhaseDetails(columns, rows)
+	}
+	ptyStep := connecttrace.BeginWith(traceCtx, connecttrace.StagePTY, 0, "", openDetail)
 	terminal, err := connection.OpenTerminal(terminalCtx, columns, rows)
+	if err != nil {
+		ptyStep.Failed(describeFailureCause(err))
+	} else {
+		ptyStep.OK("")
+	}
 	stopCallerCancellation()
 	if ctx.Err() != nil {
 		if terminal != nil {
@@ -198,6 +226,7 @@ func (s *managedSession) openTerminal(
 
 	hub := newSessionTerminalHub(terminal, s.sessionNow, encoding, s.snapshot.ID)
 	s.terminal = hub
+	connecttrace.Mark(traceCtx, connecttrace.StageShell, connecttrace.StatusOK, 0, "", readyDetail)
 	s.terminalCancel = terminalCancel
 	s.mu.Unlock()
 	return hub.attach(), nil

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"changeme/internal/connecttrace"
 	"changeme/internal/credential"
 	"changeme/internal/errno"
 	"changeme/internal/model"
@@ -8,6 +9,7 @@ import (
 	"changeme/internal/x11"
 	"context"
 	"errors"
+	"fmt"
 	xssh "golang.org/x/crypto/ssh"
 	"log/slog"
 	"net"
@@ -447,19 +449,36 @@ func (c *Connector) Connect(
 		KeyExchanges:      host.SSHKeyExchanges,
 	}
 	hopInfo := &hopState{}
+
+	var hostKeyTraced sync.Map
 	callback := func(hostname string, remote net.Addr, key xssh.PublicKey) error {
 		err := c.verifier.Verify(hostname, remote, key)
 		if err != nil {
 			var hostKeyErr *sshclient.HostKeyError
 			if errors.As(err, &hostKeyErr) {
 
-				if index, label, isHop := hopInfo.snapshot(); isHop {
+				index, label, isHop := hopInfo.snapshot()
+				hopIndex := 0
+				if isHop {
 					hostKeyErr.Challenge.HopIndex = index + 1
 					hostKeyErr.Challenge.HopLabel = label
+					hopIndex = index + 1
 				}
+
+				connecttrace.Mark(ctx, connecttrace.StageHostKey, connecttrace.StatusWaiting, hopIndex, label,
+					"主机密钥需要用户确认（"+string(hostKeyErr.Challenge.Issue)+"）")
 				c.remember(sessionID, hostKeyErr)
 			}
 			return err
+		}
+
+		keyIndex, keyLabel, keyIsHop := hopInfo.snapshot()
+		tracedHop := 0
+		if keyIsHop {
+			tracedHop = keyIndex + 1
+		}
+		if _, loaded := hostKeyTraced.LoadOrStore(fmt.Sprintf("%d|%s", tracedHop, hostname), struct{}{}); !loaded {
+			connecttrace.Mark(ctx, connecttrace.StageHostKey, connecttrace.StatusOK, tracedHop, keyLabel, "已校验 "+hostname)
 		}
 
 		if !sameHostPort(hostname, target.Address, target.Port) {
@@ -483,13 +502,20 @@ func (c *Connector) Connect(
 		return nil, errno.New(errno.CodeSessionClosed, "session.connector_not_ready", "")
 	}
 
+	routeStep := connecttrace.Begin(ctx, connecttrace.StageRoute, 0, "")
 	route, routeErr := c.resolveRouteWith(ctx, host, routeAuthContext{
 		sessionID:   sessionID,
 		reportState: reportState,
 	})
 	if routeErr != nil {
+		routeStep.Failed(describeFailureCause(routeErr))
 		c.rememberFailure(sessionID, sessionRouteFailureKey(routeErr), routeErr)
 		return nil, routeErr
+	}
+	routeStep.OK(routeTraceDetail(route))
+
+	if detail := routeProxyDetail(route); detail != "" {
+		connecttrace.Mark(ctx, connecttrace.StageProxy, connecttrace.StatusOK, 0, "", detail)
 	}
 
 	makeTargetInteractive := func(kind model.CredentialKind, secret []byte) []xssh.AuthMethod {

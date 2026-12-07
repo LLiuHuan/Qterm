@@ -5,6 +5,7 @@ import { HostIcon, QtermButton, QtermSearchToolbar } from '../common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../common/dialog'
 import { ScrollArea } from '../common/control-primitives'
 import type { HostRecord } from '@/services/hosts.ts'
+import { sortHostsByRecency } from '@/services/recentHosts.ts'
 import { useI18n } from '@/locales'
 
 export type AssetChoice = { kind: 'host'; host: HostRecord } | { kind: 'local' }
@@ -141,7 +142,7 @@ const entries = computed<AssetEntry[]>(() => {
   }
 
   if (props.showLocalTerminal) list.push(localTerminalEntry.value)
-  for (const host of props.hosts) list.push(hostEntry(host, false))
+  for (const host of sortHostsByRecency(props.hosts)) list.push(hostEntry(host, false))
   return list
 })
 

@@ -13,6 +13,9 @@ import * as applock$0 from '../applock/models.js'
 import * as clitool$0 from '../clitool/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as connecttrace$0 from '../connecttrace/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as credential$0 from '../credential/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -227,6 +230,10 @@ export function CompactAIConversation(
 
 export function ConfirmSFTPTransferOverwrite(id: string): $CancellablePromise<model$0.SFTPTransfer> {
   return $Call.ByID(4063224497, id)
+}
+
+export function ConnectionLogPath(): $CancellablePromise<string> {
+  return $Call.ByID(283317031)
 }
 
 export function CreateAICommandRule(
@@ -1482,6 +1489,10 @@ export function ServiceDetails(sessionID: string, unit: string): $CancellablePro
 
 export function ServiceLogs(sessionID: string, unit: string, lines: number): $CancellablePromise<model$0.ServiceLog> {
   return $Call.ByID(1699247110, sessionID, unit, lines)
+}
+
+export function SessionTrace(sessionID: string): $CancellablePromise<connecttrace$0.Event[] | null> {
+  return $Call.ByID(3988503487, sessionID)
 }
 
 export function SetAIContextSettings(input: model$0.AIContextSettings): $CancellablePromise<model$0.AIContextSettings> {

@@ -14,7 +14,9 @@ const (
 	StateDownloading State = "downloading"
 	StateReady       State = "ready"
 	StateInstalling  State = "installing"
-	StateFailed      State = "failed"
+
+	StateRestartRequired State = "restart-required"
+	StateFailed          State = "failed"
 )
 
 type Asset struct {

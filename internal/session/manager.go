@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"changeme/internal/connecttrace"
 	"changeme/internal/model"
 	sshclient "changeme/internal/tunnel"
 )
@@ -74,6 +75,17 @@ type SessionManager struct {
 	sweepOnce sync.Once
 
 	orphanFinalizer func(sessionID string)
+
+	trace *traceStore
+}
+
+func (m *SessionManager) SetTraceStore(trace *traceStore) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.trace = trace
+	m.mu.Unlock()
 }
 
 func NewSessionManager(connector SessionConnector, localConnector SessionConnector) *SessionManager {
@@ -631,9 +643,17 @@ func (m *SessionManager) run(worker *managedSession) {
 		worker.fail(m.now())
 		return
 	}
+
+	connectCtx := worker.ctx
+	if trace := m.traceStore(); trace != nil {
+		tracer := trace.tracer(snapshot.ID)
+		worker.tracer = tracer
+		connectCtx = connecttrace.With(connectCtx, tracer)
+
+	}
 	connectStart := m.now()
 	connection, err := connector.Connect(
-		worker.ctx,
+		connectCtx,
 		snapshot.ID,
 		snapshot.HostID,
 		func(state model.SessionState) error {
@@ -645,10 +665,26 @@ func (m *SessionManager) run(worker *managedSession) {
 		if errors.As(err, &pending) &&
 			pending.State == model.SessionStateHostKeyPending &&
 			worker.pause(pending.State, m.now()) {
+
+			connecttrace.Mark(connectCtx, connecttrace.StageSession, connecttrace.StatusWaiting, 0, "",
+				"等待用户确认主机密钥")
 			return
 		}
 
 		errorKey := SessionConnectionFailureKey(err)
+
+		detail := errorKey
+		if cause := describeFailureCause(err); cause != "" {
+			detail = errorKey + " · " + cause
+		}
+
+		hopIndex, hopLabel := 0, ""
+		var connectErr *sshclient.ConnectError
+		if errors.As(err, &connectErr) {
+			hopIndex, hopLabel = connectErr.Hop, connectErr.HopLabel
+		}
+		connecttrace.Mark(connectCtx, connectTraceStageForErrorKey(errorKey), connecttrace.StatusFailed,
+			hopIndex, hopLabel, detail)
 		slog.Error("session connect failed", "event", "session.connect.failed",
 			"session_id", snapshot.ID, "host_id", snapshot.HostID,
 			"protocol", string(snapshot.Kind), "stage", connectStageForErrorKey(errorKey),
@@ -672,6 +708,8 @@ func (m *SessionManager) run(worker *managedSession) {
 		return
 	}
 
+	connecttrace.Mark(connectCtx, connecttrace.StageSession, connecttrace.StatusOK, 0, "",
+		"会话已就绪")
 	slog.Info("session connected", "event", "session.connect.ready",
 		"session_id", snapshot.ID, "host_id", snapshot.HostID,
 		"protocol", string(snapshot.Kind), "purpose", string(snapshot.Purpose),
@@ -697,6 +735,16 @@ func (m *SessionManager) run(worker *managedSession) {
 	}
 
 	err = connection.Wait()
+
+	negotiation := ""
+	if provider, ok := connection.(terminalNegotiationSummaryProvider); ok {
+		negotiation = provider.terminalNegotiationSummary()
+	}
+	if negotiation != "" {
+
+		connecttrace.Mark(connectCtx, connecttrace.StageSession, connecttrace.StatusSkipped, 0, "",
+			"协商摘要 "+negotiation)
+	}
 	if worker.ctx.Err() != nil {
 
 		worker.closeNormally(m.now(), model.SessionCloseReasonError)
@@ -706,14 +754,15 @@ func (m *SessionManager) run(worker *managedSession) {
 
 		slog.Info("session ended by remote", "event", "session.stream.ended",
 			"session_id", snapshot.ID, "host_id", snapshot.HostID,
-			"protocol", string(snapshot.Kind), "close_reason", model.SessionCloseReasonRemoteEOF)
+			"protocol", string(snapshot.Kind), "close_reason", model.SessionCloseReasonRemoteEOF,
+			"negotiation", negotiation)
 		worker.closeNormally(m.now(), model.SessionCloseReasonRemoteEOF)
 		return
 	}
 
 	slog.Warn("session stream failed", "event", "session.stream.failed",
 		"session_id", snapshot.ID, "host_id", snapshot.HostID,
-		"protocol", string(snapshot.Kind), "error", err)
+		"protocol", string(snapshot.Kind), "error", err, "negotiation", negotiation)
 	worker.fail(m.now())
 }
 
@@ -738,6 +787,37 @@ func (s *managedSession) monitorLatency(ctx context.Context, connection latencyC
 		case <-ticker.C:
 		}
 	}
+}
+
+func (m *SessionManager) traceStore() *traceStore {
+	if m == nil {
+		return nil
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.trace
+}
+
+func connectTraceStageForErrorKey(errorKey string) connecttrace.Stage {
+	switch {
+	case strings.HasPrefix(errorKey, "session.proxy_"):
+		return connecttrace.StageProxy
+	case errorKey == "session.jump_auth_failed":
+
+		return connecttrace.StageAuth
+	case strings.HasPrefix(errorKey, "session.jump_"):
+		return connecttrace.StageTCP
+	case errorKey == "session.auth_failed", errorKey == "credential.locked",
+		errorKey == "session.handshake_failed", errorKey == "session.hostkey_changed":
+		return connecttrace.StageAuth
+	case errorKey == "session.host_unreachable",
+		errorKey == "session.network_failed",
+		errorKey == "session.connection_invalid",
+		errorKey == "session.telnet_unreachable",
+		errorKey == "session.timeout":
+		return connecttrace.StageTCP
+	}
+	return connecttrace.StageSession
 }
 
 func connectStageForErrorKey(errorKey string) string {

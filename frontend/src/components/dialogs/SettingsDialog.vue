@@ -163,6 +163,8 @@ const props = withDefaults(
 
     assetLibraryLayout?: import('../../features/settings/settingsStore').AssetLibraryLayout
     hostColorStyle?: import('../../features/settings/settingsStore').HostColorStyle
+
+    toolbarVisibility?: import('../../features/settings/settingsStore').ToolbarVisibility
     sessionHistoryLimit?: number
     recordAllSessions?: boolean
     sftpDirectoryFollowMode?: import('../../features/settings/settingsStore').SftpDirectoryFollowMode
@@ -276,6 +278,7 @@ const props = withDefaults(
     locale: 'zh-CN',
     assetLibraryLayout: 'sidebar',
     hostColorStyle: 'block',
+    toolbarVisibility: () => ({}),
     sessionHistoryLimit: 200,
     recordAllSessions: false,
     sftpDirectoryFollowMode: 'remote',
@@ -395,6 +398,7 @@ const emit = defineEmits<{
   'update:locale': [value: import('../../features/settings/settingsStore').AppLocaleSetting]
   'update:assetLibraryLayout': [value: import('../../features/settings/settingsStore').AssetLibraryLayout]
   'update:hostColorStyle': [value: import('../../features/settings/settingsStore').HostColorStyle]
+  'update:toolbarVisibility': [value: import('../../features/settings/settingsStore').ToolbarVisibility]
   'update:sessionHistoryLimit': [value: number]
   'update:recordAllSessions': [value: boolean]
   'update:sftpDirectoryFollowMode': [value: import('../../features/settings/settingsStore').SftpDirectoryFollowMode]
@@ -757,6 +761,7 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 :ui-font="props.uiFont"
                 :asset-library-layout="props.assetLibraryLayout"
                 :host-color-style="props.hostColorStyle"
+                :toolbar-visibility="props.toolbarVisibility"
                 :show-host-address="props.showHostAddress"
                 :light-background-enabled="props.lightBackgroundEnabled"
                 :light-background-opacity="props.lightBackgroundOpacity"
@@ -774,6 +779,7 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @update:ui-font="emit('update:uiFont', $event)"
                 @update:asset-library-layout="emit('update:assetLibraryLayout', $event)"
                 @update:host-color-style="emit('update:hostColorStyle', $event)"
+                @update:toolbar-visibility="emit('update:toolbarVisibility', $event)"
                 @update:show-host-address="emit('update:showHostAddress', $event)"
                 @update:light-background-enabled="emit('update:lightBackgroundEnabled', $event)"
                 @update:light-background-opacity="emit('update:lightBackgroundOpacity', $event)"

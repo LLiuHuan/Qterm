@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"changeme/internal/connecttrace"
 	"changeme/internal/model"
 )
 
@@ -72,7 +73,9 @@ type ConnectError struct {
 	Stage Stage
 
 	Hop int
-	Err error
+
+	HopLabel string
+	Err      error
 
 	Protocol string
 }
@@ -697,8 +700,27 @@ func normalizeTarget(target Target) (string, string, error) {
 }
 
 func connectError(ctx context.Context, stage Stage, err error) error {
+
 	if contextErr := ctx.Err(); contextErr != nil {
-		err = contextErr
+		err = errors.Join(err, contextErr)
 	}
-	return &ConnectError{Stage: stage, Err: err}
+	hop := connecttrace.HopFrom(ctx)
+	return &ConnectError{Stage: stage, Hop: hop.Index, HopLabel: hop.Label, Err: err}
+}
+
+func connectFailureDetail(ctx context.Context, err error) string {
+	if err == nil {
+		if ctx != nil {
+			if contextErr := ctx.Err(); contextErr != nil {
+				return contextErr.Error()
+			}
+		}
+		return ""
+	}
+	detail := err.Error()
+
+	if ctx != nil && ctx.Err() != nil && strings.Contains(detail, "use of closed network connection") {
+		return ctx.Err().Error()
+	}
+	return detail
 }

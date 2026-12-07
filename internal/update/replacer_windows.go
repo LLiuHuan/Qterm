@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -40,10 +41,14 @@ func (s *Service) launchReplacer(ctx context.Context, stagedPath, executable str
 		}
 
 		_ = RecordPendingUpdate(executable)
-		relaunchExecutable(executable)
+		relaunchErr := relaunchExecutable(executable)
 
 		if dir := filepath.Dir(stagedPath); dir != "" {
 			_ = os.RemoveAll(dir)
+		}
+
+		if relaunchErr != nil {
+			return fmt.Errorf("%w: %v", ErrRelaunchFailed, relaunchErr)
 		}
 		return nil
 	} else {
@@ -58,14 +63,16 @@ func (s *Service) launchReplacer(ctx context.Context, stagedPath, executable str
 	return launchElevatedHelper(stagedPath, executable, expectedSHA256)
 }
 
-func relaunchExecutable(executable string) {
+func relaunchExecutable(executable string) error {
 	if err := SpawnRelaunchHelper(executable, os.Getpid(), os.Args[1:]); err != nil {
 		slog.Warn("update relaunch helper spawn failed",
 			"event", "update.relaunch.spawn_failed",
 			"target", executable,
 			"error", err,
 		)
+		return err
 	}
+	return nil
 }
 
 const errnoCancelled syscall.Errno = 1223

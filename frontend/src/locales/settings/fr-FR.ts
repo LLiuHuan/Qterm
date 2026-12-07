@@ -881,6 +881,21 @@ export const settingsCoreFr: Record<string, string> = {
   'appearance.core.assetTree': 'Arborescence des ressources',
   'appearance.core.assetTreeDescription':
     'Ajuste l’affichage des informations d’hôte dans la liste des ressources à gauche.',
+  'appearance.toolbar.section': 'Barres d’outils',
+  'appearance.toolbar.sectionDescription':
+    'Choisissez les boutons affichés dans chaque barre d’outils. Les boutons masqués restent accessibles depuis la palette de commandes ou les raccourcis.',
+  'appearance.toolbar.window': 'Barre d’outils de la fenêtre',
+  'appearance.toolbar.terminal': 'Barre d’outils du terminal',
+  'appearance.toolbar.sftp': 'Barre d’outils SFTP',
+  'appearance.toolbar.enabledCount': '{enabled} sur {total} affichés',
+  'appearance.toolbar.customize': 'Personnaliser',
+  'appearance.toolbar.customizeTitle': 'Personnaliser {name}',
+  'appearance.toolbar.customizeDescription':
+    'Les éléments activés apparaissent dans la barre d’outils ; les éléments désactivés sont masqués immédiatement.',
+  'appearance.toolbar.reset': 'Rétablir par défaut',
+  'appearance.toolbar.done': 'Terminé',
+  'appearance.toolbar.item.navigation': 'Basculer la barre latérale / la bibliothèque',
+  'appearance.toolbar.item.theme': 'Basculer le thème',
   'appearance.core.showHostAddress': 'Afficher l’adresse de connexion',
   'appearance.core.showHostAddressHelp':
     'Affiche l’adresse de connexion ou les informations de l’appareil sous le nom de l’hôte dans l’arborescence des ressources.',

@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"sync"
 	"time"
+
+	"changeme/internal/connecttrace"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -211,6 +214,20 @@ func (c *Connector) connectOver(
 	return c.connectOverMethods(ctx, target, []ssh.AuthMethod{auth}, false, dial)
 }
 
+func tcpFailureDetail(ctx context.Context, address string, budget time.Duration, err error) string {
+	detail := connectFailureDetail(ctx, err)
+	if strings.TrimSpace(detail) == "" {
+		detail = "未知错误"
+	}
+	if address != "" && !strings.Contains(detail, address) {
+		detail = address + "：" + detail
+	}
+	if ctx != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		detail += "（拨号 " + budget.String() + " 内未建立 TCP 连接）"
+	}
+	return detail
+}
+
 func (c *Connector) connectOverMethods(
 	ctx context.Context,
 	target Target,
@@ -255,19 +272,37 @@ func (c *Connector) connectOverMethods(
 	defer cancel()
 
 	dialCtx := connectCtx
+	dialBudget := timeout
 	if interactive || timeout > tcpProbeTimeout {
 		var cancelDial context.CancelFunc
-		dialTimeout := tcpProbeTimeout
-		if timeout < dialTimeout {
-			dialTimeout = timeout
+		dialBudget = tcpProbeTimeout
+		if timeout < dialBudget {
+			dialBudget = timeout
 		}
-		dialCtx, cancelDial = context.WithTimeout(ctx, dialTimeout)
+		dialCtx, cancelDial = context.WithTimeout(ctx, dialBudget)
 		defer cancelDial()
+	}
+
+	hop := connecttrace.HopFrom(ctx)
+
+	recordTCP := hop.Index > 0
+	var tcpStep connecttrace.Step
+	if recordTCP {
+		tcpStep = connecttrace.BeginWith(ctx, connecttrace.StageTCP, hop.Index, hop.Label, "拨号 "+address)
 	}
 	netConn, err := dial(dialCtx, "tcp", address)
 	if err != nil {
+		if !recordTCP {
+			tcpStep = connecttrace.BeginWith(ctx, connecttrace.StageTCP, hop.Index, hop.Label, "拨号 "+address)
+		}
+		tcpStep.Failed(tcpFailureDetail(dialCtx, address, dialBudget, err))
 		return nil, connectError(dialCtx, StageTCP, err)
 	}
+	if recordTCP {
+		tcpStep.OK("")
+	}
+
+	authStep := connecttrace.BeginWith(ctx, connecttrace.StageAuth, hop.Index, hop.Label, "")
 	owned := false
 	defer func() {
 		if !owned {
@@ -305,10 +340,12 @@ func (c *Connector) connectOverMethods(
 	clientConn, channels, requests, err := ssh.NewClientConn(netConn, address, config)
 	if !stopCancellation() {
 		if contextErr := connectCtx.Err(); contextErr != nil {
+			authStep.Failed(connectFailureDetail(connectCtx, contextErr))
 			return nil, &ConnectError{Stage: StageHandshake, Err: contextErr}
 		}
 	}
 	if err != nil {
+		authStep.Failed(connectFailureDetail(connectCtx, err))
 		return nil, connectError(connectCtx, StageHandshake, err)
 	}
 	if releaser, ok := netConn.(dialGuardReleaser); ok {
@@ -318,9 +355,11 @@ func (c *Connector) connectOverMethods(
 	_ = netConn.SetDeadline(time.Time{})
 	if err := connectCtx.Err(); err != nil {
 		_ = clientConn.Close()
+		authStep.Failed(connectFailureDetail(connectCtx, err))
 		return nil, &ConnectError{Stage: StageHandshake, Err: err}
 	}
 
+	authStep.OK("")
 	owned = true
 	connection := &Connection{client: ssh.NewClient(clientConn, channels, requests)}
 	connection.startKeepalive()

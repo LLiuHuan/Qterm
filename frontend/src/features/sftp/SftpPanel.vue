@@ -35,6 +35,7 @@ import {
 import { getPreference, PREFERENCE_KEYS, readCachedPreference, setPreference } from '../../services/preferences'
 import { useI18n } from '@/locales'
 import { loadSettings, loadSettingsFromPreferences } from '../settings/settingsStore'
+import { isToolbarItemVisible } from '../settings/toolbarCustomization'
 import { useSftpPanelTransfers } from './useSftpPanelTransfers'
 import SftpBrowserPane, { type SftpBrowserEntry, type SftpBrowserSegment } from './SftpBrowserPane.vue'
 import SftpFileInfoDialog from './SftpFileInfoDialog.vue'
@@ -900,10 +901,16 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
       @remote-edit-synced="loadDirectory(directory)"
     >
       <template #toolbar>
-        <IconButton :label="t('sftp.ui.parentDirectory')" size="icon" :disabled="!canGoUp" @click="goUp"
+        <IconButton
+          v-if="isToolbarItemVisible('sftp', 'parentDirectory')"
+          :label="t('sftp.ui.parentDirectory')"
+          size="icon"
+          :disabled="!canGoUp"
+          @click="goUp"
           ><Undo2 :size="16"
         /></IconButton>
         <RefreshIconButton
+          v-if="isToolbarItemVisible('sftp', 'refresh')"
           :label="t('sftp.ui.refreshDirectory')"
           size="icon"
           :spinning="loading"
@@ -912,6 +919,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           @click="loadDirectory(directory)"
         />
         <IconButton
+          v-if="isToolbarItemVisible('sftp', 'toggleHidden')"
           :label="showHidden ? t('sftp.ui.hideHidden') : t('sftp.ui.showHidden')"
           size="icon"
           :active="showHidden"
@@ -920,7 +928,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           ><Eye v-if="showHidden" :size="16" /><EyeOff v-else :size="16"
         /></IconButton>
         <IconButton
-          v-if="props.directoryFollowMode !== 'disabled'"
+          v-if="props.directoryFollowMode !== 'disabled' && isToolbarItemVisible('sftp', 'directoryFollow')"
           :label="followDirectory ? t('sftp.ui.directoryFollowCancel') : t('sftp.ui.directoryFollowEnable')"
           size="icon"
           :active="followDirectory"
@@ -930,6 +938,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           ><LocateFixed :size="16"
         /></IconButton>
         <IconButton
+          v-if="isToolbarItemVisible('sftp', 'uploadFile')"
           :label="t('sftp.ui.uploadFile')"
           size="icon"
           :disabled="!available || filePickerBusy"
@@ -939,6 +948,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           ><Upload :size="16"
         /></IconButton>
         <IconButton
+          v-if="isToolbarItemVisible('sftp', 'uploadFolder')"
           :label="t('sftp.ui.uploadFolder')"
           size="icon"
           :disabled="!available || filePickerBusy"
@@ -946,6 +956,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           ><FolderUp :size="16"
         /></IconButton>
         <IconButton
+          v-if="isToolbarItemVisible('sftp', 'createFolder')"
           :label="t('sftp.ui.createFolder')"
           size="icon"
           :disabled="!available || entryBusy"
@@ -953,6 +964,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
           ><FolderPlus :size="16"
         /></IconButton>
         <IconButton
+          v-if="isToolbarItemVisible('sftp', 'delete')"
           :label="t('sftp.ui.deleteSelected')"
           size="icon"
           :disabled="!available || selectedEntries.length === 0 || entryBusy"

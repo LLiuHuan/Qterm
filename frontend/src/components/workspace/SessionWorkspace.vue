@@ -46,7 +46,7 @@ import HostIcon from '../common/icon/HostIcon.vue'
 import { CPUIcon, GPUIcon, MemoryIcon } from '../common/icon'
 import ResizeHandle from '../common/layout/ResizeHandle.vue'
 import { latencyDisplay } from '../../features/sessions/latency'
-import type { HostRecord } from '@/services/hosts.ts'
+import { jumpChainNames, type HostRecord } from '@/services/hosts.ts'
 import type { SessionTab, SessionStatus, StreamStatusEvent } from '../../types/qterm'
 import type { ResourceSnapshot, SessionGateway } from '../../services/sessions'
 import { createMonitorGateway } from '../../services/monitor'
@@ -308,6 +308,11 @@ function rdpTabHost(tab: RdpWorkspaceTab): HostRecord | null {
   const host = props.hosts?.find((entry) => entry.id === tab.hostId) ?? null
   if (!host) return null
   return host.icon || host.protocol === 'vnc' ? host : null
+}
+
+function jumpHostsFor(hostId: string | undefined): string[] {
+  if (!hostId) return []
+  return jumpChainNames(props.hosts ?? [], hostId)
 }
 
 const tabsCovered = () => Boolean(props.assetLibraryCovered)
@@ -1563,6 +1568,9 @@ function finishSplitResize(): void {
             :host-id="session.hostId"
             :kind="session.kind"
             :backspace-mode="session.host?.backspaceMode || 'del'"
+            :jump-hosts="jumpHostsFor(session.hostId)"
+            :host-icon="session.host?.icon ?? ''"
+            :host-protocol="session.host?.protocol ?? session.kind"
             :host-name="session.host?.name ?? session.title"
             :username="session.host?.username ?? ''"
             :address="session.host?.address ?? ''"

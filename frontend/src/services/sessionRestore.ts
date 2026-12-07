@@ -16,6 +16,21 @@ export function readOpenSessions(): string[] {
   }
 }
 
+export function mergeRestoreHostIds(
+  current: string[],
+  remaining: string[],
+  isKnownHost: (hostId: string) => boolean,
+): string[] {
+  const merged: string[] = []
+  const seen = new Set<string>()
+  for (const hostId of [...current, ...remaining]) {
+    if (!isRestorableHostId(hostId) || seen.has(hostId) || !isKnownHost(hostId)) continue
+    seen.add(hostId)
+    merged.push(hostId)
+  }
+  return merged
+}
+
 export function writeOpenSessions(hostIds: string[]): void {
   try {
     const restorable = hostIds.filter(isRestorableHostId)

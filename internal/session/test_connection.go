@@ -124,14 +124,16 @@ func testTelnetReachable(ctx context.Context, input TestConnectionInput) error {
 	dialer := &net.Dialer{}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address, strconv.Itoa(port)))
 	if err != nil {
+
+		cause := describeFailureCause(err)
 		if errors.Is(err, context.DeadlineExceeded) {
-			return errno.New(errno.CodeTimeout, "session.timeout", "")
+			return errno.New(errno.CodeTimeout, "session.timeout", cause)
 		}
 		if errors.Is(err, context.Canceled) {
 			return err
 		}
 
-		return errno.New(errno.CodeConnFailed, "session.host_unreachable", "")
+		return errno.New(errno.CodeConnFailed, "session.host_unreachable", cause)
 	}
 	_ = conn.Close()
 	return nil

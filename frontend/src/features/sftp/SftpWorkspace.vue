@@ -33,6 +33,7 @@ import { writeClipboardText } from '../../services/clipboard'
 import { useSftpWorkspacePane, type SftpWorkspacePaneState } from './useSftpWorkspacePane'
 import { useSftpWorkspaceTransfers } from './useSftpWorkspaceTransfers'
 import { useI18n } from '@/locales'
+import { isToolbarItemVisible } from '../settings/toolbarCustomization'
 import { loadSettingsFromPreferences } from '../settings/settingsStore'
 
 const props = defineProps<{
@@ -890,6 +891,7 @@ onBeforeUnmount(() => {
         >
           <template #toolbar>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'parentDirectory')"
               :label="t('sftp.ui.parentDirectory')"
               size="icon-sm"
               :disabled="!left.localDirectory?.parentToken"
@@ -897,6 +899,7 @@ onBeforeUnmount(() => {
               ><Undo2 :size="15"
             /></IconButton>
             <RefreshIconButton
+              v-if="isToolbarItemVisible('sftp', 'refresh')"
               :label="t('sftp.ui.refreshDirectory')"
               :spinning="left.localLoading"
               :disabled="left.localLoading"
@@ -904,6 +907,7 @@ onBeforeUnmount(() => {
               @click="refresh(left)"
             />
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'toggleHidden')"
               :label="left.localShowHidden ? t('sftp.ui.hideHidden') : t('sftp.ui.showHidden')"
               size="icon-sm"
               :active="left.localShowHidden"
@@ -911,6 +915,7 @@ onBeforeUnmount(() => {
               ><Eye v-if="left.localShowHidden" :size="15" /><EyeOff v-else :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'createFolder')"
               :label="t('sftp.ui.createFolder')"
               size="icon-sm"
               :disabled="!left.localDirectory"
@@ -918,6 +923,7 @@ onBeforeUnmount(() => {
               ><FolderPlus :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'delete')"
               :label="t('sftp.ui.deleteSelected')"
               size="icon-sm"
               :disabled="deletePending !== null || !left.localDirectory || left.localSelectedNames.length === 0"
@@ -978,6 +984,7 @@ onBeforeUnmount(() => {
         >
           <template #toolbar>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'parentDirectory')"
               :label="t('sftp.ui.parentDirectory')"
               size="icon-sm"
               :disabled="left.remoteDirectory === '/'"
@@ -985,6 +992,7 @@ onBeforeUnmount(() => {
               ><Undo2 :size="15"
             /></IconButton>
             <RefreshIconButton
+              v-if="isToolbarItemVisible('sftp', 'refresh')"
               :label="t('sftp.ui.refreshDirectory')"
               :spinning="left.remoteLoading"
               :disabled="left.remoteLoading"
@@ -992,6 +1000,7 @@ onBeforeUnmount(() => {
               @click="refresh(left)"
             />
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'toggleHidden')"
               :label="left.remoteShowHidden ? t('sftp.ui.hideHidden') : t('sftp.ui.showHidden')"
               size="icon-sm"
               :active="left.remoteShowHidden"
@@ -999,6 +1008,7 @@ onBeforeUnmount(() => {
               ><Eye v-if="left.remoteShowHidden" :size="15" /><EyeOff v-else :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'uploadFile')"
               :label="t('sftp.ui.uploadFile')"
               size="icon-sm"
               :disabled="!left.selectedSessionId"
@@ -1006,6 +1016,7 @@ onBeforeUnmount(() => {
               ><Upload :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'uploadFolder')"
               :label="t('sftp.ui.uploadFolder')"
               size="icon-sm"
               :disabled="!left.selectedSessionId"
@@ -1013,6 +1024,7 @@ onBeforeUnmount(() => {
               ><FolderUp :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'createFolder')"
               :label="t('sftp.ui.createFolder')"
               size="icon-sm"
               :disabled="!left.selectedSessionId"
@@ -1020,6 +1032,7 @@ onBeforeUnmount(() => {
               ><FolderPlus :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'delete')"
               :label="t('sftp.ui.deleteSelected')"
               size="icon-sm"
               :disabled="deletePending !== null || !left.selectedSessionId || left.remoteSelectedPaths.length === 0"
@@ -1081,6 +1094,7 @@ onBeforeUnmount(() => {
         >
           <template #toolbar>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'parentDirectory')"
               :label="t('sftp.ui.parentDirectory')"
               size="icon-sm"
               :disabled="!right.localDirectory?.parentToken"
@@ -1088,6 +1102,7 @@ onBeforeUnmount(() => {
               ><Undo2 :size="15"
             /></IconButton>
             <RefreshIconButton
+              v-if="isToolbarItemVisible('sftp', 'refresh')"
               :label="t('sftp.ui.refreshDirectory')"
               :spinning="right.localLoading"
               :disabled="right.localLoading"
@@ -1095,6 +1110,7 @@ onBeforeUnmount(() => {
               @click="refresh(right)"
             />
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'toggleHidden')"
               :label="right.localShowHidden ? t('sftp.ui.hideHidden') : t('sftp.ui.showHidden')"
               size="icon-sm"
               :active="right.localShowHidden"
@@ -1102,6 +1118,7 @@ onBeforeUnmount(() => {
               ><Eye v-if="right.localShowHidden" :size="15" /><EyeOff v-else :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'createFolder')"
               :label="t('sftp.ui.createFolder')"
               size="icon-sm"
               :disabled="!right.localDirectory"
@@ -1109,6 +1126,7 @@ onBeforeUnmount(() => {
               ><FolderPlus :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'delete')"
               :label="t('sftp.ui.deleteSelected')"
               size="icon-sm"
               :disabled="deletePending !== null || !right.localDirectory || right.localSelectedNames.length === 0"
@@ -1169,6 +1187,7 @@ onBeforeUnmount(() => {
         >
           <template #toolbar>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'parentDirectory')"
               :label="t('sftp.ui.parentDirectory')"
               size="icon-sm"
               :disabled="right.remoteDirectory === '/'"
@@ -1176,6 +1195,7 @@ onBeforeUnmount(() => {
               ><Undo2 :size="15"
             /></IconButton>
             <RefreshIconButton
+              v-if="isToolbarItemVisible('sftp', 'refresh')"
               :label="t('sftp.ui.refreshDirectory')"
               :spinning="right.remoteLoading"
               :disabled="right.remoteLoading"
@@ -1183,6 +1203,7 @@ onBeforeUnmount(() => {
               @click="refresh(right)"
             />
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'toggleHidden')"
               :label="right.remoteShowHidden ? t('sftp.ui.hideHidden') : t('sftp.ui.showHidden')"
               size="icon-sm"
               :active="right.remoteShowHidden"
@@ -1190,6 +1211,7 @@ onBeforeUnmount(() => {
               ><Eye v-if="right.remoteShowHidden" :size="15" /><EyeOff v-else :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'uploadFile')"
               :label="t('sftp.ui.uploadFile')"
               size="icon-sm"
               :disabled="!right.selectedSessionId"
@@ -1197,6 +1219,7 @@ onBeforeUnmount(() => {
               ><Upload :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'uploadFolder')"
               :label="t('sftp.ui.uploadFolder')"
               size="icon-sm"
               :disabled="!right.selectedSessionId"
@@ -1204,6 +1227,7 @@ onBeforeUnmount(() => {
               ><FolderUp :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'createFolder')"
               :label="t('sftp.ui.createFolder')"
               size="icon-sm"
               :disabled="!right.selectedSessionId"
@@ -1211,6 +1235,7 @@ onBeforeUnmount(() => {
               ><FolderPlus :size="15"
             /></IconButton>
             <IconButton
+              v-if="isToolbarItemVisible('sftp', 'delete')"
               :label="t('sftp.ui.deleteSelected')"
               size="icon-sm"
               :disabled="deletePending !== null || !right.selectedSessionId || right.remoteSelectedPaths.length === 0"

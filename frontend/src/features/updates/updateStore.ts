@@ -201,6 +201,10 @@ export async function installUpdate(): Promise<void> {
   state.busy = true
   try {
     await updates.install()
+
+    try {
+      applyStatus(await updates.status())
+    } catch {}
   } catch (cause) {
     recordError(cause)
   } finally {

@@ -21,8 +21,16 @@ function sessionTabKind(kind?: string | null): SessionKind {
 import { finishSessionHistory, recordSessionStart, type SessionHistoryRecord } from '../services/history'
 import { toast } from '../services/toast'
 import { useI18n } from '../locales'
+import { isConnectionOverlayVisible, subscribeConnectionOverlayState } from '../features/sessions/connectionOverlay'
 
 export const AUTO_RECONNECT_DELAY_MS = 3000
+
+export const AUTO_RECONNECT_MAX_DELAY_MS = 60_000
+
+export function autoReconnectDelay(failures: number): number {
+  const attempt = Math.max(0, Math.trunc(failures))
+  return Math.min(AUTO_RECONNECT_DELAY_MS * 2 ** attempt, AUTO_RECONNECT_MAX_DELAY_MS)
+}
 
 const CLOSING_RECONCILE_POLL_DELAY_MS = 100
 
@@ -149,6 +157,8 @@ export function useSessionState(options: SessionStateOptions) {
 
   const autoReconnectTimers = new Map<SessionTab, number>()
 
+  const overlayBlockedTabs = new Set<SessionTab>()
+
   function autoReconnectEnabled(): boolean {
     return autoReconnect?.value === true
   }
@@ -161,12 +171,33 @@ export function useSessionState(options: SessionStateOptions) {
     const timer = autoReconnectTimers.get(tab)
     if (timer !== undefined) window.clearTimeout(timer)
     autoReconnectTimers.delete(tab)
+    overlayBlockedTabs.delete(tab)
     tab.autoReconnectPending = false
   }
 
   function cancelAllAutoReconnects(): void {
     for (const tab of [...autoReconnectTimers.keys()]) cancelAutoReconnect(tab)
+    overlayBlockedTabs.clear()
   }
+
+  function waitForOverlayDismissal(tab: SessionTab): void {
+    overlayBlockedTabs.add(tab)
+    tab.autoReconnectPending = true
+  }
+
+  const unsubscribeOverlayState = subscribeConnectionOverlayState((sessionId, visible) => {
+    if (visible) return
+    for (const tab of [...overlayBlockedTabs]) {
+      if (tab.id !== sessionId) continue
+      overlayBlockedTabs.delete(tab)
+      if (disposed || !sessions.value.includes(tab)) continue
+      if (!isUnexpectedSessionEnd(tab)) {
+        cancelAutoReconnect(tab)
+        continue
+      }
+      scheduleAutoReconnect(tab)
+    }
+  })
 
   function isUnexpectedSessionEnd(tab: SessionTab): boolean {
     if (tab.kind === 'telnet') return false
@@ -201,11 +232,21 @@ export function useSessionState(options: SessionStateOptions) {
       }
       return
     }
+
+    if (isConnectionOverlayVisible(tab.id)) {
+      waitForOverlayDismissal(tab)
+      return
+    }
     tab.autoReconnectPending = true
     const timer = window.setTimeout(() => {
       autoReconnectTimers.delete(tab)
+
+      if (isConnectionOverlayVisible(tab.id)) {
+        waitForOverlayDismissal(tab)
+        return
+      }
       void runAutoReconnect(tab)
-    }, AUTO_RECONNECT_DELAY_MS)
+    }, autoReconnectDelay(failures))
     autoReconnectTimers.set(tab, timer)
   }
 
@@ -999,6 +1040,7 @@ export function useSessionState(options: SessionStateOptions) {
 
   function close(): void {
     disposed = true
+    unsubscribeOverlayState()
     for (const sessionID of sessionPollTimers.keys()) stopSessionPolling(sessionID)
 
     cancelAllAutoReconnects()

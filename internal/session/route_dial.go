@@ -111,7 +111,7 @@ func routeDialFailure(err error, hops int) error {
 		return &sshclient.ConnectError{Stage: sshclient.StageProxy, Err: err}
 	}
 	if hops > 0 && sshclient.IsForwardDenied(err) {
-		return &sshclient.ConnectError{Stage: sshclient.StageJumpDial, Hop: hops - 1, Err: err}
+		return &sshclient.ConnectError{Stage: sshclient.StageJumpDial, Hop: hops, Err: err}
 	}
 	return err
 }

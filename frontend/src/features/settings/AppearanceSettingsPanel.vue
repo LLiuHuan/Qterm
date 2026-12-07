@@ -34,7 +34,11 @@ import {
   type HostColorStyle,
   type PageBackgroundSize,
   type ThemeMode,
+  type ToolbarId,
+  type ToolbarVisibility,
 } from './settingsStore'
+import ToolbarCustomizeDialog from './ToolbarCustomizeDialog.vue'
+import { TOOLBAR_ITEMS } from './toolbarCustomization'
 import {
   TERMINAL_THEMES,
   loadCustomTerminalThemes,
@@ -68,6 +72,8 @@ const props = withDefaults(
     terminalLightTheme?: TerminalThemeId
     terminalDarkTheme?: TerminalThemeId
     terminalThemeBackgroundScope?: import('./settingsStore').TerminalThemeBackgroundScope
+
+    toolbarVisibility?: ToolbarVisibility
   }>(),
   {
     minimalAppearance: false,
@@ -79,6 +85,7 @@ const props = withDefaults(
     terminalDarkTheme: 'default-dark',
     terminalThemeBackgroundScope: 'shell',
     pageBackgroundSize: 'cover',
+    toolbarVisibility: () => ({}),
   },
 )
 
@@ -100,7 +107,18 @@ const emit = defineEmits<{
   'update:terminalLightTheme': [value: TerminalThemeId]
   'update:terminalDarkTheme': [value: TerminalThemeId]
   'update:terminalThemeBackgroundScope': [value: import('./settingsStore').TerminalThemeBackgroundScope]
+  'update:toolbarVisibility': [value: ToolbarVisibility]
 }>()
+
+const TOOLBAR_IDS: readonly ToolbarId[] = ['window', 'terminal', 'sftp']
+
+const customizeToolbar = ref<ToolbarId | null>(null)
+
+function toolbarCount(toolbar: ToolbarId): { enabled: number; total: number } {
+  const items = TOOLBAR_ITEMS[toolbar]
+  const hidden = props.toolbarVisibility?.[toolbar] ?? []
+  return { enabled: items.filter((item) => !hidden.includes(item.id)).length, total: items.length }
+}
 
 const customThemes = ref<Array<TerminalTheme & { id: string }>>(loadCustomTerminalThemes())
 const editorOpen = ref(false)
@@ -802,6 +820,32 @@ function updateOpacity(kind: 'light' | 'dark', value: string | number): void {
         />
       </QtermSettingsRow>
     </div>
+    <QtermSettingsSectionHeader
+      class="settings-subsection-header mt-2"
+      :label="t('appearance.toolbar.section')"
+      :description="t('appearance.toolbar.sectionDescription')"
+    />
+    <div
+      class="settings-card border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+    >
+      <QtermSettingsRow
+        v-for="toolbar in TOOLBAR_IDS"
+        :key="toolbar"
+        :label="t(`appearance.toolbar.${toolbar}`)"
+        :description="t('appearance.toolbar.enabledCount', toolbarCount(toolbar))"
+      >
+        <QtermButton variant="outline" size="sm" type="button" @click="customizeToolbar = toolbar">
+          {{ t('appearance.toolbar.customize') }}
+        </QtermButton>
+      </QtermSettingsRow>
+    </div>
+    <ToolbarCustomizeDialog
+      :open="customizeToolbar !== null"
+      :toolbar="customizeToolbar ?? 'window'"
+      :visibility="props.toolbarVisibility ?? {}"
+      @update:open="(open) => !open && (customizeToolbar = null)"
+      @update:visibility="(value) => emit('update:toolbarVisibility', value)"
+    />
     <QtermSettingsSectionHeader
       class="settings-subsection-header mt-2"
       :label="t('appearance.core.terminalTheme')"

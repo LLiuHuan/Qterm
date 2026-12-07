@@ -56,6 +56,9 @@ type TelnetTerminal struct {
 	readBuf []byte
 	pending []byte
 
+	echoMu      sync.Mutex
+	echoPending []byte
+
 	negoMu     sync.Mutex
 	negotiator *telnetNegotiator
 
@@ -146,6 +149,13 @@ func (t *TelnetTerminal) Read(buffer []byte) (int, error) {
 			t.pending = t.pending[count:]
 			return count, nil
 		}
+		if echo := t.takeLocalEcho(); len(echo) > 0 {
+			count := copy(buffer, echo)
+			if count < len(echo) {
+				t.restoreLocalEcho(echo[count:])
+			}
+			return count, nil
+		}
 		count, readErr := t.conn.Read(t.readBuf)
 		if count > 0 {
 			var commands []telnetCommand
@@ -161,6 +171,11 @@ func (t *TelnetTerminal) Read(buffer []byte) (int, error) {
 			}
 		}
 		if readErr != nil {
+			if t.isLocalEchoWakeup(readErr) {
+
+				_ = t.conn.SetReadDeadline(time.Time{})
+				continue
+			}
 			t.finish(readErr)
 			if t.Closed() {
 
@@ -182,7 +197,54 @@ func (t *TelnetTerminal) Write(value []byte) (int, error) {
 	if err := t.writeFrames(frame); err != nil {
 		return 0, err
 	}
+	t.echoLocalInput(value)
 	return len(value), nil
+}
+
+func (t *TelnetTerminal) echoLocalInput(value []byte) {
+	t.negoMu.Lock()
+	localEcho := t.negotiator.localEnabled(telnetOptEcho) && !t.negotiator.remoteEnabled(telnetOptEcho)
+	t.negoMu.Unlock()
+	if !localEcho {
+		return
+	}
+	echo := telnetLocalEchoFrame(value)
+	if len(echo) == 0 {
+		return
+	}
+	t.echoMu.Lock()
+	t.echoPending = append(t.echoPending, echo...)
+	t.echoMu.Unlock()
+
+	_ = t.conn.SetReadDeadline(time.Now())
+}
+
+func (t *TelnetTerminal) takeLocalEcho() []byte {
+	t.echoMu.Lock()
+	defer t.echoMu.Unlock()
+	if len(t.echoPending) == 0 {
+		return nil
+	}
+	echo := t.echoPending
+	t.echoPending = nil
+	return echo
+}
+
+func (t *TelnetTerminal) restoreLocalEcho(rest []byte) {
+	if len(rest) == 0 {
+		return
+	}
+	t.echoMu.Lock()
+	t.echoPending = append(rest, t.echoPending...)
+	t.echoMu.Unlock()
+}
+
+func (t *TelnetTerminal) isLocalEchoWakeup(err error) bool {
+	if err == nil {
+		return false
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
 func (t *TelnetTerminal) Resize(columns int, rows int) error {
@@ -313,8 +375,9 @@ func (t *TelnetTerminal) finish(err error) {
 }
 
 func telnetConnectError(ctx context.Context, stage Stage, err error) error {
+
 	if contextErr := ctx.Err(); contextErr != nil {
-		err = contextErr
+		err = errors.Join(err, contextErr)
 	}
 	return &ConnectError{Stage: stage, Err: err, Protocol: telnetProtocolName}
 }
@@ -340,4 +403,25 @@ func normalizeTelnetSize(columns int, rows int) (int, int) {
 		return telnetDefaultColumns, telnetDefaultRows
 	}
 	return columns, rows
+}
+
+func telnetLocalEchoFrame(value []byte) []byte {
+	echo := make([]byte, 0, len(value)+8)
+	for _, b := range value {
+		switch {
+		case b == '\r':
+			echo = append(echo, '\r', '\n')
+		case b == '\n':
+			echo = append(echo, '\n')
+		case b == '\t':
+			echo = append(echo, '\t')
+		case b == 0x7f || b == 0x08:
+			echo = append(echo, '\b', ' ', '\b')
+		case b >= 0x20 && b < 0x7f:
+			echo = append(echo, b)
+		case b >= 0x80:
+			echo = append(echo, b)
+		}
+	}
+	return echo
 }

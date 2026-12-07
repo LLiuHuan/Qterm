@@ -22,6 +22,7 @@ import (
 
 	"changeme/internal/applock"
 	"changeme/internal/biometric"
+	"changeme/internal/connecttrace"
 	"changeme/internal/credential"
 	"changeme/internal/datadir"
 	"changeme/internal/diagnostics"
@@ -142,6 +143,13 @@ func Run(assets embed.FS, dataDirectory string) error {
 		tokens,
 	)
 	sessionService.SetConfigDir(dataRootFunc)
+
+	sessionService.SetTraceEmitter(func(event connecttrace.Event) {
+		if application.Get() == nil {
+			return
+		}
+		application.Get().Event.Emit(sessionTraceEventName, event)
+	})
 	sftpService := sftp.NewService()
 
 	remoteEditManager := remoteedit.NewManager(&sessionManagerSource{service: sessionService})

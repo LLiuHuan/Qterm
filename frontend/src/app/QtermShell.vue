@@ -100,6 +100,7 @@ import {
 import { openVncWindow } from '../services/vnc'
 import type { SessionAdoptionRebindRequest, VncSessionAdoptRequest } from '../services/sessionAdoptionChannel'
 import { setCommandHistoryEnabled, setCommandHistoryLimits } from '../services/command-history'
+import { sortHostsByRecency } from '../services/recentHosts'
 import { sftpErrorMessage } from '../services/sftp'
 import { decodeAppError, translateAppError, translateErrorKey } from '../services/errors'
 import { FILE_DROP_EVENT, resolveSelfWindowName, shouldHandleDrop } from '../services/fileDropOwnership'
@@ -336,6 +337,8 @@ const {
   appLocale,
   assetLibraryLayout,
   hostColorStyle,
+  toolbarVisibility,
+  setToolbarVisibility,
   sessionHistoryLimit,
   recordAllSessions,
   sftpDirectoryFollowMode,
@@ -1578,7 +1581,8 @@ const paletteItems = computed<PaletteItem[]>(() => {
       group: t('shell.palette.sessions'),
     })
   }
-  for (const host of hosts.value) {
+
+  for (const host of sortHostsByRecency(hosts.value)) {
     const groupName = groups.value.find((group) => group.id === host.groupId)?.name ?? ''
     const pieces = [
       host.username ? `${host.username}@${host.address}` : host.address,
@@ -3219,6 +3223,7 @@ onBeforeUnmount(() => {
       :tab-double-click-behavior="tabDoubleClickBehavior"
       :locale="appLocale"
       :asset-library-layout="assetLibraryLayout"
+      :toolbar-visibility="toolbarVisibility"
       :host-color-style="hostColorStyle"
       :session-history-limit="sessionHistoryLimit"
       :record-all-sessions="recordAllSessions"
@@ -3330,6 +3335,7 @@ onBeforeUnmount(() => {
       @update:local-shell-working-directory="setLocalShellSetting('localShellWorkingDirectory', $event)"
       @update:locale="setAppSetting('locale', $event)"
       @update:asset-library-layout="setAppSetting('assetLibraryLayout', $event)"
+      @update:toolbar-visibility="setToolbarVisibility"
       @update:host-color-style="setAppSetting('hostColorStyle', $event)"
       @update:session-history-limit="setAppSetting('sessionHistoryLimit', $event)"
       @update:record-all-sessions="setAppSetting('recordAllSessions', $event)"

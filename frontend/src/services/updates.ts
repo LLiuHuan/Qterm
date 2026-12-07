@@ -1,7 +1,16 @@
 import { createRuntimeGateway, hasWailsRuntime } from './runtime'
 
 export type UpdateState =
-  'idle' | 'checking' | 'up-to-date' | 'no-release' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed'
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'no-release'
+  | 'available'
+  | 'downloading'
+  | 'ready'
+  | 'installing'
+  | 'restart-required'
+  | 'failed'
 
 export interface UpdateAsset {
   name: string

@@ -857,6 +857,21 @@ export const settingsCoreEn: Record<string, string> = {
   'appearance.core.backgroundSize.tile': 'Tile',
   'appearance.core.assetTree': 'Asset tree',
   'appearance.core.assetTreeDescription': 'Adjust how host information is shown in the asset list on the left.',
+  'appearance.toolbar.section': 'Toolbars',
+  'appearance.toolbar.sectionDescription':
+    'Choose which buttons each toolbar shows. Hidden buttons stay available from the command palette or shortcuts.',
+  'appearance.toolbar.window': 'Window toolbar',
+  'appearance.toolbar.terminal': 'Terminal toolbar',
+  'appearance.toolbar.sftp': 'SFTP toolbar',
+  'appearance.toolbar.enabledCount': '{enabled} of {total} shown',
+  'appearance.toolbar.customize': 'Customize',
+  'appearance.toolbar.customizeTitle': 'Customize {name}',
+  'appearance.toolbar.customizeDescription':
+    'Enabled items appear on the toolbar; disabled items are hidden right away.',
+  'appearance.toolbar.reset': 'Reset to default',
+  'appearance.toolbar.done': 'Done',
+  'appearance.toolbar.item.navigation': 'Sidebar / asset library toggle',
+  'appearance.toolbar.item.theme': 'Theme toggle',
   'appearance.core.showHostAddress': 'Show connection address',
   'appearance.core.showHostAddressHelp':
     'Show the connection address or device information below the host name in the asset tree.',

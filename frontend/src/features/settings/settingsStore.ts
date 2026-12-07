@@ -32,6 +32,10 @@ export const HOST_COLOR_STYLES: HostColorStyle[] = ['block', 'background']
 
 export type AssetLibraryLayout = 'sidebar' | 'workspace'
 
+export type ToolbarId = 'window' | 'terminal' | 'sftp'
+
+export type ToolbarVisibility = Partial<Record<ToolbarId, string[]>>
+
 export type PageBackgroundSize = 'cover' | 'contain' | 'stretch' | 'tile'
 
 export const PAGE_BACKGROUND_SIZES: PageBackgroundSize[] = ['cover', 'contain', 'stretch', 'tile']
@@ -61,6 +65,8 @@ export interface QtermSettings {
   assetLibraryLayout?: AssetLibraryLayout
 
   hostColorStyle?: HostColorStyle
+
+  toolbarVisibility?: ToolbarVisibility
 
   recordAllSessions?: boolean
 
@@ -245,6 +251,8 @@ export const DEFAULT_SETTINGS: QtermSettings = {
 
   assetLibraryLayout: 'sidebar',
   hostColorStyle: 'block',
+
+  toolbarVisibility: {},
   recordAllSessions: false,
   sessionHistoryLimit: 200,
   recordingDirectory: '',
@@ -462,6 +470,28 @@ function normalizeGlobalShortcut(value: unknown): string {
   return trimmed
 }
 
+const TOOLBAR_IDS: ToolbarId[] = ['window', 'terminal', 'sftp']
+
+function normalizeToolbarVisibility(value: unknown): ToolbarVisibility {
+  if (!value || typeof value !== 'object') return {}
+  const source = value as Record<string, unknown>
+  const result: ToolbarVisibility = {}
+  for (const id of TOOLBAR_IDS) {
+    const list = source[id]
+    if (!Array.isArray(list)) continue
+    const ids = Array.from(
+      new Set(
+        list
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      ),
+    ).slice(0, 64)
+    if (ids.length > 0) result[id] = ids
+  }
+  return result
+}
+
 export function normalizeSettings(value: unknown): QtermSettings {
   if (!value || typeof value !== 'object') return { ...DEFAULT_SETTINGS }
   const candidate = value as Partial<Record<keyof QtermSettings, unknown>>
@@ -476,6 +506,7 @@ export function normalizeSettings(value: unknown): QtermSettings {
   const hostColorStyle = HOST_COLOR_STYLES.includes(candidate.hostColorStyle as HostColorStyle)
     ? (candidate.hostColorStyle as HostColorStyle)
     : DEFAULT_SETTINGS.hostColorStyle
+  const toolbarVisibility = normalizeToolbarVisibility(candidate.toolbarVisibility)
   const normalizeBoundedInteger = (raw: unknown, fallback: number, min: number, max: number): number => {
     const parsed = Number(raw)
     return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.round(parsed))) : fallback
@@ -876,6 +907,7 @@ export function normalizeSettings(value: unknown): QtermSettings {
     locale,
     assetLibraryLayout,
     hostColorStyle,
+    toolbarVisibility,
     recordAllSessions,
     sessionHistoryLimit,
     recordingDirectory: typeof candidate.recordingDirectory === 'string' ? candidate.recordingDirectory.trim() : '',

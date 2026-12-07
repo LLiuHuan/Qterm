@@ -4,7 +4,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Send,
   BookmarkPlus,
@@ -40,10 +40,25 @@ import {
   TriangleAlert,
   Languages,
   Sparkles,
+  ListChecks,
 } from '@lucide/vue'
 import { toast } from '../../services/toast'
 import { registerTerminalTailReader, forgetTerminalTailReader } from './terminalTail'
 import { registerTerminalInput, forgetTerminalInput, publishTerminalOutput } from './terminalInput'
+import {
+  clearSessionTrace,
+  loadConnectionLogPath,
+  loadSessionTrace,
+  sessionTraceEvents,
+  traceFailure,
+  traceSteps,
+  type TraceFailure,
+  type TraceStep,
+} from './sessionTrace'
+import { setConnectionOverlayVisible } from './connectionOverlay'
+import { dialogThemeContextKey } from '@/components/common/dialog'
+import { claimConnectionOverlay, isConnectionOverlayOwner, releaseConnectionOverlay } from './connectionOverlayFocus'
+import { createConnectionOverlayLinger } from './connectionOverlayLinger'
 import ShortcutKeycaps from '../settings/ShortcutKeycaps.vue'
 import { QtermButton } from '@/components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '@/components/common/dialog'
@@ -68,6 +83,7 @@ import {
 } from '../../components/common/overlay-controls'
 import { QtermInput } from '../../components/common/form-controls'
 import { readClipboardText, writeClipboardText } from '../../services/clipboard'
+import { localizeErrorDetail, localizedErrorKey } from '../../services/errors'
 import { toXtermActionLinksFromBuffer } from './terminalActionLinks'
 import { activateTerminalActionLink } from './terminalActionLinkActions'
 import type { ILink } from '@xterm/xterm'
@@ -152,6 +168,7 @@ import { useI18n } from '@/locales'
 import type { SyncGroupView } from '../terminal-control/types'
 import { subscribeTerminalInputSource } from './terminalInputSource'
 import { ScrollArea } from '../../components/common/control-primitives'
+import SessionConnectionProgress, { type SessionConnectionProgressLabels } from './SessionConnectionProgress.vue'
 
 const TERMINAL_MENU_SHORTCUTS = {
   copy: 'copyTerminalSelection',
@@ -178,6 +195,11 @@ const props = withDefaults(
     backspaceMode?: 'del' | 'bs'
 
     kind: SessionKind
+
+    jumpHosts?: string[]
+
+    hostIcon?: string
+    hostProtocol?: string
     hostName: string
     username: string
     address: string
@@ -287,6 +309,9 @@ const props = withDefaults(
     credentialPromptRules: () => [],
     credentials: () => [],
     typeCredential: undefined,
+    jumpHosts: () => [],
+    hostIcon: '',
+    hostProtocol: '',
     lightTheme: 'default-light',
     darkTheme: 'default-dark',
   },
@@ -2220,6 +2245,293 @@ function handleKeydown(event: KeyboardEvent): void {
   else emit('closeSession', props.sessionId)
 }
 
+const traceEventList = computed(() => sessionTraceEvents(props.sessionId))
+const traceStepList = computed<TraceStep[]>(() => traceSteps(traceEventList.value))
+const tracePanelOpen = ref(false)
+
+const traceDismissed = ref(false)
+const traceLogPath = ref('')
+const traceCopied = ref(false)
+
+const traceReadyLinger = createConnectionOverlayLinger()
+
+const traceAvailable = computed(
+  () => props.kind !== 'local' && props.state !== 'preview' && traceEventList.value.length > 0,
+)
+const traceVisible = computed(() => {
+  if (!traceAvailable.value) return false
+  if (props.state === 'closed' || props.state === 'closing') return false
+
+  if (traceDismissed.value && !sessionReady.value) return false
+  return tracePanelOpen.value || !sessionReady.value || traceReadyLinger.active.value
+})
+
+const traceModalVisible = computed(() => traceVisible.value && isConnectionOverlayOwner(props.sessionId))
+
+function dismissTraceOverlay(): void {
+  traceReadyLinger.cancel()
+  traceDismissed.value = true
+}
+
+function reopenTraceOverlay(): void {
+  traceReadyLinger.cancel()
+  traceDismissed.value = false
+  tracePanelOpen.value = true
+  claimConnectionOverlay(props.sessionId)
+}
+
+watch(
+  () => [traceVisible.value, props.active] as const,
+  ([wants, active]) => {
+    if (!wants) {
+      releaseConnectionOverlay(props.sessionId)
+      return
+    }
+    if (active) claimConnectionOverlay(props.sessionId)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => [props.sessionId, traceModalVisible.value] as const,
+  ([sessionId, visible], previous) => {
+    if (previous && previous[0] && previous[0] !== sessionId) {
+      setConnectionOverlayVisible(previous[0], false)
+    }
+    setConnectionOverlayVisible(sessionId, visible)
+  },
+  { immediate: true },
+)
+
+const dialogTheme = inject(dialogThemeContextKey, null)
+const dialogThemeClass = computed(() => dialogTheme?.value.className ?? '')
+const dialogThemeStyle = computed(() => dialogTheme?.value.style ?? {})
+
+const traceModalRef = ref<HTMLElement | null>(null)
+
+function handleTraceModalKeydown(event: KeyboardEvent): void {
+  if (!traceModalVisible.value) return
+  if (event.key === 'Escape' && !event.isComposing) {
+    event.preventDefault()
+    event.stopPropagation()
+    dismissTraceOverlay()
+    return
+  }
+  const target = event.target as Node | null
+  if (target && traceModalRef.value?.contains(target)) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+watch(traceModalVisible, (visible) => {
+  if (visible) {
+    window.addEventListener('keydown', handleTraceModalKeydown, true)
+    void nextTick(() => traceModalRef.value?.focus())
+  } else {
+    window.removeEventListener('keydown', handleTraceModalKeydown, true)
+
+    void nextTick(() => focusTerminalIfAllowed())
+  }
+})
+
+watch(
+  () => props.state,
+  (state) => {
+    if (state === 'connecting' || state === 'authenticating') traceDismissed.value = false
+  },
+)
+
+watch(sessionReady, (ready) => {
+  traceReadyLinger.cancel()
+  if (!ready || !traceAvailable.value || traceDismissed.value) return
+  traceReadyLinger.start()
+})
+
+onBeforeUnmount(() => {
+  traceReadyLinger.cancel()
+  window.removeEventListener('keydown', handleTraceModalKeydown, true)
+  releaseConnectionOverlay(props.sessionId)
+  setConnectionOverlayVisible(props.sessionId, false)
+})
+
+const traceCurrent = computed<TraceStep | null>(() => {
+  const steps = traceStepList.value
+  const active = steps.find(
+    (step) => step.status === 'failed' || step.status === 'waiting' || step.status === 'started',
+  )
+  return active ?? steps.at(-1) ?? null
+})
+
+const traceFailed = computed(
+  () => props.state === 'failed' || traceStepList.value.some((step) => step.status === 'failed'),
+)
+
+const traceRunning = computed(() => traceCurrent.value?.status === 'started' && !traceFailed.value)
+const traceNeedsYou = computed(() => traceCurrent.value?.status === 'waiting' && !traceFailed.value)
+
+const traceFailureSummary = computed<TraceFailure | null>(() => traceFailure(traceEventList.value))
+const traceCurrentDetail = computed(() => {
+  const failure = traceFailureSummary.value
+  if (failure?.errorKey) {
+    const message = localizedErrorKey(failure.errorKey)
+    if (message) return message
+  }
+  if (traceFailed.value) {
+    return localizeErrorDetail(traceCurrent.value?.detail || failure?.cause || '')
+  }
+  return localizeErrorDetail(traceCurrent.value?.detail ?? '')
+})
+const traceCurrentTitle = computed(() => {
+  const current = traceCurrent.value
+  if (!current) return t('shell.terminal.trace.title')
+
+  if (current.status === 'failed') {
+    return t('shell.terminal.trace.stageFailed', { stage: traceStageNames.value[current.stage] ?? '' })
+  }
+
+  return traceStageActive.value[current.stage] ?? traceStageLabel(current)
+})
+const traceRows = computed(() =>
+  traceStepList.value.map((step) => ({
+    ...step,
+
+    title: t(`shell.terminal.trace.stage.${step.stage}`),
+    detail: localizeErrorDetail(step.detail ?? ''),
+  })),
+)
+
+const TRACE_STAGES = ['session', 'route', 'proxy', 'tcp', 'hostkey', 'auth', 'pty', 'shell', 'sftp'] as const
+const traceStageNames = computed<Record<string, string>>(() =>
+  Object.fromEntries(TRACE_STAGES.map((stage) => [stage, t(`shell.terminal.trace.stage.${stage}`)])),
+)
+const traceStageActive = computed<Record<string, string>>(() =>
+  Object.fromEntries(TRACE_STAGES.map((stage) => [stage, t(`shell.terminal.trace.stageActive.${stage}`)])),
+)
+const traceLabels = computed<SessionConnectionProgressLabels>(() => ({
+  title: t('shell.terminal.trace.title'),
+  connection: `${props.username}@${props.address}:${props.port}`,
+  connected: t('shell.terminal.trace.connected'),
+  hideLogs: t('shell.terminal.trace.hideLogs'),
+  showLogs: t('shell.terminal.trace.showLogs'),
+  needsYou: t('shell.terminal.trace.needsYou'),
+  logHint: t('shell.terminal.trace.logHint'),
+  copyLogPath: t('shell.terminal.trace.copyLogPath'),
+  logCopied: t('shell.terminal.trace.logCopied'),
+  close: t('shell.app.close'),
+  retry: t('shell.terminal.reconnect'),
+  badgeJump: t('shell.terminal.trace.badgeJump'),
+  badgeDirect: t('shell.terminal.trace.badgeDirect'),
+  elapsed: t('shell.terminal.trace.elapsed'),
+  localNode: t('shell.terminal.trace.localNode'),
+  targetNode: t('shell.terminal.trace.targetNode'),
+  hop: t('shell.terminal.trace.hop'),
+  hopProgress: t('shell.terminal.trace.hopProgress'),
+  dismiss: t('shell.terminal.trace.dismiss'),
+  stageActive: traceStageActive.value,
+  stageNames: traceStageNames.value,
+}))
+
+const traceProgress = computed(() => {
+  const steps = traceStepList.value
+  if (!steps.length) return 0
+  const done = steps.filter((step) => step.status === 'ok' || step.status === 'skipped').length
+  const partial = traceRunning.value || traceNeedsYou.value ? 0.5 : 0
+  return Math.min(100, Math.round(((done + partial) / steps.length) * 100))
+})
+
+const traceStartedAt = computed(() => traceEventList.value[0]?.at ?? 0)
+const traceClock = ref(Date.now())
+let traceClockTimer: number | undefined
+
+const traceSettled = computed(
+  () => sessionReady.value || props.state === 'failed' || props.state === 'closed' || traceFailed.value,
+)
+
+const traceElapsed = computed(() => {
+  if (!traceStartedAt.value) return ''
+  const finishedAt = traceSettled.value ? (traceEventList.value.at(-1)?.at ?? traceClock.value) : traceClock.value
+
+  const totalSeconds = Math.max(0, Math.round((finishedAt - traceStartedAt.value) / 1000))
+  if (totalSeconds < 60) return t('shell.terminal.trace.durationSeconds', { value: totalSeconds })
+  return t('shell.terminal.trace.durationMinutes', {
+    minutes: Math.floor(totalSeconds / 60),
+    seconds: totalSeconds % 60,
+  })
+})
+
+watch(
+  [traceVisible, traceSettled],
+  ([visible, settled]) => {
+    if (visible && !settled) {
+      traceClock.value = Date.now()
+      traceClockTimer = window.setInterval(() => {
+        traceClock.value = Date.now()
+      }, 500)
+      return
+    }
+
+    if (traceClockTimer !== undefined) {
+      window.clearInterval(traceClockTimer)
+      traceClockTimer = undefined
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.sessionId,
+  (sessionId) => {
+    void loadSessionTrace(sessionId)
+  },
+  { immediate: true },
+)
+
+watch(sessionReady, (ready) => {
+  if (!ready) {
+    tracePanelOpen.value = true
+    return
+  }
+  tracePanelOpen.value = false
+  void loadConnectionLogPath().then((path) => {
+    traceLogPath.value = path
+  })
+})
+
+onMounted(() => {
+  void loadConnectionLogPath().then((path) => {
+    traceLogPath.value = path
+  })
+})
+
+onBeforeUnmount(() => {
+  clearSessionTrace(props.sessionId)
+  if (traceClockTimer !== undefined) {
+    window.clearInterval(traceClockTimer)
+    traceClockTimer = undefined
+  }
+})
+
+function traceStageLabel(step: TraceStep): string {
+  const stage = t(`shell.terminal.trace.stage.${step.stage}`)
+  if (step.hopIndex <= 0) return stage
+  const hop = step.label || t('shell.terminal.trace.hop', { hop: step.hopIndex })
+  return `${stage} · ${hop}`
+}
+
+async function copyTraceLogPath(): Promise<void> {
+  if (!traceLogPath.value) return
+  try {
+    await writeClipboardText(traceLogPath.value)
+    traceCopied.value = true
+    toast.success(t('shell.terminal.trace.logCopied'))
+    window.setTimeout(() => {
+      traceCopied.value = false
+    }, 1500)
+  } catch {
+    toast.error(t('shell.terminal.copyFailed'))
+  }
+}
+
 const accessibleStatus = computed(() => {
   if (props.autoReconnectPending === true) return t('shell.terminal.autoReconnectPending')
   if (!props.persistent || props.state === 'preview') {
@@ -4000,6 +4312,44 @@ onBeforeUnmount(() => {
           <span>{{ sessionWarnings.join(' ') }}</span>
         </p>
 
+        <Teleport to="body">
+          <div
+            v-if="traceModalVisible"
+            class="qterm-dialog-overlay fixed inset-0 isolate z-50 flex items-center justify-center bg-black/10 p-4"
+            ref="traceModalRef"
+            tabindex="-1"
+            data-session-trace-modal
+          >
+            <SessionConnectionProgress
+              :class="dialogThemeClass"
+              :style="dialogThemeStyle"
+              :host-name="hostName"
+              :connection="traceLabels.connection"
+              :elapsed="traceElapsed"
+              :current-title="traceCurrentTitle"
+              :current-detail="traceCurrentDetail"
+              :jump-hosts="props.jumpHosts ?? []"
+              :host-icon="props.hostIcon"
+              :host-protocol="props.hostProtocol"
+              :steps="traceRows"
+              :progress="traceProgress"
+              :running="traceRunning"
+              :needs-you="traceNeedsYou"
+              :failed="traceFailed"
+              :ready="sessionReady"
+              :panel-open="tracePanelOpen"
+              :log-path="traceLogPath"
+              :copied="traceCopied"
+              :labels="traceLabels"
+              @update:panel-open="tracePanelOpen = $event"
+              @copy-log="copyTraceLogPath"
+              @dismiss="dismissTraceOverlay"
+              @close="emit('closeSession', props.sessionId)"
+              @retry="emit('reconnectSession', props.sessionId)"
+            />
+          </div>
+        </Teleport>
+
         <button
           v-if="outputPaused"
           type="button"
@@ -4342,6 +4692,9 @@ onBeforeUnmount(() => {
           </ContextMenuItem>
         </ContextMenuSubContent>
       </ContextMenuSub>
+      <ContextMenuItem v-if="traceAvailable" @select="reopenTraceOverlay"
+        ><ListChecks :size="14" />{{ t('shell.terminal.trace.show') }}</ContextMenuItem
+      >
       <ContextMenuSeparator />
       <ContextMenuItem @select="selectAll"
         ><TextSelect :size="14" />{{ t('shell.terminal.selectAll') }}</ContextMenuItem

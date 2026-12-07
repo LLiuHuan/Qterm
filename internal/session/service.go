@@ -53,6 +53,8 @@ type Service struct {
 	started  bool
 
 	recordings *recordingRegistry
+
+	trace *traceStore
 }
 
 type OpenSessionResult struct {
@@ -74,14 +76,35 @@ type TestConnectionInput struct {
 }
 
 func NewService(hosts SessionHostSource, credentials SessionCredentialSource, tokens StreamTokens) *Service {
-	return &Service{
+	service := &Service{
 		configDir:   datadir.DefaultRootFunc(),
 		userHomeDir: os.UserHomeDir,
 		hosts:       hosts,
 		credentials: credentials,
 		tokens:      tokens,
 		recordings:  newRecordingRegistry(),
+		trace:       newTraceStore(),
 	}
+
+	service.trace.setLogDir(service.connectionLogDirectory)
+	return service
+}
+
+func (s *Service) connectionLogDirectory() (string, error) {
+	if s == nil {
+		return "", nil
+	}
+	s.mu.RLock()
+	configDir := s.configDir
+	s.mu.RUnlock()
+	if configDir == nil {
+		return "", nil
+	}
+	root, err := configDir()
+	if err != nil || strings.TrimSpace(root) == "" {
+		return "", err
+	}
+	return filepath.Join(root, "logs"), nil
 }
 
 func AttachRecordingIndex(s *Service, index RecordingIndex) {
@@ -194,6 +217,7 @@ func (s *Service) Start(ctx context.Context) error {
 	s.serialConnector = serialConnector
 
 	manager.SetOrphanSessionFinalizer(s.finalizeOrphanSession)
+	manager.SetTraceStore(s.trace)
 
 	s.connector = connector
 	s.telnetConnector = telnetConnector

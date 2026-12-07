@@ -443,6 +443,17 @@ func (s *Service) Install(ctx context.Context) error {
 	)
 	s.setState(StateInstalling, func(status *Status) { status.Release = release })
 	if err := s.launchReplacer(ctx, stagedPath, executable); err != nil {
+
+		if errors.Is(err, ErrRelaunchFailed) {
+			s.setState(StateRestartRequired, func(status *Status) { status.Release = release })
+			slog.Warn("update installed but relaunch failed",
+				"event", "update.install.restart_required",
+				"version", release.Version,
+				"target", executable,
+				"error", err,
+			)
+			return nil
+		}
 		key, detail := errorFields(err)
 
 		slog.Warn("update install handoff failed",
