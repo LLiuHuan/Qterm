@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ClipboardCopy, Download, ExternalLink, FolderOpen, RefreshCw, RotateCcw, Trash2 } from '@lucide/vue'
+import {
+  BookOpen,
+  Bug,
+  ClipboardCopy,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from '@lucide/vue'
 import { System } from '@wailsio/runtime'
 import { toast } from '../../services/toast'
 import { IconButton, QtermButton, SegmentedTabs } from '../../components/common'
@@ -23,6 +33,7 @@ import { checkUpdate, downloadUpdate, installUpdate, ensureUpdateChecks, useUpda
 import { describeUpdateError } from '../updates/updateError'
 import { formatByteSize } from '../../lib/format'
 import { openExternalUrl } from '../../services/externalLink'
+import { PROJECT_ISSUES_URL, docsUrlForLocale } from '../../services/projectLinks'
 import { dataDirectory, dataDirectoryAvailable, describeDataDirectoryError } from '../../services/dataDirectory'
 import type { DataDirectoryInfo } from '../../../bindings/changeme/internal/app/models'
 import { updatesAvailable } from '../../services/updates'
@@ -35,7 +46,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ resourcesImported: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const desktopAvailable = diagnosticsAvailable()
 
 const debugMode = ref<DebugLogMode>('normal')
@@ -149,6 +160,14 @@ async function installNow(): Promise<void> {
   window.setTimeout(() => {
     void import('@wailsio/runtime').then(({ Application }) => Application.Quit())
   }, 400)
+}
+
+function openDocs(): void {
+  void openExternalUrl(docsUrlForLocale(locale.value))
+}
+
+function openIssues(): void {
+  void openExternalUrl(PROJECT_ISSUES_URL)
 }
 
 function openReleasePage(): void {
@@ -415,6 +434,26 @@ async function downloadLog(): Promise<void> {
           <dd class="mt-1 font-mono text-xs">{{ environment.arch }}</dd>
         </div>
       </dl>
+    </section>
+
+    <section
+      class="settings-card p-4 border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+      :aria-label="t('about.help.title')"
+    >
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <strong class="text-sm">{{ t('about.help.title') }}</strong>
+        <small class="text-xs text-qt-muted">{{ t('about.help.description') }}</small>
+      </span>
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <QtermButton variant="outline" type="button" data-help-docs @click="openDocs">
+          <BookOpen :size="14" aria-hidden="true" />
+          {{ t('about.help.docs') }}
+        </QtermButton>
+        <QtermButton variant="outline" type="button" data-help-issues @click="openIssues">
+          <Bug :size="14" aria-hidden="true" />
+          {{ t('about.help.issues') }}
+        </QtermButton>
+      </div>
     </section>
 
     <AssetTransferPanel
