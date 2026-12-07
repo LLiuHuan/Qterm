@@ -2,6 +2,8 @@
 
 在现有 VitePress 工程中迭代的 Qterm 双语产品官网。保留已认可的 Dither、流光、线框、章节结构与大字页脚；V7 保留真实 Qterm 界面结构；02 流程与 04 外观手动切换，03 工作流自动循环，按钮光圈在可见区域持续旋转。完善亮色波浪与页脚按钮；V9 页脚按用户指定接入 Vue Bits Tech Text，使用虚线字形、选区和工程辅助线效果。
 
+本站部署在 <https://lliuhuan.github.io/Qterm/>，由公开仓 `Qterm` 的 `.github/workflows/docs.yml` 自动构建发布。
+
 ## 本地运行
 
 使用 Node 22 与 npm；唯一依赖锁文件是 `package-lock.json`。
@@ -12,7 +14,7 @@ npm run verify
 npm run dev
 ```
 
-访问终端显示的地址下的 `/docs/zh/`、`/docs/en/`。默认端口 5173，已占用时自动递增。
+访问终端显示的地址下的 `/Qterm/zh/`、`/Qterm/en/`（base 默认 `/Qterm/`，与 GitHub Pages 项目站一致；本地想要根路径可设 `QTERM_SITE_BASE=/`）。默认端口 5173，已占用时自动递增。
 
 ```sh
 npm run preview
