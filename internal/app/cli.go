@@ -97,8 +97,9 @@ func (s *Service) startCLIServer(ctx context.Context) error {
 			sftp:        s.sftp,
 			remoteEdits: s.remoteEdits,
 		},
-		Shell:   cliShell{sessions: s.sessions}.open,
-		Version: "qterm",
+		Shell:         cliShell{sessions: s.sessions}.open,
+		Version:       "qterm",
+		CollectMemory: s.collectMemoryForCLI,
 
 		Locked: func() bool { return s.appLocked.Load() },
 

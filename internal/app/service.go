@@ -17,6 +17,7 @@ import (
 	"changeme/internal/diagnostics"
 	"changeme/internal/fonts"
 	"changeme/internal/host"
+	"changeme/internal/memorymaintenance"
 	"changeme/internal/otp"
 	"changeme/internal/preferences"
 	"changeme/internal/preview"
@@ -80,6 +81,8 @@ type Service struct {
 
 	appLock     *applock.Manager
 	diagnostics *diagnostics.Manager
+
+	memoryMaintenance *memorymaintenance.Manager
 
 	updates *update.Service
 
@@ -403,6 +406,7 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 
 	s.appLocked.Store(s.appLock != nil && s.appLock.Status().Enabled)
 
+	s.startMemoryMaintenance(ctx)
 	if err := s.startCLIServer(ctx); err != nil {
 		logCLIError(err)
 	}
@@ -426,6 +430,11 @@ func (s *Service) ServiceShutdown() error {
 	var firstErr error
 
 	s.stopCLIServer()
+	if s.memoryMaintenance != nil {
+		if err := s.memoryMaintenance.Close(); err != nil {
+			firstErr = err
+		}
+	}
 
 	if s.updates != nil {
 		_ = s.updates.Close()

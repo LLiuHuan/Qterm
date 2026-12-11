@@ -19,6 +19,12 @@ includes:
   android: ./build/android/Taskfile.yml
 
 tasks:
+  build:memory-experiment:
+    summary: Builds the Windows Network tracking A/B experiment (not a verified leak fix)
+    cmds:
+      - npm --prefix frontend run build
+      - node tools/memory-diagnostics/build-network-experiment.mjs --arch {{.ARCH | default "amd64"}} {{if eq .FORCE "true"}}--force{{end}}
+
   build:
     summary: Builds the application
     cmds:

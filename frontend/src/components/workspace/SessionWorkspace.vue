@@ -1625,6 +1625,7 @@ function finishSplitResize(): void {
             :state="session.state"
             :stream-token="session.streamToken"
             :reconnecting="session.reconnectInFlight === true"
+            :silent-reconnect="session.silentReconnect === true"
             @stream-status="emit('streamStatus', $event)"
             @close-session="requestCloseSession($event)"
             @reconnect-session="emit('reconnectSession', $event)"

@@ -156,20 +156,21 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
       }
       if (!transfersInitialized) transfersInitialized = true
       else if (completedNow) void options.loadDirectory(options.directory.value)
-    } catch (reason) {
-      if (!options.isCurrentSessionOperation(generation, sessionID) || sequence !== transferRequestSequence) return
-      transferError.value = sftpErrorMessage(reason, options.t('sftp.ui.operationFailed'))
+    } catch {
     } finally {
       if (sequence === transferRequestSequence) transfersLoading.value = false
     }
   }
 
   async function runTransferAction(action: () => Promise<unknown>): Promise<void> {
+    const sessionID = options.sessionId()
+    const generation = options.sessionGeneration()
     transferError.value = ''
     try {
       await action()
-      await refreshTransfers()
+      if (options.isCurrentSessionOperation(generation, sessionID)) await refreshTransfers()
     } catch (reason) {
+      if (!options.isCurrentSessionOperation(generation, sessionID)) return
       transferError.value = sftpErrorMessage(reason, options.t('sftp.ui.operationFailed'))
     }
   }

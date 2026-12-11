@@ -103,7 +103,7 @@ func (s *Service) ListRemotePrincipals(ctx context.Context, sessionID string) (m
 	defer cancel()
 	fileSystem, err := manager.TransferFileSystem(ctx, strings.TrimSpace(sessionID))
 	if err != nil {
-		return model.RemotePrincipals{}, ServiceError(err)
+		return model.RemotePrincipals{}, s.OperationError(ctx, manager, strings.TrimSpace(sessionID), err)
 	}
 	defer func() { _ = fileSystem.Close() }()
 	reader, ok := fileSystem.(principalFileSystem)
@@ -112,11 +112,11 @@ func (s *Service) ListRemotePrincipals(ctx context.Context, sessionID string) (m
 	}
 	users, err := readRemotePrincipals(ctx, reader, "/etc/passwd")
 	if err != nil {
-		return model.RemotePrincipals{}, entryOperationError(err)
+		return model.RemotePrincipals{}, s.OperationError(ctx, manager, strings.TrimSpace(sessionID), err)
 	}
 	groups, err := readRemotePrincipals(ctx, reader, "/etc/group")
 	if err != nil {
-		return model.RemotePrincipals{}, entryOperationError(err)
+		return model.RemotePrincipals{}, s.OperationError(ctx, manager, strings.TrimSpace(sessionID), err)
 	}
 	return model.RemotePrincipals{Users: users, Groups: groups}, nil
 }
@@ -209,7 +209,7 @@ func (s *Service) remoteOperation(ctx context.Context, sessionID, remotePath str
 	defer cancel()
 	fileSystem, err := manager.TransferFileSystem(ctx, sessionID)
 	if err != nil {
-		return ServiceError(err)
+		return s.OperationError(ctx, manager, sessionID, err)
 	}
 	operations, ok := fileSystem.(entryFileSystem)
 	if !ok {
@@ -220,7 +220,7 @@ func (s *Service) remoteOperation(ctx context.Context, sessionID, remotePath str
 	operationErr := operation(ctx, operations, remotePath)
 
 	_ = fileSystem.Close()
-	return entryOperationError(operationErr)
+	return s.OperationError(ctx, manager, sessionID, entryOperationError(operationErr))
 }
 
 func parsePermissionMode(value string) (os.FileMode, bool) {
@@ -260,7 +260,7 @@ func (s *Service) mutateEntry(ctx context.Context, sessionID, remotePath string,
 
 	fileSystem, err := manager.TransferFileSystem(ctx, sessionID)
 	if err != nil {
-		return ServiceError(err)
+		return s.OperationError(ctx, manager, sessionID, err)
 	}
 	operations, ok := fileSystem.(entryFileSystem)
 	if !ok {
@@ -278,7 +278,7 @@ func (s *Service) mutateEntry(ctx context.Context, sessionID, remotePath string,
 	if remove && errors.Is(operationErr, context.DeadlineExceeded) {
 		return errno.New(errno.CodeTimeout, "sftp.entry_delete_incomplete", "")
 	}
-	return entryOperationError(operationErr)
+	return s.OperationError(ctx, manager, sessionID, entryOperationError(operationErr))
 }
 
 func remoteTreeRemoverOf(manager any) remoteTreeRemover {

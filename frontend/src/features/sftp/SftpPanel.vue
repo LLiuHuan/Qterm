@@ -279,7 +279,8 @@ const followBusy = ref(false)
 const followError = ref('')
 const followNotice = ref('')
 const followNoticeOpen = ref(false)
-async function runFollow(action: 'probe' | 'configure'): Promise<void> {
+
+async function runFollow(action: 'probe' | 'configure', automatic = false): Promise<void> {
   if (props.directoryFollowMode === 'session' || props.directoryFollowMode === 'disabled') return
   if (!props.available || !props.sessionId || props.preview) return
   followAbort?.abort()
@@ -301,14 +302,14 @@ async function runFollow(action: 'probe' | 'configure'): Promise<void> {
     } else if (result === 'missing' && followDirectory.value && !followPromptDismissed.value)
       followPromptOpen.value = true
   } catch (reason) {
-    if (!controller.signal.aborted)
+    if (!controller.signal.aborted && !automatic)
       followError.value = sftpErrorMessage(reason, t('sftp.ui.directoryFollowDetectFailed'))
   } finally {
     if (followAbort === controller) followBusy.value = false
   }
 }
-function probeFollow(): Promise<void> {
-  return runFollow('probe')
+function probeFollow(automatic = false): Promise<void> {
+  return runFollow('probe', automatic)
 }
 function configureFollow(): Promise<void> {
   return runFollow('configure')
@@ -345,7 +346,7 @@ async function hydrateFollowPreference(): Promise<void> {
         props.sessionId &&
         !value.promptDismissed
       )
-        void probeFollow()
+        void probeFollow(true)
     }
   } catch {}
 }
@@ -463,7 +464,7 @@ watch(
       followDirectory.value &&
       !followPromptDismissed.value
     )
-      void probeFollow()
+      void probeFollow(true)
   },
   { immediate: true },
 )
@@ -975,8 +976,11 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
       </template>
     </SftpBrowserPane>
     <p v-if="followNotice" role="status">{{ followNotice }}</p>
-    <p v-if="followError && !followPromptOpen" class="sftp-transfer-error text-xs" role="alert">{{ followError }}</p>
-    <p v-if="transferError" class="sftp-transfer-error text-xs" role="alert">{{ transferError }}</p>
+
+    <p v-if="followError && !followPromptOpen && available" class="sftp-transfer-error text-xs" role="alert">
+      {{ followError }}
+    </p>
+    <p v-if="transferError && available" class="sftp-transfer-error text-xs" role="alert">{{ transferError }}</p>
     <TransferProgressPanel
       v-if="showTransferPanel"
       :key="sessionId"

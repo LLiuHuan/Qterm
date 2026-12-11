@@ -29,6 +29,7 @@ import (
 	"changeme/internal/fonts"
 	"changeme/internal/host"
 	"changeme/internal/legacydata"
+	"changeme/internal/memorymaintenance"
 	"changeme/internal/preview"
 	"changeme/internal/proxy"
 	"changeme/internal/remoteedit"
@@ -51,6 +52,28 @@ func reportWailsError(err error) {
 func Run(assets embed.FS, dataDirectory string) error {
 
 	recoverFromFailedUpdate()
+
+	webview2DiagnosticArgs, diagnosticErr := webview2DiagnosticBrowserArguments(runtime.GOOS, os.Getenv(webview2DiagnosticPortEnv))
+	if diagnosticErr != nil {
+		return diagnosticErr
+	}
+	if err := validateNetworkTrackingExperiment(runtime.GOOS, os.Getenv(networkTrackingExperimentEnv)); err != nil {
+		return err
+	}
+	maintenanceOptions, err := memoryMaintenanceOptions(os.Getenv(memoryMaintenanceIntervalEnv))
+	if err != nil {
+		return err
+	}
+	if isNetworkTrackingExperiment(os.Getenv(networkTrackingExperimentEnv)) {
+
+		maintenanceOptions.Disabled = true
+		slog.Warn("experimental Windows network tracking is disabled; browser request cancellation is not fully preserved")
+	}
+	maintenanceOptions.OnResult = logMemoryMaintenanceResult
+	maintenanceManager, err := memorymaintenance.NewManager(maintenanceOptions)
+	if err != nil {
+		return err
+	}
 
 	if err := ensureWebView2Available(); err != nil {
 		return err
@@ -179,6 +202,7 @@ func Run(assets embed.FS, dataDirectory string) error {
 	)
 
 	service.adhoc = adhocRegistry
+	service.memoryMaintenance = maintenanceManager
 	service.SetDataRoot(dataRoot, resolution.Portable)
 	service.SetPortableOrigin(resolution.MarkerPath, resolution.Redirected)
 
@@ -191,6 +215,7 @@ func Run(assets embed.FS, dataDirectory string) error {
 		webviewUserDataPath = filepath.Join(dataRoot, "webview")
 	}
 
+	desktopTransport := desktopRuntimeTransport(runtime.GOOS, windowsLoopbackBuild)
 	app := application.New(application.Options{
 		Name:         "Qterm",
 		Description:  "A cross-platform SSH workspace",
@@ -201,11 +226,15 @@ func Run(assets embed.FS, dataDirectory string) error {
 
 		ShouldQuit: service.allowQuit,
 		Services:   []application.Service{application.NewService(service)},
+		Transport:  desktopTransport,
 
-		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Assets: desktopRuntimeAssets(application.AssetFileServerFS(assets), desktopTransport),
 
 		SingleInstance: singleInstance,
-		Windows:        application.WindowsOptions{WebviewUserDataPath: webviewUserDataPath},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath:   webviewUserDataPath,
+			AdditionalBrowserArgs: webview2DiagnosticArgs,
+		},
 
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})

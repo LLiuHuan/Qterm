@@ -70,6 +70,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
+	if command == "memory" && len(rest) > 0 && rest[0] == "scripts" {
+		if err := runMemoryScripts(rest[1:], stdout, stderr); err != nil {
+			return exitCodeFor(err, stderr)
+		}
+		return exitOK
+	}
+
 	handshake, err := cliapi.ReadHandshake(options.handshakePath)
 	if err != nil {
 		fmt.Fprintf(stderr, "qterm-cli: %v: %v\n", errHandshake, err)
@@ -217,6 +224,8 @@ func printUsage(w io.Writer) {
   sftp write <sessionID> <path> --expected-hash <hash> [--content <text> | --content-file <file>]
                                             覆盖写入远端文本文件（哈希不匹配则冲突）
   shell <sessionID> [--cols N] [--rows N]   打开远端交互式终端（独立 PTY，不影响 GUI 终端）
+  memory collect                            请求应用整理 Go 空闲堆并返回结果
+  memory scripts --output <目录>             导出当前平台的内置维护脚本（离线）
   completion <bash|zsh|fish>                输出 shell 补全脚本（source 后生效）
 
 退出码:
@@ -250,6 +259,8 @@ func dispatch(c *client, command string, args []string) error {
 		return c.cmdSftp(args)
 	case "shell":
 		return c.cmdShell(args)
+	case "memory":
+		return c.cmdMemory(args)
 	case "completion":
 		return c.cmdCompletion(args)
 	case "help":
@@ -541,7 +552,7 @@ func (c *client) cmdCompletion(args []string) error {
 	return nil
 }
 
-const qtermSubcommands = "status hosts sessions open close exec sftp shell completion help"
+const qtermSubcommands = "status hosts sessions open close exec sftp shell memory completion help"
 
 const bashCompletionScript = `# qterm-cli bash 补全：source <(qterm-cli completion bash)
 _qterm_cli_complete() {
@@ -551,6 +562,7 @@ _qterm_cli_complete() {
   case "$prev" in
     completion) COMPREPLY=( $(compgen -W "bash zsh fish" -- "$cur") ); return 0 ;;
     sftp) COMPREPLY=( $(compgen -W "ls read write" -- "$cur") ); return 0 ;;
+    memory) COMPREPLY=( $(compgen -W "collect scripts" -- "$cur") ); return 0 ;;
   esac
   if [ "$COMP_CWORD" -le 1 ]; then
     COMPREPLY=( $(compgen -W "` + qtermSubcommands + `" -- "$cur") )
@@ -573,6 +585,7 @@ _qterm_cli() {
   case "${words[2]}" in
     completion) _values 'shell' bash zsh fish ;;
     sftp) _values 'action' ls read write ;;
+    memory) _values 'action' collect scripts ;;
     *) _files ;;
   esac
 }
@@ -583,6 +596,7 @@ const fishCompletionScript = `# qterm-cli fish 补全：qterm-cli completion fis
 complete -c qterm-cli -f -n '__fish_use_subcommand' -a '` + qtermSubcommands + `'
 complete -c qterm-cli -f -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
 complete -c qterm-cli -f -n '__fish_seen_subcommand_from sftp' -a 'ls read write'
+complete -c qterm-cli -f -n '__fish_seen_subcommand_from memory' -a 'collect scripts'
 `
 
 func (c *client) cmdSftp(args []string) error {

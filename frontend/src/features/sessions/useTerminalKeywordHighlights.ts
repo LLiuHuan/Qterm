@@ -12,6 +12,15 @@ interface UseTerminalKeywordHighlightsOptions {
 interface KeywordDecoration {
   marker: IMarker
   decoration: IDecoration
+  descriptor: KeywordDecorationDescriptor
+}
+
+interface KeywordDecorationDescriptor {
+  line: number
+  x: number
+  width: number
+  foregroundColor: string
+  backgroundColor?: string
 }
 
 const MAX_KEYWORD_DECORATIONS = 1000
@@ -39,6 +48,7 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
   let keywordRenderSubscription: Disposable | null = null
   let keywordHighlightFrame: number | null = null
   let keywordDecorations: KeywordDecoration[] = []
+  let keywordTerminal: Terminal | null = null
 
   function clearKeywordHighlights(): void {
     for (const { decoration, marker } of keywordDecorations) {
@@ -46,6 +56,39 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
       marker.dispose()
     }
     keywordDecorations = []
+    keywordTerminal = null
+  }
+
+  function isKeywordDecorationLive(item: KeywordDecoration): boolean {
+    return (
+      item.marker.isDisposed === false &&
+      item.marker.line === item.descriptor.line &&
+      item.decoration.isDisposed === false
+    )
+  }
+
+  function sameKeywordDecorationDescriptor(
+    current: KeywordDecorationDescriptor,
+    desired: KeywordDecorationDescriptor,
+  ): boolean {
+    return (
+      current.line === desired.line &&
+      current.x === desired.x &&
+      current.width === desired.width &&
+      current.foregroundColor === desired.foregroundColor &&
+      current.backgroundColor === desired.backgroundColor
+    )
+  }
+
+  function canReuseKeywordDecorations(terminal: Terminal, desired: KeywordDecorationDescriptor[]): boolean {
+    return (
+      keywordTerminal === terminal &&
+      keywordDecorations.length === desired.length &&
+      keywordDecorations.every(
+        (current, index) =>
+          isKeywordDecorationLive(current) && sameKeywordDecorationDescriptor(current.descriptor, desired[index]!),
+      )
+    )
   }
 
   function keywordLineText(line: {
@@ -155,16 +198,15 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
       clearKeywordHighlights()
       return
     }
-    clearKeywordHighlights()
     const cursorLine = active.baseY + active.cursorY
 
     const firstVisibleLine = Math.max(0, active.viewportY)
     const lastVisibleLine = Math.min(active.length, firstVisibleLine + terminal.rows)
-    let decorationCount = 0
+    const desiredDecorations: KeywordDecorationDescriptor[] = []
 
     const orderedRules = [...rules].reverse()
     for (let lineIndex = firstVisibleLine; lineIndex < lastVisibleLine;) {
-      if (decorationCount >= MAX_KEYWORD_DECORATIONS) break
+      if (desiredDecorations.length >= MAX_KEYWORD_DECORATIONS) break
       const line = active.getLine(lineIndex)
       if (!line) {
         lineIndex += 1
@@ -191,30 +233,45 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
             const to = Math.min(matchEnd, segmentEnd)
             if (from >= to) continue
             const range = keywordCellRange(segment.line, segment.columns, from - segmentStart, to - from)
-            const marker = terminal.registerMarker(segment.lineIndex - cursorLine)
-            if (!marker) continue
-
-            const decoration = terminal.registerDecoration({
-              marker,
+            desiredDecorations.push({
+              line: segment.lineIndex,
               x: range.x,
               width: range.width,
               foregroundColor: rule.color,
               ...(backgroundColor ? { backgroundColor } : {}),
-              layer: 'bottom',
             })
-            if (decoration) {
-              keywordDecorations.push({ marker, decoration })
-              decorationCount += 1
-            } else {
-              marker.dispose()
-            }
-            if (decorationCount >= MAX_KEYWORD_DECORATIONS) break
+            if (desiredDecorations.length >= MAX_KEYWORD_DECORATIONS) break
           }
-          if (decorationCount >= MAX_KEYWORD_DECORATIONS) break
+          if (desiredDecorations.length >= MAX_KEYWORD_DECORATIONS) break
         }
-        if (decorationCount >= MAX_KEYWORD_DECORATIONS) break
+        if (desiredDecorations.length >= MAX_KEYWORD_DECORATIONS) break
       }
     }
+
+    if (canReuseKeywordDecorations(terminal, desiredDecorations)) return
+
+    clearKeywordHighlights()
+    const nextDecorations: KeywordDecoration[] = []
+    for (const descriptor of desiredDecorations) {
+      const marker = terminal.registerMarker(descriptor.line - cursorLine)
+      if (!marker) continue
+
+      const decoration = terminal.registerDecoration({
+        marker,
+        x: descriptor.x,
+        width: descriptor.width,
+        foregroundColor: descriptor.foregroundColor,
+        ...(descriptor.backgroundColor ? { backgroundColor: descriptor.backgroundColor } : {}),
+        layer: 'bottom',
+      })
+      if (decoration) {
+        nextDecorations.push({ marker, decoration, descriptor })
+      } else {
+        marker.dispose()
+      }
+    }
+    keywordDecorations = nextDecorations
+    keywordTerminal = terminal
   }
 
   function queueKeywordHighlights(): void {

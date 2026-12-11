@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -59,6 +60,8 @@ type Deps struct {
 	Locked func() bool
 
 	CommandGate func(command string) error
+
+	CollectMemory func(context.Context) (json.RawMessage, error)
 }
 
 type Server struct {

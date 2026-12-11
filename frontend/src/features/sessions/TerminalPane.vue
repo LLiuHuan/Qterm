@@ -59,6 +59,7 @@ import { setConnectionOverlayVisible } from './connectionOverlay'
 import { dialogThemeContextKey } from '@/components/common/dialog'
 import { claimConnectionOverlay, isConnectionOverlayOwner, releaseConnectionOverlay } from './connectionOverlayFocus'
 import { createConnectionOverlayLinger } from './connectionOverlayLinger'
+import { shouldShowConnectionOverlay } from './connectionOverlayVisibility'
 import ShortcutKeycaps from '../settings/ShortcutKeycaps.vue'
 import { QtermButton } from '@/components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '@/components/common/dialog'
@@ -256,6 +257,8 @@ const props = withDefaults(
     autoReconnectPending?: boolean
 
     reconnecting?: boolean
+
+    silentReconnect?: boolean
 
     closeConfirmPending?: boolean
     renderEngine?: TerminalRenderEngine
@@ -2272,16 +2275,24 @@ const traceCopied = ref(false)
 
 const traceReadyLinger = createConnectionOverlayLinger()
 
+const traceAttemptReady = ref(false)
+
 const traceAvailable = computed(
   () => props.kind !== 'local' && props.state !== 'preview' && traceEventList.value.length > 0,
 )
-const traceVisible = computed(() => {
-  if (!traceAvailable.value) return false
-  if (props.state === 'closed' || props.state === 'closing') return false
 
-  if (traceDismissed.value && !sessionReady.value) return false
-  return tracePanelOpen.value || !sessionReady.value || traceReadyLinger.active.value
-})
+const traceVisible = computed(() =>
+  shouldShowConnectionOverlay({
+    available: traceAvailable.value,
+    state: props.state,
+    attemptReady: traceAttemptReady.value,
+    sessionReady: sessionReady.value,
+    dismissed: traceDismissed.value,
+    panelOpen: tracePanelOpen.value,
+    lingerActive: traceReadyLinger.active.value,
+    silent: props.silentReconnect === true,
+  }),
+)
 
 const traceModalVisible = computed(() => traceVisible.value && isConnectionOverlayOwner(props.sessionId))
 
@@ -2354,15 +2365,24 @@ watch(traceModalVisible, (visible) => {
 watch(
   () => props.state,
   (state) => {
-    if (state === 'connecting' || state === 'authenticating') traceDismissed.value = false
+    if (state === 'connecting' || state === 'authenticating') {
+      traceDismissed.value = false
+
+      traceAttemptReady.value = false
+    }
   },
 )
 
-watch(sessionReady, (ready) => {
-  traceReadyLinger.cancel()
-  if (!ready || !traceAvailable.value || traceDismissed.value) return
-  traceReadyLinger.start()
-})
+watch(
+  sessionReady,
+  (ready) => {
+    if (ready) traceAttemptReady.value = true
+    traceReadyLinger.cancel()
+    if (!ready || !traceAvailable.value || traceDismissed.value) return
+    traceReadyLinger.start()
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
   traceReadyLinger.cancel()

@@ -471,6 +471,41 @@ func RemoteDirectoryEntries(directory string, entries []fs.FileInfo) ([]model.Re
 	return result, nil
 }
 
+func (s *Service) OperationError(ctx context.Context, manager *sessionapp.SessionManager, sessionID string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
+		return ServiceError(err)
+	}
+	state, known := sessionStateAfterCall(ctx, manager, sessionID)
+	return mapDisconnectedTimeout(err, state, known)
+}
+
+func mapDisconnectedTimeout(err error, state model.SessionState, stateKnown bool) error {
+	if !stateKnown || state == model.SessionStateConnected {
+		return err
+	}
+	return errno.New(errno.CodeSessionClosed, "session.disconnected", "")
+}
+
+func sessionStateAfterCall(
+	ctx context.Context,
+	manager *sessionapp.SessionManager,
+	sessionID string,
+) (model.SessionState, bool) {
+	if manager == nil || strings.TrimSpace(sessionID) == "" {
+		return "", false
+	}
+	probeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	snapshot, err := manager.Get(probeCtx, sessionID)
+	if err != nil {
+		return "", false
+	}
+	return snapshot.State, true
+}
+
 func TransferServiceError(err error) error {
 	if errno.Extract(err) != nil {
 		return err

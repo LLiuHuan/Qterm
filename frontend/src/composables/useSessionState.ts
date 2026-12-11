@@ -257,7 +257,7 @@ export function useSessionState(options: SessionStateOptions) {
       return
     }
     tab.autoReconnectFailures = (tab.autoReconnectFailures ?? 0) + 1
-    await reconnectSession(tab.id)
+    await reconnectSession(tab.id, { automatic: true })
     if (disposed || !sessions.value.includes(tab)) return
 
     if (isUnexpectedSessionEnd(tab)) scheduleAutoReconnect(tab)
@@ -565,7 +565,7 @@ export function useSessionState(options: SessionStateOptions) {
     }
   }
 
-  async function reconnectSession(sessionID: string): Promise<void> {
+  async function reconnectSession(sessionID: string, reconnectOptions: { automatic?: boolean } = {}): Promise<void> {
     const session = sessions.value.find((item) => item.id === sessionID)
     if (!session) return
     const host = hosts.value.find((item) => item.id === session.hostId)
@@ -581,6 +581,8 @@ export function useSessionState(options: SessionStateOptions) {
     session.autoReconnectSuppressed = false
     session.closeReason = undefined
     session.exitCode = undefined
+
+    session.silentReconnect = reconnectOptions.automatic === true
     stopSessionPolling(previousID)
     session.reconnectInFlight = true
     session.state = 'closing'

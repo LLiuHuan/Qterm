@@ -63,6 +63,12 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleExec(w, r)
+	case path == "/v1/memory/collect":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleMemoryCollect(w, r)
 	case path == "/v1/sftp/list":
 		if method != http.MethodGet {
 			methodNotAllowed(w)

@@ -53,6 +53,8 @@ export interface SessionTab {
 
   autoReconnectPending?: boolean
 
+  silentReconnect?: boolean
+
   autoReconnectFailures?: number
 
   autoReconnectGivenUp?: boolean

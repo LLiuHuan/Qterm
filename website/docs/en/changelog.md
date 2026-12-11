@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.1.9
+
+Published on GitHub: 2026-12-11 (UTC).
+
+- Built-in **periodic memory maintenance** (every 30 minutes by default, tied to the app lifecycle): reclaims idle Go heap on every platform, and on Windows also trims the working set of this instance's WebView2 renderer processes once their private working set reaches 512 MiB (no priority changes, no killing processes). Adjust the interval with `QTERM_MEMORY_MAINTENANCE_INTERVAL` (`0` disables, `5m`–`24h`).
+- Manual maintenance and sampling: `qterm memory collect` runs one maintenance pass on demand, and `qterm memory scripts --output <dir>` exports the sampling/maintenance scripts for all three platforms without overwriting existing files or installing scheduled tasks.
+- WebView2 memory diagnostics (off by default): with `QTERM_WEBVIEW2_DEBUG_PORT` set, sample JS heap, DOM, process PrivateBytes/WorkingSet and MemoryInfra events over a loopback port to track memory growth after long runs.
+- Terminal keyword highlights now reuse the registered markers/decorations and only rebuild when matches or colors really change — far fewer idle repaints and allocations (measured: 901 decoration passes in 15 seconds before, 1 after).
+- The connection-steps overlay only auto-opens when the current connection attempt never succeeded: disconnects no longer pop it, and silent auto-reconnects do not pop it either (it used to show a card that looked like a successful connection).
+- No more unexplained “Operation timed out, please retry.” under the SFTP file list: failures of background requests (directory-follow probe, transfer-list polling) are no longer reported as user-operation failures, and stale errors from a previous session are hidden while disconnected.
+- Fixed: Windows memory keeps growing over long runs — added periodic maintenance, fixed the idle self-triggered repaint loop of terminal keyword highlights (continuous allocation), and added the WebView2 diagnostics entry to reproduce and locate it.
+- Fixed: the connection-steps overlay popped up after a disconnect showing the previous successful steps.
+- Fixed: the overlay covered the terminal during auto-reconnect, making it look like a manual connection.
+- Fixed: a ten-second operation failing on the old session landed after reconnect and pasted its timeout onto the new connection.
+
+Summarized from the [official v0.1.9 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.1.9).
+
 ## v0.1.8
 
 Published on GitHub: 2026-12-07 (UTC).
