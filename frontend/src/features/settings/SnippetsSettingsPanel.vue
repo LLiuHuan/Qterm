@@ -294,6 +294,8 @@ function createSnippet(): void {
 function openCreateDialogWithContent(command: string): void {
   createSnippet()
   content.value = command
+
+  if (command.includes('\n')) autoExecute.value = true
 }
 function editSnippet(item: Snippet): void {
   editing.value = item
@@ -430,8 +432,11 @@ function dropGroup(title: string): void {
   next.splice(targetIndex, 0, moved!)
   commandGroups.value = next
 }
-function handleCreateRequest(): void {
-  createSnippet()
+
+function handleCreateRequest(event?: Event): void {
+  const content = (event as CustomEvent<{ content?: string }> | undefined)?.detail?.content
+  if (typeof content === 'string' && content) openCreateDialogWithContent(content)
+  else createSnippet()
 }
 function handleAssetsImported(): void {
   void load()

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { MessageSquare, Search } from '@lucide/vue'
 import { QtermButton, QtermEmptyState, QtermInput } from '../../components/common'
+import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { useI18n } from '../../locales'
 import type { ArchivedChat } from '../../services/aiProviders'
@@ -88,9 +89,11 @@ function formatTime(at: number): string {
           </QtermButton>
         </div>
 
-        <div
+        <ScrollArea
           v-if="filtered.length"
-          class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+          type="hover"
+          :scroll-hide-delay="600"
+          class="min-h-0 min-w-0 flex-1"
           data-ai-history-list
         >
           <div class="flex min-w-0 flex-col gap-2 pe-1">
@@ -131,7 +134,7 @@ function formatTime(at: number): string {
               </span>
             </button>
           </div>
-        </div>
+        </ScrollArea>
 
         <QtermEmptyState
           v-else

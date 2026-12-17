@@ -191,6 +191,7 @@ onBeforeUnmount(stopCopiedTimer)
               </div>
 
               <pre
+                data-qt-thin-scrollbar
                 class="m-0 min-w-0 max-h-[min(30vh,220px)] overflow-auto whitespace-pre-wrap break-all rounded-lg border border-qt-border px-3 py-2 font-mono text-xs text-qt-text"
                 >{{ props.process.command || '—' }}</pre>
             </section>

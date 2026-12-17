@@ -7,6 +7,7 @@ import {
   FolderOpen,
   History,
   MonitorUp,
+  Network,
   ScrollText,
   Palette,
   Gauge,
@@ -20,13 +21,19 @@ import {
 } from '@lucide/vue'
 import { DockerIcon } from '../../components/common/icon'
 import type { Component } from 'vue'
-import { computed } from 'vue'
-import { Separator } from '../common/control-primitives'
+import { computed, ref, watch } from 'vue'
+import { VueDraggable } from 'vue-draggable-plus'
 import IconButton from '../common/button/IconButton.vue'
 import RefreshIconButton from '../common/button/RefreshIconButton.vue'
 import type { ToolPanel } from '@/types/qterm.ts'
 import { useI18n } from '@/locales'
 import { isToolbarItemVisible } from '../../features/settings/toolbarCustomization'
+import {
+  TOOL_RAIL_BOTTOM_IDS,
+  commitToolRailOrder,
+  orderToolRailItems,
+  type ToolRailSection,
+} from '../../features/settings/toolRailOrder'
 
 const props = withDefaults(
   defineProps<{
@@ -98,11 +105,79 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
     entry('tunnels', t('shell.toolRail.tunnels'), Route),
     entry('otp', t('shell.toolRail.otp'), KeyRound),
     entry('processes', t('shell.monitor.tabProcesses'), Gauge),
+    entry('netconns', t('shell.monitor.net.title'), Network),
 
     entry('services', t('shell.services.title'), Server),
     aiTool,
+
+    entry('history', t('shell.toolRail.history'), History),
   ].filter((tool) => isToolbarItemVisible('terminal', tool.id))
 })
+
+type RailEntry = { id: ToolPanel; label: string; icon: Component; disabled: boolean }
+type BottomEntry = { id: (typeof TOOL_RAIL_BOTTOM_IDS)[number] }
+
+const orderedTools = computed<RailEntry[]>(() => orderToolRailItems(tools.value, 'top'))
+const topTools = ref<RailEntry[]>([])
+watch(orderedTools, (next) => (topTools.value = [...next]), { immediate: true })
+
+const orderedBottom = computed<BottomEntry[]>(() => {
+  const items: BottomEntry[] = props.rdpActive
+    ? [{ id: 'rdpReconnect' }, { id: 'rdpDisconnect' }]
+    : [
+        { id: 'reconnect' },
+        { id: 'disconnect' },
+        ...(isToolbarItemVisible('terminal', 'themes') ? [{ id: 'themes' as const }] : []),
+      ]
+  return orderToolRailItems(items, 'bottom')
+})
+const bottomTools = ref<BottomEntry[]>([])
+watch(orderedBottom, (next) => (bottomTools.value = [...next]), { immediate: true })
+
+function bottomLabel(id: BottomEntry['id']): string {
+  switch (id) {
+    case 'reconnect':
+      return t('shell.toolRail.reconnect')
+    case 'disconnect':
+      return t('shell.toolRail.disconnect')
+    case 'themes':
+      return t('shell.toolRail.theme')
+    case 'rdpReconnect':
+      return t('shell.rdp.reconnect')
+    case 'rdpDisconnect':
+      return t('shell.rdp.disconnect')
+  }
+}
+
+function bottomDisabled(id: BottomEntry['id']): boolean {
+  if (id === 'reconnect') return !props.canReconnect
+  if (id === 'disconnect') return !props.canDisconnect
+  return false
+}
+
+function activateBottom(id: BottomEntry['id']): void {
+  switch (id) {
+    case 'reconnect':
+      emit('reconnect')
+      return
+    case 'disconnect':
+      emit('disconnect')
+      return
+    case 'themes':
+      emit('toggleTool', 'themes')
+      return
+    case 'rdpReconnect':
+      emit('rdpReconnect')
+      return
+    case 'rdpDisconnect':
+      emit('rdpDisconnect')
+  }
+}
+
+function persistOrder(section: ToolRailSection): void {
+  const ids = section === 'top' ? topTools.value.map((item) => item.id) : bottomTools.value.map((item) => item.id)
+  commitToolRailOrder(section, ids)
+}
 </script>
 
 <template>
@@ -156,10 +231,19 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
       </IconButton>
     </template>
 
-    <template v-else-if="!props.rdpActive">
+    <VueDraggable
+      v-else-if="!props.rdpActive"
+      v-model="topTools"
+      class="tool-rail-group flex w-full flex-col items-start gap-1.25"
+      :animation="150"
+      draggable=".tool-rail-item"
+      :force-fallback="true"
+      @end="persistOrder('top')"
+    >
       <IconButton
+        class="tool-rail-item"
         tooltip-side="left"
-        v-for="tool in tools"
+        v-for="tool in topTools"
         :key="tool.id"
         :label="tool.disabled ? `${tool.label} · ${t('shell.adhoc.toolUnavailable')}` : tool.label"
         :disabled="tool.disabled"
@@ -169,62 +253,42 @@ const tools = computed<Array<{ id: ToolPanel; label: string; icon: Component; di
       >
         <component :is="tool.icon" :size="17" aria-hidden="true" />
       </IconButton>
-    </template>
-    <template v-if="!props.rdpActive && !props.localSession && isToolbarItemVisible('terminal', 'history')">
-      <Separator class="tool-rail-divider self-center" />
-      <IconButton
-        tooltip-side="left"
-        :label="t('shell.toolRail.history')"
-        :active="props.activeTool === 'history'"
-        :pressed="props.activeTool === 'history'"
-        @click="emit('toggleTool', 'history')"
-      >
-        <History :size="17" aria-hidden="true" />
-      </IconButton>
-    </template>
+    </VueDraggable>
     <div class="flex-1"></div>
 
-    <template v-if="props.rdpActive">
-      <RefreshIconButton
-        mode="action"
-        tooltip-side="left"
-        :label="t('shell.rdp.reconnect')"
-        size="icon"
-        icon-class="size-[17px]"
-        @click="emit('rdpReconnect')"
-      />
-      <IconButton tooltip-side="left" :label="t('shell.rdp.disconnect')" @click="emit('rdpDisconnect')">
-        <Unplug :size="17" aria-hidden="true" />
-      </IconButton>
-    </template>
-    <template v-else>
-      <RefreshIconButton
-        mode="action"
-        tooltip-side="left"
-        :label="t('shell.toolRail.reconnect')"
-        size="icon"
-        icon-class="size-[17px]"
-        :disabled="!props.canReconnect"
-        @click="emit('reconnect')"
-      />
-      <IconButton
-        tooltip-side="left"
-        :label="t('shell.toolRail.disconnect')"
-        :disabled="!props.canDisconnect"
-        @click="emit('disconnect')"
-      >
-        <Unplug :size="17" aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        v-if="isToolbarItemVisible('terminal', 'themes')"
-        tooltip-side="left"
-        :label="t('shell.toolRail.theme')"
-        :active="props.activeTool === 'themes'"
-        :pressed="props.activeTool === 'themes'"
-        @click="emit('toggleTool', 'themes')"
-      >
-        <Palette :size="17" aria-hidden="true" />
-      </IconButton>
-    </template>
+    <VueDraggable
+      v-model="bottomTools"
+      class="tool-rail-group flex w-full flex-col items-start gap-1.25"
+      :animation="150"
+      draggable=".tool-rail-item"
+      :force-fallback="true"
+      @end="persistOrder('bottom')"
+    >
+      <template v-for="entry in bottomTools" :key="entry.id">
+        <RefreshIconButton
+          v-if="entry.id === 'reconnect' || entry.id === 'rdpReconnect'"
+          class="tool-rail-item"
+          mode="action"
+          tooltip-side="left"
+          :label="bottomLabel(entry.id)"
+          size="icon"
+          icon-class="size-[17px]"
+          :disabled="bottomDisabled(entry.id)"
+          @click="activateBottom(entry.id)"
+        />
+        <IconButton
+          v-else
+          class="tool-rail-item"
+          tooltip-side="left"
+          :label="bottomLabel(entry.id)"
+          :disabled="bottomDisabled(entry.id)"
+          :active="entry.id === 'themes' && props.activeTool === 'themes'"
+          :pressed="entry.id === 'themes' && props.activeTool === 'themes'"
+          @click="activateBottom(entry.id)"
+        >
+          <component :is="entry.id === 'themes' ? Palette : Unplug" :size="17" aria-hidden="true" />
+        </IconButton>
+      </template>
+    </VueDraggable>
   </aside>
 </template>

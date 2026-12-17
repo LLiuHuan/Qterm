@@ -466,8 +466,7 @@
 }
 
 .qterm-shell .terminal-metrics-separator,
-.qterm-shell .terminal-metrics [data-slot='separator'],
-.qterm-shell .tool-rail-divider {
+.qterm-shell .terminal-metrics [data-slot='separator'] {
   border-color: var(--qt-border);
 }
 

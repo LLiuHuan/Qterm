@@ -53,6 +53,11 @@
   height: 22px;
   flex: none;
 }
+
+.pane-titlebar .pane-title-rename {
+  cursor: text;
+  user-select: text;
+}
 .terminal-stage.is-split .terminal-session-pane {
   top: 31px;
   padding: 7px;

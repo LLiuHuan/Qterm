@@ -37,6 +37,7 @@ import { QtermSettingsRow, QtermSettingsSectionHeader } from '../../components/c
 import { hasNativeFileDialogs, pickLocalShellDirectory, pickLocalShellExecutable } from '@/services/file-dialogs.ts'
 import { toast } from '../../services/toast'
 import TranslationCredentials from './TranslationCredentials.vue'
+import WebSearchSettingsPanel from './WebSearchSettingsPanel.vue'
 import type {
   TerminalCursorStyle,
   TerminalRightClickBehavior,
@@ -60,6 +61,10 @@ const props = withDefaults(
     fontFamily: string
     autoCopySelection?: boolean
     copyFeedback?: boolean
+
+    osc52Clipboard?: boolean
+
+    lowLatency?: boolean
     showLatency?: boolean
     showMetrics?: boolean
     metricsChart?: boolean
@@ -110,6 +115,8 @@ const props = withDefaults(
     fontWeight: 400,
     autoCopySelection: false,
     copyFeedback: true,
+    osc52Clipboard: false,
+    lowLatency: false,
     showLatency: true,
     showMetrics: false,
     metricsChart: false,
@@ -155,6 +162,8 @@ const emit = defineEmits<{
   reset: []
   'update:autoCopySelection': [value: boolean]
   'update:copyFeedback': [value: boolean]
+  'update:osc52Clipboard': [value: boolean]
+  'update:lowLatency': [value: boolean]
   'update:showLatency': [value: boolean]
   'update:showMetrics': [value: boolean]
   'update:metricsChart': [value: boolean]
@@ -328,6 +337,16 @@ function selectTranslateProvider(value: string): void {
   if (!isTranslateProvider(value)) return
   if (value === selectedTranslateProvider.value) return
   emit('update:translateProvider', value)
+}
+
+const gutterModeOptions = computed(() => [
+  { value: 'off', label: t('terminal.core.gutterModeOff') },
+  { value: 'lines', label: t('terminal.core.gutterModeLines') },
+  { value: 'commands', label: t('terminal.core.gutterModeCommands') },
+])
+
+function updateGutterMode(value: string): void {
+  if (value === 'off' || value === 'lines' || value === 'commands') emit('update:gutterMode', value)
 }
 
 const tabDoubleClickBehaviorOptions = computed(() => [
@@ -628,6 +647,30 @@ const ICON_FILE = '\u{F15B}'
           @update:model-value="emit('update:copyFeedback', $event)"
         />
       </QtermSettingsRow>
+
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.osc52')"
+        :description="t('terminal.core.osc52Help')"
+      >
+        <QtermSwitch
+          :model-value="props.osc52Clipboard"
+          :aria-label="t('terminal.core.osc52')"
+          @update:model-value="emit('update:osc52Clipboard', $event)"
+        />
+      </QtermSettingsRow>
+
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.lowLatency')"
+        :description="t('terminal.core.lowLatencyHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.lowLatency"
+          :aria-label="t('terminal.core.lowLatency')"
+          @update:model-value="emit('update:lowLatency', $event)"
+        />
+      </QtermSettingsRow>
       <QtermSettingsRow
         class="settings-switch-row c-p"
         :label="t('terminal.core.networkLatency')"
@@ -663,15 +706,13 @@ const ICON_FILE = '\u{F15B}'
         />
       </QtermSettingsRow>
 
-      <QtermSettingsRow
-        class="settings-switch-row c-p"
-        :label="t('terminal.core.gutterMode')"
-        :description="t('terminal.core.showLineNumbersHelp')"
-      >
-        <QtermSwitch
-          :model-value="props.gutterMode !== 'off'"
-          :aria-label="t('terminal.core.gutterMode')"
-          @update:model-value="emit('update:gutterMode', $event ? 'lines' : 'off')"
+      <QtermSettingsRow :label="t('terminal.core.gutterMode')" :description="t('terminal.core.gutterModeHelp')">
+        <SegmentedTabs
+          id="settings-terminal-gutter-mode"
+          :label="t('terminal.core.gutterMode')"
+          :model-value="props.gutterMode"
+          :options="gutterModeOptions"
+          @update:model-value="updateGutterMode"
         />
       </QtermSettingsRow>
 
@@ -971,6 +1012,19 @@ const ICON_FILE = '\u{F15B}'
           </Tabs>
         </div>
       </template>
+    </div>
+
+    <QtermSettingsSectionHeader
+      v-if="props.mode !== 'typography'"
+      class="settings-subsection-header mt-2"
+      :label="t('settings.webSearch.title')"
+      :description="t('settings.webSearch.description')"
+    />
+    <div
+      v-if="props.mode !== 'typography'"
+      class="settings-card border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+    >
+      <WebSearchSettingsPanel />
     </div>
 
     <QtermSettingsSectionHeader

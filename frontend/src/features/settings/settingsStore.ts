@@ -1,10 +1,16 @@
 import type { PortForwardConfig } from '../../services/forwards'
+import {
+  createDefaultWebSearchEngines,
+  normalizeWebSearchEngines,
+  type WebSearchEngineConfig,
+} from '../../services/externalLink'
 import type { OtpEntry } from '../../services/otp'
 import { isTranslateProvider, type TranslateProvider } from '../../services/translate'
 import { TERMINAL_THEMES, type TerminalThemeId } from '../sessions/terminalThemes'
 import { getPreference, PREFERENCE_KEYS, readCachedPreference, setPreference } from '../../services/preferences'
 import { isSupportedLocale, type AppLocale } from '@/locales'
 import { KEYWORD_HIGHLIGHT_PRESETS } from './keywordHighlightPresets'
+import { normalizeToolRailOrderSetting, type ToolRailOrder } from './toolRailOrder'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type TerminalCursorStyle = 'block' | 'underline' | 'bar'
@@ -15,7 +21,7 @@ export type TabDoubleClickBehavior = 'duplicate' | 'rename'
 
 export type TerminalRenderEngine = 'webgl' | 'dom'
 
-export type TerminalGutterMode = 'off' | 'lines'
+export type TerminalGutterMode = 'off' | 'lines' | 'commands'
 
 export type TerminalGutterTimestampFormat = string
 export type TerminalThemeBackgroundScope = 'terminal' | 'shell' | 'derived'
@@ -186,11 +192,19 @@ export interface QtermSettings {
 
   autoReconnect?: boolean
 
+  terminalLowLatency?: boolean
+
+  osc52Clipboard?: boolean
+
   localShellPath?: string
 
   localShellWorkingDirectory?: string
   keywordHighlightEnabled?: boolean
   keywordHighlightRules?: KeywordHighlightRule[]
+
+  webSearchEngines?: WebSearchEngineConfig[]
+
+  toolRailOrder?: ToolRailOrder
   layoutSidebarWidth?: number
   layoutToolPanelWidth?: number
 
@@ -334,11 +348,16 @@ export const DEFAULT_SETTINGS: QtermSettings = {
   showTabIndex: false,
   tabDoubleClickBehavior: 'rename',
   autoReconnect: false,
+  terminalLowLatency: false,
+
+  osc52Clipboard: false,
   localShellPath: '',
   localShellWorkingDirectory: '',
 
   keywordHighlightEnabled: true,
   keywordHighlightRules: DEFAULT_KEYWORD_HIGHLIGHT_RULES,
+
+  webSearchEngines: createDefaultWebSearchEngines(),
   layoutSidebarWidth: 224,
   layoutToolPanelWidth: 360,
 
@@ -577,15 +596,17 @@ export function normalizeSettings(value: unknown): QtermSettings {
   const renderEngines: TerminalRenderEngine[] = ['webgl', 'dom']
 
   const terminalGutterMode: TerminalGutterMode =
-    candidate.terminalGutterMode === 'lines' || candidate.terminalGutterMode === 'commands'
-      ? 'lines'
-      : candidate.terminalGutterMode === 'off'
-        ? 'off'
-        : typeof candidate.terminalShowLineNumbers === 'boolean'
-          ? candidate.terminalShowLineNumbers
-            ? 'lines'
-            : 'off'
-          : (DEFAULT_SETTINGS.terminalGutterMode ?? 'off')
+    candidate.terminalGutterMode === 'commands'
+      ? 'commands'
+      : candidate.terminalGutterMode === 'lines'
+        ? 'lines'
+        : candidate.terminalGutterMode === 'off'
+          ? 'off'
+          : typeof candidate.terminalShowLineNumbers === 'boolean'
+            ? candidate.terminalShowLineNumbers
+              ? 'lines'
+              : 'off'
+            : (DEFAULT_SETTINGS.terminalGutterMode ?? 'off')
 
   const legacyTimestampFormats: Record<string, string> = {
     time: 'HH:mm:ss',
@@ -694,11 +715,17 @@ export function normalizeSettings(value: unknown): QtermSettings {
     'terminalCursorStyle',
     'terminalRightClickBehavior',
     'terminalModifierRightClickBehavior',
+
+    'webSearchEngines',
+
+    'toolRailOrder',
     'terminalDisconnectBehavior',
     'terminalRenderEngine',
     'showTabIndex',
     'tabDoubleClickBehavior',
     'autoReconnect',
+    'terminalLowLatency',
+    'osc52Clipboard',
   ].some((key) => key in candidate)
     ? {
         terminalAutoCopySelection:
@@ -803,6 +830,9 @@ export function normalizeSettings(value: unknown): QtermSettings {
         )
           ? (candidate.terminalRightClickBehavior as TerminalRightClickBehavior)
           : DEFAULT_SETTINGS.terminalRightClickBehavior,
+
+        webSearchEngines: normalizeWebSearchEngines(candidate.webSearchEngines),
+        toolRailOrder: normalizeToolRailOrderSetting(candidate.toolRailOrder),
         terminalModifierRightClickBehavior: rightClickBehaviors.includes(
           candidate.terminalModifierRightClickBehavior as TerminalRightClickBehavior,
         )
@@ -827,6 +857,14 @@ export function normalizeSettings(value: unknown): QtermSettings {
 
         autoReconnect:
           typeof candidate.autoReconnect === 'boolean' ? candidate.autoReconnect : DEFAULT_SETTINGS.autoReconnect,
+
+        terminalLowLatency:
+          typeof candidate.terminalLowLatency === 'boolean'
+            ? candidate.terminalLowLatency
+            : DEFAULT_SETTINGS.terminalLowLatency,
+
+        osc52Clipboard:
+          typeof candidate.osc52Clipboard === 'boolean' ? candidate.osc52Clipboard : DEFAULT_SETTINGS.osc52Clipboard,
       }
     : {}
 

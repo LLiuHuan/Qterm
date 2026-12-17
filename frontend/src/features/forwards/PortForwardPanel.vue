@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Folder, Pencil, Play, Plus, Route, Square, Trash2 } from '@lucide/vue'
+import { Activity, Folder, Pencil, Play, Plus, Route, Square, Trash2 } from '@lucide/vue'
 import { QtermButton, QtermEmptyState, QtermSearchField, IconButton } from '@/components/common'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/common/control-primitives'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  ScrollArea,
+} from '@/components/common/control-primitives'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,6 +25,7 @@ import {
   type PortForwardState,
   type PortForwardStatus,
 } from '@/services/forwards'
+import PortForwardConnectionsDialog from './ForwardConnectionsDialog.vue'
 import PortForwardEditorDialog from './PortForwardEditorDialog.vue'
 import {
   filterForwardsByHost,
@@ -64,6 +71,11 @@ const busy = ref<Record<string, boolean>>({})
 const query = ref('')
 const editorOpen = ref(false)
 const editing = ref<PortForwardConfig | null>(null)
+
+const connectionsOpen = ref(false)
+const connectionsTarget = ref<PortForwardConfig | null>(null)
+
+const allConnectionsOpen = ref(false)
 
 const sshHosts = computed(() =>
   props.hosts.filter((host) => !host.protocol || host.protocol.trim().toLocaleLowerCase() === 'ssh'),
@@ -158,6 +170,21 @@ function openCreate(): void {
 function openEdit(row: PortForwardConfig): void {
   editing.value = row
   editorOpen.value = true
+}
+
+function connectionCount(id: string): number {
+  return statuses.value[id]?.connections ?? 0
+}
+
+function openConnections(row: PortForwardConfig): void {
+  connectionsTarget.value = row
+  connectionsOpen.value = true
+}
+
+const totalConnections = computed(() => scopedForwards.value.reduce((sum, row) => sum + connectionCount(row.id), 0))
+
+function openAllConnections(): void {
+  allConnectionsOpen.value = true
 }
 
 function handleCreateGroup(name: string): void {
@@ -261,6 +288,23 @@ onBeforeUnmount(() => {
         :placeholder="t('shell.forwards.search')"
         :clear-label="t('shell.forwards.clearSearch')"
       />
+
+      <div class="relative flex-none" data-forward-connections-entry>
+        <IconButton
+          size="icon"
+          :label="t('shell.forwards.connections.open')"
+          data-forward-connections-open
+          @click="openAllConnections"
+        >
+          <Activity :size="16" aria-hidden="true" />
+        </IconButton>
+        <span
+          v-if="totalConnections > 0"
+          class="pointer-events-none absolute -top-1 -end-1 min-w-4 rounded-full bg-qt-accent px-1 text-center text-[10px] leading-4 tabular-nums text-qt-accent-text"
+          aria-hidden="true"
+          >{{ totalConnections }}</span
+        >
+      </div>
       <IconButton size="icon" :label="t('shell.forwards.add')" @click="openCreate">
         <Plus :size="16" aria-hidden="true" />
       </IconButton>
@@ -296,91 +340,118 @@ onBeforeUnmount(() => {
       <QtermEmptyState variant="outlined" :icon="Route" :description="t('shell.forwards.noMatch')" />
     </div>
 
-    <div v-else class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-      <Accordion v-model="openGroups" type="multiple" class="flex flex-col gap-2">
-        <AccordionItem
-          v-for="section in sections"
-          :key="section.key"
-          :value="section.key"
-          class="forward-panel-group overflow-hidden rounded-[8px] border border-qt-border"
-        >
-          <AccordionTrigger class="w-full rounded-none border-0 px-2.5 py-2 text-sm hover:no-underline">
-            <span class="flex min-w-0 items-center gap-1.5 text-qt-muted">
-              <Folder v-if="section.name !== ungroupedLabel" :size="13" class="shrink-0" aria-hidden="true" />
-              <span class="min-w-0 [overflow-wrap:anywhere] text-qt-text">{{ section.name }}</span>
-              <small class="text-xs font-normal text-qt-muted">（{{ section.rows.length }}）</small>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent class="pb-1">
-            <ContextMenu v-for="row in section.rows" :key="row.id">
-              <ContextMenuTrigger as-child>
-                <article
-                  class="mx-1 flex min-w-0 cursor-default items-start gap-2.5 rounded-md px-1.5 py-2 text-xs transition-colors [&:not(:first-child)]:mt-0.5 hover:bg-qt-hover focus-visible:bg-qt-hover focus-visible:outline-none"
-                  tabindex="0"
-                  :data-forward-row="row.id"
-                  :data-forward-group="forwardGroupName(row)"
-                  @dblclick="openEdit(row)"
-                  @keydown.enter="openEdit(row)"
-                >
-                  <Route :size="15" class="mt-0.5 shrink-0 text-qt-muted" aria-hidden="true" />
-                  <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span class="min-w-0 [overflow-wrap:anywhere] text-sm font-medium text-qt-text">{{
-                        forwardDisplayName(row)
-                      }}</span>
-                      <span class="shrink-0 rounded border border-qt-border px-1 text-[10px] text-qt-muted">{{
-                        t(forwardKindLabelKey(row.kind))
-                      }}</span>
+    <ScrollArea v-else type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
+      <div class="px-2 pb-2">
+        <Accordion v-model="openGroups" type="multiple" class="flex flex-col gap-2">
+          <AccordionItem
+            v-for="section in sections"
+            :key="section.key"
+            :value="section.key"
+            class="forward-panel-group overflow-hidden rounded-[8px] border border-qt-border"
+          >
+            <AccordionTrigger class="w-full rounded-none border-0 px-2.5 py-2 text-sm hover:no-underline">
+              <span class="flex min-w-0 items-center gap-1.5 text-qt-muted">
+                <Folder v-if="section.name !== ungroupedLabel" :size="13" class="shrink-0" aria-hidden="true" />
+                <span class="min-w-0 [overflow-wrap:anywhere] text-qt-text">{{ section.name }}</span>
+                <small class="text-xs font-normal text-qt-muted">（{{ section.rows.length }}）</small>
+              </span>
+            </AccordionTrigger>
+            <AccordionContent class="pb-1">
+              <ContextMenu v-for="row in section.rows" :key="row.id">
+                <ContextMenuTrigger as-child>
+                  <article
+                    class="mx-1 flex min-w-0 cursor-default items-start gap-2.5 rounded-md px-1.5 py-2 text-xs transition-colors [&:not(:first-child)]:mt-0.5 hover:bg-qt-hover focus-visible:bg-qt-hover focus-visible:outline-none"
+                    tabindex="0"
+                    :data-forward-row="row.id"
+                    :data-forward-group="forwardGroupName(row)"
+                    @dblclick="openEdit(row)"
+                    @keydown.enter="openEdit(row)"
+                  >
+                    <Route :size="15" class="mt-0.5 shrink-0 text-qt-muted" aria-hidden="true" />
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span class="min-w-0 [overflow-wrap:anywhere] text-sm font-medium text-qt-text">{{
+                          forwardDisplayName(row)
+                        }}</span>
+                        <span class="shrink-0 rounded border border-qt-border px-1 text-[10px] text-qt-muted">{{
+                          t(forwardKindLabelKey(row.kind))
+                        }}</span>
+
+                        <button
+                          v-if="connectionCount(row.id) > 0"
+                          type="button"
+                          class="shrink-0 rounded-full border border-qt-border px-1.5 text-[10px] leading-4 text-qt-muted transition-colors hover:bg-qt-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-qt-border"
+                          :aria-label="t('shell.forwards.connections.open')"
+                          :data-forward-connections="row.id"
+                          @click.stop="openConnections(row)"
+                        >
+                          {{ t('shell.forwards.connections.badge', { count: connectionCount(row.id) }) }}
+                        </button>
+                      </div>
+                      <code class="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11px] text-qt-muted">{{
+                        forwardSummary(row)
+                      }}</code>
+                      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                        <span class="flex min-w-0 items-center gap-1" :class="stateTone(row.id)">
+                          <span class="size-1.5 shrink-0 rounded-full" :class="stateDot(row.id)" aria-hidden="true" />
+                          <span class="min-w-0 [overflow-wrap:anywhere]">{{ statusLabel(row) }}</span>
+                        </span>
+                        <span class="min-w-0 [overflow-wrap:anywhere] text-qt-muted">{{
+                          forwardHostLabel(row, props.hosts)
+                        }}</span>
+                      </div>
                     </div>
-                    <code class="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11px] text-qt-muted">{{
-                      forwardSummary(row)
-                    }}</code>
-                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                      <span class="flex min-w-0 items-center gap-1" :class="stateTone(row.id)">
-                        <span class="size-1.5 shrink-0 rounded-full" :class="stateDot(row.id)" aria-hidden="true" />
-                        <span class="min-w-0 [overflow-wrap:anywhere]">{{ statusLabel(row) }}</span>
-                      </span>
-                      <span class="min-w-0 [overflow-wrap:anywhere] text-qt-muted">{{
-                        forwardHostLabel(row, props.hosts)
-                      }}</span>
-                    </div>
-                  </div>
-                </article>
-              </ContextMenuTrigger>
-              <ContextMenuContent class="min-w-44">
-                <ContextMenuItem
-                  v-if="isActive(row.id)"
-                  :disabled="busy[row.id] === true"
-                  :aria-label="t('shell.forwards.action.stop')"
-                  @select="handleToggle(row, false)"
-                >
-                  <Square :size="14" aria-hidden="true" />{{ t('shell.forwards.action.stop') }}
-                </ContextMenuItem>
-                <ContextMenuItem
-                  v-else
-                  :disabled="busy[row.id] === true"
-                  :aria-label="t('shell.forwards.action.start')"
-                  @select="handleToggle(row, true)"
-                >
-                  <Play :size="14" aria-hidden="true" />{{ t('shell.forwards.action.start') }}
-                </ContextMenuItem>
-                <ContextMenuSeparator />
-                <ContextMenuItem :aria-label="t('shell.forwards.edit')" @select="openEdit(row)">
-                  <Pencil :size="14" aria-hidden="true" />{{ t('shell.forwards.edit') }}
-                </ContextMenuItem>
-                <ContextMenuItem
-                  :disabled="busy[row.id] === true"
-                  :aria-label="t('shell.forwards.remove')"
-                  @select="handleRemove(row)"
-                >
-                  <Trash2 :size="14" aria-hidden="true" />{{ t('shell.forwards.remove') }}
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
-    </div>
+                  </article>
+                </ContextMenuTrigger>
+                <ContextMenuContent class="min-w-44">
+                  <ContextMenuItem
+                    v-if="isActive(row.id)"
+                    :disabled="busy[row.id] === true"
+                    :aria-label="t('shell.forwards.action.stop')"
+                    @select="handleToggle(row, false)"
+                  >
+                    <Square :size="14" aria-hidden="true" />{{ t('shell.forwards.action.stop') }}
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    v-else
+                    :disabled="busy[row.id] === true"
+                    :aria-label="t('shell.forwards.action.start')"
+                    @select="handleToggle(row, true)"
+                  >
+                    <Play :size="14" aria-hidden="true" />{{ t('shell.forwards.action.start') }}
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem :aria-label="t('shell.forwards.edit')" @select="openEdit(row)">
+                    <Pencil :size="14" aria-hidden="true" />{{ t('shell.forwards.edit') }}
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    :disabled="busy[row.id] === true"
+                    :aria-label="t('shell.forwards.remove')"
+                    @select="handleRemove(row)"
+                  >
+                    <Trash2 :size="14" aria-hidden="true" />{{ t('shell.forwards.remove') }}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </div>
+    </ScrollArea>
+
+    <PortForwardConnectionsDialog
+      :open="allConnectionsOpen"
+      :forwards="scopedForwards"
+      :gateway="actions.gateway"
+      @update:open="(open) => (allConnectionsOpen = open)"
+    />
+
+    <PortForwardConnectionsDialog
+      :open="connectionsOpen"
+      :forward="connectionsTarget"
+      :gateway="actions.gateway"
+      @update:open="(open) => (connectionsOpen = open)"
+    />
 
     <PortForwardEditorDialog
       :open="editorOpen"

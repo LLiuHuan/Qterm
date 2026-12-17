@@ -9,6 +9,7 @@ interface Props extends PrimitiveProps {
   align?: 'start' | 'end'
 }
 const props = withDefaults(defineProps<Props>(), {
+  class: '',
   align: 'start',
   as: 'div',
 })

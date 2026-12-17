@@ -144,6 +144,10 @@ const props = withDefaults(
     disconnectBehavior?: import('../../features/settings/settingsStore').TerminalDisconnectBehavior
 
     autoReconnect?: boolean
+
+    osc52Clipboard?: boolean
+
+    lowLatency?: boolean
     renderEngine?: TerminalRenderEngine
     showTabIndex?: boolean
     tabDoubleClickBehavior?: import('../../features/settings/settingsStore').TabDoubleClickBehavior
@@ -267,6 +271,8 @@ const props = withDefaults(
     modifierKeyLabel: 'Command',
     disconnectBehavior: 'close',
     autoReconnect: false,
+    osc52Clipboard: false,
+    lowLatency: false,
     renderEngine: 'webgl',
     showTabIndex: false,
     tabDoubleClickBehavior: 'rename',
@@ -387,6 +393,8 @@ const emit = defineEmits<{
   ]
   'update:disconnectBehavior': [value: import('../../features/settings/settingsStore').TerminalDisconnectBehavior]
   'update:autoReconnect': [value: boolean]
+  'update:osc52Clipboard': [value: boolean]
+  'update:lowLatency': [value: boolean]
   'update:renderEngine': [value: TerminalRenderEngine]
   'update:showTabIndex': [value: boolean]
   'update:tabDoubleClickBehavior': [value: import('../../features/settings/settingsStore').TabDoubleClickBehavior]
@@ -882,6 +890,8 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 :modifier-key-label="props.modifierKeyLabel"
                 :disconnect-behavior="props.disconnectBehavior"
                 :auto-reconnect="props.autoReconnect"
+                :osc52-clipboard="props.osc52Clipboard"
+                :low-latency="props.lowLatency"
                 :render-engine="props.renderEngine"
                 :show-tab-index="props.showTabIndex"
                 :tab-double-click-behavior="props.tabDoubleClickBehavior"
@@ -921,6 +931,8 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @update:modifier-right-click-behavior="emit('update:modifierRightClickBehavior', $event)"
                 @update:disconnect-behavior="emit('update:disconnectBehavior', $event)"
                 @update:auto-reconnect="emit('update:autoReconnect', $event)"
+                @update:osc52-clipboard="emit('update:osc52Clipboard', $event)"
+                @update:low-latency="emit('update:lowLatency', $event)"
                 @update:render-engine="emit('update:renderEngine', $event)"
                 @update:show-tab-index="emit('update:showTabIndex', $event)"
                 @update:tab-double-click-behavior="emit('update:tabDoubleClickBehavior', $event)"

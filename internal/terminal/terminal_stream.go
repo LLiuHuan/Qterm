@@ -79,7 +79,21 @@ func ServeStream(
 	tokens TokenVerifier,
 	commitReady func(sessionID string, activate func() error) error,
 ) {
-	serveStream(stream, owner, tokens, commitReady, nil, "")
+	serveStream(stream, owner, tokens, commitReady, nil, "", streamOptions{})
+}
+
+type StreamOption func(*streamOptions)
+
+type streamOptions struct {
+	readOnly func(sessionID string) bool
+}
+
+func WithReadOnlyGate(gate func(sessionID string) bool) StreamOption {
+	return func(options *streamOptions) {
+		if gate != nil {
+			options.readOnly = gate
+		}
+	}
 }
 
 func ServeStreamWithInputRouter(
@@ -89,8 +103,15 @@ func ServeStreamWithInputRouter(
 	commitReady func(sessionID string, activate func() error) error,
 	router InputRouter,
 	windowID string,
+	options ...StreamOption,
 ) {
-	serveStream(stream, owner, tokens, commitReady, router, windowID)
+	settings := streamOptions{}
+	for _, apply := range options {
+		if apply != nil {
+			apply(&settings)
+		}
+	}
+	serveStream(stream, owner, tokens, commitReady, router, windowID, settings)
 }
 
 func serveStream(
@@ -100,6 +121,7 @@ func serveStream(
 	commitReady func(sessionID string, activate func() error) error,
 	router InputRouter,
 	windowID string,
+	settings streamOptions,
 ) {
 	if stream == nil || owner == nil || tokens == nil {
 		return
@@ -178,7 +200,7 @@ func serveStream(
 	results := make(chan terminalPumpResult, 3)
 	go func() { results <- pumpTerminalOutput(pumpCtx, stream, terminal, window) }()
 	go func() {
-		results <- pumpTerminalInput(pumpCtx, stream, terminal, window, router, windowID, bind.sessionID)
+		results <- pumpTerminalInput(pumpCtx, stream, terminal, window, router, windowID, bind.sessionID, settings.readOnly)
 	}()
 	go func() {
 		err := terminal.Wait()
@@ -258,6 +280,10 @@ func pumpTerminalOutput(
 	}
 }
 
+func readOnlyBlocked(gate func(sessionID string) bool, sessionID string) bool {
+	return gate != nil && gate(sessionID)
+}
+
 func pumpTerminalInput(
 	ctx context.Context,
 	stream Stream,
@@ -266,6 +292,7 @@ func pumpTerminalInput(
 	router InputRouter,
 	windowID string,
 	sessionID string,
+	readOnly func(sessionID string) bool,
 ) terminalPumpResult {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -281,6 +308,10 @@ func pumpTerminalInput(
 		}
 		switch op {
 		case terminalOpInput:
+			if readOnlyBlocked(readOnly, sessionID) {
+
+				continue
+			}
 			if router != nil {
 				if err := router.DirectInput(ctx, windowID, sessionID, payload); err != nil {
 					return terminalPumpResult{}
@@ -289,6 +320,10 @@ func pumpTerminalInput(
 				return terminalPumpResult{}
 			}
 		case terminalOpLocalInput:
+			if readOnlyBlocked(readOnly, sessionID) {
+
+				continue
+			}
 			if router != nil {
 				if err := router.LocalInput(ctx, windowID, sessionID, payload); err != nil {
 
@@ -298,6 +333,10 @@ func pumpTerminalInput(
 				return terminalPumpResult{}
 			}
 		case terminalOpZmodem:
+			if readOnlyBlocked(readOnly, sessionID) {
+
+				continue
+			}
 			if err := writeTerminalInput(terminal, payload); err != nil {
 				return terminalPumpResult{}
 			}

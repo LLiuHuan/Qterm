@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Play, Power, RefreshCw, RotateCw, Square } from '@lucide/vue'
 import { QtermButton, QtermInfoList, type QtermInfoItem } from '@/components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '@/components/common/dialog'
+import { ScrollArea } from '@/components/common/control-primitives'
 import { useI18n } from '@/locales'
 import type { ServiceActionName, ServiceDetail, ServiceInfo } from '@/services/sessionServices'
 
@@ -96,23 +97,29 @@ const detailColumns = computed(() => {
         @close="emit('close')"
       />
 
-      <div class="flex w-full min-w-0 max-w-full min-h-0 flex-col gap-2 overflow-y-auto px-4 py-3">
-        <div v-if="props.loading" class="py-8 text-center text-xs text-qt-muted">
-          {{ t('shell.services.loadingDetail') }}
-        </div>
-        <div v-else-if="!props.detail" class="rounded-md border border-qt-danger/30 px-3 py-4 text-xs">
-          <p class="m-0 text-qt-danger">{{ props.error || t('shell.services.detailFailed') }}</p>
-          <QtermButton class="mt-3" size="sm" variant="outline" type="button" @click="emit('retry')">
-            <RefreshCw :size="14" aria-hidden="true" />{{ t('shell.services.refresh') }}
-          </QtermButton>
-        </div>
-        <template v-else>
-          <p v-if="props.error" class="m-0 text-xs text-qt-danger">{{ props.error }}</p>
-          <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-            <QtermInfoList v-for="(column, index) in detailColumns" :key="index" :items="column" />
+      <ScrollArea
+        type="hover"
+        :scroll-hide-delay="600"
+        class="min-h-0 w-full min-w-0 max-w-full max-h-[calc(100dvh-13rem)] overflow-hidden [&>[data-slot='scroll-area-viewport']]:max-h-[calc(100dvh-13rem)]"
+      >
+        <div class="flex w-full min-w-0 max-w-full flex-col gap-2 px-4 py-3">
+          <div v-if="props.loading" class="py-8 text-center text-xs text-qt-muted">
+            {{ t('shell.services.loadingDetail') }}
           </div>
-        </template>
-      </div>
+          <div v-else-if="!props.detail" class="rounded-md border border-qt-danger/30 px-3 py-4 text-xs">
+            <p class="m-0 text-qt-danger">{{ props.error || t('shell.services.detailFailed') }}</p>
+            <QtermButton class="mt-3" size="sm" variant="outline" type="button" @click="emit('retry')">
+              <RefreshCw :size="14" aria-hidden="true" />{{ t('shell.services.refresh') }}
+            </QtermButton>
+          </div>
+          <template v-else>
+            <p v-if="props.error" class="m-0 text-xs text-qt-danger">{{ props.error }}</p>
+            <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+              <QtermInfoList v-for="(column, index) in detailColumns" :key="index" :items="column" />
+            </div>
+          </template>
+        </div>
+      </ScrollArea>
 
       <QtermDialogFooter class="flex flex-wrap items-center gap-2">
         <QtermButton

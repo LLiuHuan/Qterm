@@ -227,6 +227,7 @@ watch(
           {{ t('shell.aiChat.targetSession', { name: props.outputTarget }) }}
         </p>
         <pre
+          data-qt-thin-scrollbar
           class="m-0 max-h-48 overflow-auto bg-qt-subtle/30 px-3 py-2 font-mono text-xs leading-5 whitespace-pre text-qt-muted"
           :style="props.inlineLines ? { maxHeight: `${props.inlineLines * 1.25}rem` } : undefined"
           >{{ props.output || t('shell.aiChat.notAvailable') }}</pre>

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Bell } from '@lucide/vue'
 import { toast } from '../../services/toast'
 import { IconButton, QtermButton } from '../../components/common'
+import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import AiMessageText from '../ai/AiMessageText.vue'
 import { useI18n } from '@/locales'
@@ -75,10 +76,17 @@ async function installNow(): Promise<void> {
 
         <div class="dialog-body" data-update-notes-block>
           <span class="text-xs text-qt-muted">{{ t('about.update.releaseNotes') }}</span>
-          <div class="max-h-[46vh] overflow-auto rounded-md border-d p-3 text-xs text-qt-muted" data-update-notes>
-            <AiMessageText v-if="notes" :text="notes" />
-            <p v-else class="m-0">{{ t('about.update.bell.emptyNotes') }}</p>
-          </div>
+          <ScrollArea
+            type="hover"
+            :scroll-hide-delay="600"
+            class="max-h-[46vh] overflow-hidden rounded-md border-d text-xs text-qt-muted [&>[data-slot='scroll-area-viewport']]:max-h-[46vh]"
+            data-update-notes
+          >
+            <div class="p-3">
+              <AiMessageText v-if="notes" :text="notes" />
+              <p v-else class="m-0">{{ t('about.update.bell.emptyNotes') }}</p>
+            </div>
+          </ScrollArea>
         </div>
 
         <QtermDialogFooter>

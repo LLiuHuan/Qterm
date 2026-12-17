@@ -17,6 +17,7 @@ import {
   type PortForwardStatus,
 } from '../../services/forwards'
 import { useSnippetGroupPagination } from '../snippets/useSnippetGroupPagination'
+import PortForwardConnectionsDialog from './ForwardConnectionsDialog.vue'
 import PortForwardEditorDialog from './PortForwardEditorDialog.vue'
 import PortForwardGroupDialog from './PortForwardGroupDialog.vue'
 import {
@@ -196,6 +197,23 @@ watch(query, () => reset())
 
 const editorOpen = ref(false)
 const editing = ref<PortForwardConfig | null>(null)
+
+const connectionsOpen = ref(false)
+const connectionsTarget = ref<PortForwardConfig | null>(null)
+
+function connectionCount(id: string): number {
+  return statuses.value[id]?.connections ?? 0
+}
+
+function openConnections(row: PortForwardConfig): void {
+  connectionsTarget.value = row
+  connectionsOpen.value = true
+}
+
+function handleConnectionsOpen(open: boolean): void {
+  connectionsOpen.value = open
+  if (!open) void refreshStatuses()
+}
 
 function openCreate(): void {
   editing.value = null
@@ -380,6 +398,17 @@ function confirmGroupDelete(): void {
                   <div
                     class="settings-library-row-actions settings-library-row-actions--mixed flex shrink-0 items-center"
                   >
+                    <button
+                      v-if="connectionCount(row.id) > 0"
+                      type="button"
+                      class="shrink-0 rounded-full bg-qt-subtle px-2 text-xs leading-4 text-qt-muted transition-colors hover:bg-qt-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-qt-border"
+                      :aria-label="t('shell.forwards.connections.open')"
+                      :data-forward-connections="row.id"
+                      @click="openConnections(row)"
+                    >
+                      {{ t('shell.forwards.connections.badge', { count: connectionCount(row.id) }) }}
+                    </button>
+
                     <span
                       v-if="isActive(row.id)"
                       class="shrink-0 rounded-full bg-qt-subtle px-2 text-xs leading-4 text-qt-success"
@@ -440,6 +469,13 @@ function confirmGroupDelete(): void {
       :description="t('settings.portForwards.empty.description')"
     />
   </section>
+
+  <PortForwardConnectionsDialog
+    :open="connectionsOpen"
+    :forward="connectionsTarget"
+    :gateway="actions.gateway"
+    @update:open="handleConnectionsOpen"
+  />
 
   <PortForwardEditorDialog
     :open="editorOpen"

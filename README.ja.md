@@ -120,6 +120,14 @@ AI を使用する前に、モデルサービスをご自身で設定してく�
 
 Windows は「設定 → システム → バージョン情報」のシステムの種類、macOS は「この Mac について」のチップで確認できます。Linux では `uname -m` を実行し、`x86_64` なら `amd64`、`aarch64` なら `arm64` を選びます。32 ビット版は提供していません。
 
+**クラウドストレージからのダウンロード**
+
+GitHub Releases のほか、以下のクラウドストレージからもダウンロードできます。
+
+- **Lanzou Cloud ポータブル版**：<https://wwama.lanzoum.com/b011modu7a>（パスワード：`bwit`）
+- **Baidu Cloud ポータブル版**：<https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs>（抽出コード：`y9hs`）
+- **Baidu Cloud フル版**：<https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5>（抽出コード：`dgh5`）
+
 ### macOS
 
 macOS 12 Monterey 以降が必要です。

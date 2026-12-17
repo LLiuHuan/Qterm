@@ -1,3 +1,5 @@
+export type GutterStatus = 'running' | 'success' | 'failure' | 'approximate'
+
 export interface GutterRow {
   key: number
 
@@ -8,6 +10,8 @@ export interface GutterRow {
   label?: string
 
   title?: string
+
+  status?: GutterStatus
 }
 
 export interface GutterMetrics {

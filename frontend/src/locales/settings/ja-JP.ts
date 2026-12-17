@@ -330,6 +330,32 @@ export const settingsAssetsJa: Record<string, string> = {
   'settings.snippets.delete.message': '「{name}」を削除しますか？この操作は取り消せません。',
   'settings.snippets.delete.groupHint': 'グループ内のクイックコマンドは未分類に移動します。',
   'settings.snippetTree.toggle': '{name} を展開または折りたたむ',
+  'settings.webSearch.title': 'オンライン検索',
+  'settings.webSearch.description':
+    'ターミナルの右クリックメニューにある「オンライン検索」の検索エンジンです。ここでの順序がメニューの順序になり、すべて無効にするとサブメニューは表示されません。',
+  'settings.webSearch.panel.aria': 'オンライン検索エンジンの設定',
+  'settings.webSearch.summary': '{limit} 個中 {count} 個のエンジンを設定済みです。',
+  'settings.webSearch.empty': '検索エンジンがありません。「エンジンを追加」から作成してください。',
+  'settings.webSearch.defaultName': 'カスタムエンジン',
+  'settings.webSearch.action.add': 'エンジンを追加',
+  'settings.webSearch.action.reset': '既定値に戻す',
+  'settings.webSearch.action.delete': 'このエンジンを削除',
+  'settings.webSearch.action.drag': 'ドラッグして並べ替え',
+  'settings.webSearch.field.name': '名前',
+  'settings.webSearch.field.template': 'URL テンプレート',
+  'settings.webSearch.field.enabled': 'このエンジンを有効にする',
+  'settings.webSearch.field.namePlaceholder': '例：社内検索',
+  'settings.webSearch.field.templatePlaceholder': 'https://search.example.jp/?q={query}',
+  'settings.webSearch.field.invalidTemplate':
+    'テンプレートには {query} を含め、http:// または https:// で始める必要があります。',
+  'settings.webSearch.toast.reset': '既定の検索エンジンに戻しました。',
+  'settings.webSearch.action.uploadIcon': 'アイコンをアップロード',
+  'settings.webSearch.action.removeIcon': 'アイコンを削除',
+  'settings.webSearch.iconHint': 'PNG・JPEG・WebP・SVG、1 枚 32KB まで。メニューでは 14px で表示されます。',
+  'settings.webSearch.toast.iconUnsupported': 'PNG・JPEG・WebP・SVG のみ使用できます。',
+  'settings.webSearch.toast.iconTooLarge': '画像が大きすぎます。32KB 以内の画像を選んでください。',
+  'settings.webSearch.toast.iconFailed': '画像を読み込めませんでした。別の画像をお試しください。',
+
   'settings.keywordHighlight.panel.aria': 'キーワードのハイライト設定',
   'settings.keywordHighlight.enabled.title': 'キーワードのハイライトを有効にする',
   'settings.keywordHighlight.enabled.description':
@@ -961,6 +987,11 @@ export const settingsCoreJa: Record<string, string> = {
   'terminal.core.showLineNumbersHelp':
     'ターミナル左側に出力の行番号を表示します。折り返しの継続行とカーソルより下の空行には番号を付けません。有効にするとターミナル幅を 1 列分使います。',
   'terminal.core.gutterMode': 'ターミナル左側の表示',
+  'terminal.core.gutterModeHelp':
+    'オフ / 行番号 / コマンドブロック。コマンドブロックはコマンド入力行だけを表示し、左端に「何番目のコマンドか・成功か失敗か」の色帯を描きます。リモート側の Shell Integration（OSC 133/633）が必要で、無い場合はこの列に何も表示されません。',
+  'terminal.core.gutterModeOff': 'オフ',
+  'terminal.core.gutterModeLines': '行番号',
+  'terminal.core.gutterModeCommands': 'コマンドブロック',
   'terminal.core.showTimestamps': 'タイムスタンプを表示',
   'terminal.core.showTimestampsHelp':
     '各論理行が最初に内容を出力した時刻を表示します。オフにすると完全な時刻はホバー時のみ表示されます。',
@@ -1023,6 +1054,12 @@ export const settingsCoreJa: Record<string, string> = {
   'terminal.core.copyOnSelectHelp': 'テキストを選択すると、システムのクリップボードに自動でコピーします。',
   'terminal.core.copyFeedback': 'コピーのフィードバック',
   'terminal.core.copyFeedbackHelp': 'コピーの成功時または失敗時に通知を表示します。',
+  'terminal.core.osc52': 'リモートからのクリップボード書き込みを許可',
+  'terminal.core.osc52Help':
+    'OSC 52 により、リモートのプログラムがローカルのクリップボードへ書き込めるようになります（1 回 100KB まで）。書き込みのみ対応し、読み取り要求は破棄されます。',
+  'terminal.core.lowLatency': '低遅延モード',
+  'terminal.core.lowLatencyHelp':
+    '行番号・タイムスタンプ、キーワード強調、コマンドガターの更新頻度だけを下げます（1 秒あたり約 8 回）。ターミナル本文、SSH 出力、ファイル転送には影響しません。通常利用ではほぼ気づかず、大量出力や高遅延回線で滑らかになります。',
   'terminal.core.networkLatency': 'ネットワーク遅延を表示',
   'terminal.core.networkLatencyHelp': '接続中の SSH ターミナルの右上に現在の遅延を表示します。',
   'terminal.core.metrics': 'メトリクス監視を表示',

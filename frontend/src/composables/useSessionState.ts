@@ -32,6 +32,11 @@ export function autoReconnectDelay(failures: number): number {
   return Math.min(AUTO_RECONNECT_DELAY_MS * 2 ** attempt, AUTO_RECONNECT_MAX_DELAY_MS)
 }
 
+export function autoReconnectWaitSeconds(delayMs: number | undefined): number {
+  const ms = typeof delayMs === 'number' && Number.isFinite(delayMs) && delayMs > 0 ? delayMs : AUTO_RECONNECT_DELAY_MS
+  return Math.max(1, Math.round(ms / 1000))
+}
+
 const CLOSING_RECONCILE_POLL_DELAY_MS = 100
 
 export const AUTO_RECONNECT_MAX_ATTEMPTS = 5
@@ -173,6 +178,7 @@ export function useSessionState(options: SessionStateOptions) {
     autoReconnectTimers.delete(tab)
     overlayBlockedTabs.delete(tab)
     tab.autoReconnectPending = false
+    tab.autoReconnectDelayMs = undefined
   }
 
   function cancelAllAutoReconnects(): void {
@@ -182,6 +188,9 @@ export function useSessionState(options: SessionStateOptions) {
 
   function waitForOverlayDismissal(tab: SessionTab): void {
     overlayBlockedTabs.add(tab)
+
+    tab.autoReconnectDelayMs = undefined
+    tab.autoReconnectRound = (tab.autoReconnectRound ?? 0) + 1
     tab.autoReconnectPending = true
   }
 
@@ -224,6 +233,7 @@ export function useSessionState(options: SessionStateOptions) {
     const failures = tab.autoReconnectFailures ?? 0
     if (failures >= AUTO_RECONNECT_MAX_ATTEMPTS) {
       tab.autoReconnectPending = false
+      tab.autoReconnectDelayMs = undefined
       if (!tab.autoReconnectGivenUp) {
         tab.autoReconnectGivenUp = true
         toast.error(t('shell.terminal.autoReconnectStopped', { count: AUTO_RECONNECT_MAX_ATTEMPTS }), {
@@ -237,6 +247,10 @@ export function useSessionState(options: SessionStateOptions) {
       waitForOverlayDismissal(tab)
       return
     }
+    const delay = autoReconnectDelay(failures)
+
+    tab.autoReconnectDelayMs = delay
+    tab.autoReconnectRound = (tab.autoReconnectRound ?? 0) + 1
     tab.autoReconnectPending = true
     const timer = window.setTimeout(() => {
       autoReconnectTimers.delete(tab)
@@ -246,7 +260,7 @@ export function useSessionState(options: SessionStateOptions) {
         return
       }
       void runAutoReconnect(tab)
-    }, autoReconnectDelay(failures))
+    }, delay)
     autoReconnectTimers.set(tab, timer)
   }
 
@@ -267,6 +281,7 @@ export function useSessionState(options: SessionStateOptions) {
   function resetAutoReconnectFailures(tab: SessionTab): void {
     tab.autoReconnectFailures = 0
     tab.autoReconnectGivenUp = false
+    tab.autoReconnectDelayMs = undefined
   }
 
   function uniqueSessionTitle(base: string, excludeId = ''): string {

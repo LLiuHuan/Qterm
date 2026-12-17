@@ -334,6 +334,31 @@ export const settingsAssetsRu: Record<string, string> = {
   'settings.snippets.delete.message': 'Удалить «{name}»? Это действие нельзя отменить.',
   'settings.snippets.delete.groupHint': 'Команды из группы будут перемещены в раздел «Без группы».',
   'settings.snippetTree.toggle': 'Развернуть или свернуть: {name}',
+  'settings.webSearch.title': 'Поиск в интернете',
+  'settings.webSearch.description':
+    'Поисковые системы для подменю «Поиск в интернете» в контекстном меню терминала. Порядок здесь задаёт порядок в меню; если отключить все, подменю скрывается.',
+  'settings.webSearch.panel.aria': 'Настройки поисковых систем',
+  'settings.webSearch.summary': 'Настроено систем: {count} из {limit}.',
+  'settings.webSearch.empty': 'Поисковых систем пока нет. Нажмите «Добавить систему», чтобы создать.',
+  'settings.webSearch.defaultName': 'Своя система',
+  'settings.webSearch.action.add': 'Добавить систему',
+  'settings.webSearch.action.reset': 'Сбросить по умолчанию',
+  'settings.webSearch.action.delete': 'Удалить эту систему',
+  'settings.webSearch.action.drag': 'Перетащите, чтобы изменить порядок',
+  'settings.webSearch.field.name': 'Название',
+  'settings.webSearch.field.template': 'Шаблон URL',
+  'settings.webSearch.field.enabled': 'Включить эту систему',
+  'settings.webSearch.field.namePlaceholder': 'Например: Внутренний поиск',
+  'settings.webSearch.field.templatePlaceholder': 'https://poisk.example.ru/?q={query}',
+  'settings.webSearch.field.invalidTemplate': 'Шаблон должен содержать {query} и начинаться с http:// или https://.',
+  'settings.webSearch.toast.reset': 'Восстановлены системы по умолчанию.',
+  'settings.webSearch.action.uploadIcon': 'Загрузить значок',
+  'settings.webSearch.action.removeIcon': 'Удалить значок',
+  'settings.webSearch.iconHint': 'PNG, JPEG, WebP или SVG, не более 32 КБ; в меню отображается 14px.',
+  'settings.webSearch.toast.iconUnsupported': 'Поддерживаются только изображения PNG, JPEG, WebP или SVG.',
+  'settings.webSearch.toast.iconTooLarge': 'Изображение слишком большое. Выберите файл до 32 КБ.',
+  'settings.webSearch.toast.iconFailed': 'Не удалось прочитать изображение. Попробуйте другое.',
+
   'settings.keywordHighlight.panel.aria': 'Настройки подсветки ключевых слов',
   'settings.keywordHighlight.enabled.title': 'Включить подсветку ключевых слов',
   'settings.keywordHighlight.enabled.description':
@@ -968,6 +993,11 @@ export const settingsCoreRu: Record<string, string> = {
   'terminal.core.showLineNumbersHelp':
     'Показывать номера строк вывода в желобе слева от терминала. Продолжения перенесённых строк и пустые строки ниже курсора не нумеруются. Включение занимает одну колонку ширины терминала.',
   'terminal.core.gutterMode': 'Маркеры слева от терминала',
+  'terminal.core.gutterModeHelp':
+    'Выкл / номера строк / блоки команд. Блоки команд показывают только строки ввода команд и рисуют слева цветную полосу статуса (номер команды, успех или ошибка); нужна поддержка Shell Integration (OSC 133/633) на удалённой стороне, иначе столбец останется пустым.',
+  'terminal.core.gutterModeOff': 'Выкл',
+  'terminal.core.gutterModeLines': 'Номера строк',
+  'terminal.core.gutterModeCommands': 'Блоки команд',
   'terminal.core.showTimestamps': 'Показывать метки времени',
   'terminal.core.showTimestampsHelp':
     'Показывать время первого появления содержимого в логической строке. Если выключено, полное время видно только при наведении.',
@@ -1031,6 +1061,12 @@ export const settingsCoreRu: Record<string, string> = {
   'terminal.core.copyOnSelectHelp': 'Выделенный текст автоматически копируется в системный буфер обмена.',
   'terminal.core.copyFeedback': 'Уведомление о копировании',
   'terminal.core.copyFeedbackHelp': 'Показывать уведомление при успешном или неудачном копировании.',
+  'terminal.core.osc52': 'Разрешить запись в буфер обмена с сервера',
+  'terminal.core.osc52Help':
+    'Разрешает удалённым программам писать в локальный буфер обмена через OSC 52 (до 100 КБ за раз). Только запись: запросы на чтение отбрасываются.',
+  'terminal.core.lowLatency': 'Режим низкой задержки',
+  'terminal.core.lowLatencyHelp':
+    'Снижает только частоту обновления номеров строк/времени, подсветки ключевых слов и полосы команд (около 8 раз в секунду). Содержимое терминала, вывод SSH и передача файлов не затрагиваются; в обычной работе разницы почти нет, а при больших объёмах вывода и высоких задержках становится плавнее.',
   'terminal.core.networkLatency': 'Показывать сетевую задержку',
   'terminal.core.networkLatencyHelp': 'Показывать текущую задержку в правом верхнем углу подключённых терминалов SSH.',
   'terminal.core.metrics': 'Показывать метрики внизу терминала',

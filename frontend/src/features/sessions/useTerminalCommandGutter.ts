@@ -37,7 +37,14 @@ type RecentEvent = {
   receivedAt: number
 }
 
-export function useTerminalCommandGutter(options: { visible: () => boolean; approximateTitle: () => string }) {
+export function useTerminalCommandGutter(options: {
+  visible: () => boolean
+  approximateTitle: () => string
+  onSignal?: (signal: { phase: ShellIntegrationPhase; exitCode?: number }) => void
+
+  lowLatency?: () => boolean
+}) {
+  const LOW_LATENCY_REFRESH_MS = 120
   const rows = shallowRef<GutterRow[]>([])
   let terminal: Terminal | null = null
   let subscriptions: Array<{ dispose(): void }> = []
@@ -47,6 +54,8 @@ export function useTerminalCommandGutter(options: { visible: () => boolean; appr
   let fallbackSuspended = false
   let nextNumber = 1
   let frame: number | null = null
+
+  let timer: number | null = null
   let recentEvent: RecentEvent | null = null
 
   function sync(): void {
@@ -85,6 +94,7 @@ export function useTerminalCommandGutter(options: { visible: () => boolean; appr
           lineNumber: record.number,
           label: `≈#${record.number}`,
           title: options.approximateTitle(),
+          status: 'approximate',
         })
         continue
       }
@@ -97,13 +107,21 @@ export function useTerminalCommandGutter(options: { visible: () => boolean; appr
         lineNumber: record.number,
         label: `#${record.number} ${status}`,
         title: `${time}${duration}${record.exitCode === undefined ? '' : ` · exit ${record.exitCode}`}`,
+        status: record.exitCode === undefined ? 'running' : record.exitCode === 0 ? 'success' : 'failure',
       })
     }
     rows.value = next
   }
 
   function schedule(): void {
-    if (frame !== null) return
+    if (frame !== null || timer !== null) return
+    if (options.lowLatency?.()) {
+      timer = window.setTimeout(() => {
+        timer = null
+        sync()
+      }, LOW_LATENCY_REFRESH_MS)
+      return
+    }
     frame = window.requestAnimationFrame(() => {
       frame = null
       sync()
@@ -258,6 +276,7 @@ export function useTerminalCommandGutter(options: { visible: () => boolean; appr
         handleCommandFinish(instance, event)
         break
     }
+    options.onSignal?.({ phase: event.phase, exitCode: event.phase === 'D' ? event.exitCode : undefined })
     schedule()
     return true
   }
@@ -303,6 +322,10 @@ export function useTerminalCommandGutter(options: { visible: () => boolean; appr
   }
 
   function detach(): void {
+    if (timer !== null) {
+      window.clearTimeout(timer)
+      timer = null
+    }
     if (frame !== null) window.cancelAnimationFrame(frame)
     frame = null
     for (const subscription of subscriptions) subscription.dispose()

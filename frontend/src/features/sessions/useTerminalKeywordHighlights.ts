@@ -7,7 +7,11 @@ interface UseTerminalKeywordHighlightsOptions {
   terminal: () => Terminal | null
   enabled: () => boolean | undefined
   rules: () => KeywordHighlightRule[] | undefined
+
+  lowLatency?: () => boolean
 }
+
+const LOW_LATENCY_HIGHLIGHT_MS = 180
 
 interface KeywordDecoration {
   marker: IMarker
@@ -47,6 +51,8 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
   let keywordHighlightSubscription: Disposable | null = null
   let keywordRenderSubscription: Disposable | null = null
   let keywordHighlightFrame: number | null = null
+
+  let keywordHighlightTimer: number | null = null
   let keywordDecorations: KeywordDecoration[] = []
   let keywordTerminal: Terminal | null = null
 
@@ -275,7 +281,14 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
   }
 
   function queueKeywordHighlights(): void {
-    if (keywordHighlightFrame !== null) return
+    if (keywordHighlightFrame !== null || keywordHighlightTimer !== null) return
+    if (options.lowLatency?.()) {
+      keywordHighlightTimer = window.setTimeout(() => {
+        keywordHighlightTimer = null
+        renderKeywordHighlights()
+      }, LOW_LATENCY_HIGHLIGHT_MS)
+      return
+    }
     keywordHighlightFrame = window.requestAnimationFrame(renderKeywordHighlights)
   }
 
@@ -289,6 +302,10 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
   }
 
   function dispose(): void {
+    if (keywordHighlightTimer !== null) {
+      window.clearTimeout(keywordHighlightTimer)
+      keywordHighlightTimer = null
+    }
     if (keywordHighlightFrame !== null) {
       window.cancelAnimationFrame(keywordHighlightFrame)
       keywordHighlightFrame = null

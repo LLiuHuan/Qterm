@@ -1,6 +1,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useCredentialState } from './useCredentialState'
-import { useSessionState, type SessionOpenOrigin } from './useSessionState'
+import { autoReconnectWaitSeconds, useSessionState, type SessionOpenOrigin } from './useSessionState'
 import { toast } from '../services/toast'
 import { createHostGateway, type GroupRecord, type HostRecord } from '../services/hosts'
 import { openRdpWindow } from '../services/remotedesktop'
@@ -26,6 +26,8 @@ import { useAssetDeletion } from '../features/hosts/useAssetDeletion'
 import { useGroupEditor } from '../features/hosts/useGroupEditor'
 import { useHostEditor } from '../features/hosts/useHostEditor'
 import { useSettingsState } from '../features/settings/useSettingsState'
+import { bindWebSearchSettings } from '../features/settings/webSearchSettings'
+import { bindTerminalPerformance } from '../features/settings/terminalPerformance'
 
 import { isMacPlatform as isMac, isNativeMacWindow, refreshIsMacPlatform } from '../lib/platform'
 import type { SettingsCategory } from '../features/settings'
@@ -204,6 +206,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     setShortcut,
     resetShortcut,
   } = useSettingsState()
+
+  bindWebSearchSettings(settings)
+
+  bindTerminalPerformance(settings)
   const settingsCategory = ref<SettingsCategory>('application')
 
   const settingsSearch = ref('')
@@ -307,6 +313,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   const terminalDisconnectBehavior = computed(() => settings.terminalDisconnectBehavior ?? 'close')
 
   const terminalAutoReconnect = computed(() => settings.autoReconnect ?? false)
+
+  const terminalOsc52Clipboard = computed(() => settings.osc52Clipboard ?? false)
+
+  const terminalLowLatency = computed(() => settings.terminalLowLatency ?? false)
   const terminalRenderEngine = computed<TerminalRenderEngine>(() => settings.terminalRenderEngine ?? 'webgl')
 
   const showTabIndex = computed(() => settings.showTabIndex ?? false)
@@ -386,7 +396,9 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       | 'terminalCompletionEnabled'
       | 'terminalMacOptionIsMeta'
       | 'showTabIndex'
-      | 'autoReconnect',
+      | 'autoReconnect'
+      | 'osc52Clipboard'
+      | 'terminalLowLatency',
     value: boolean,
   ): void {
     settings[key] = value === true
@@ -431,7 +443,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       : []
   }
   function setGutterMode(value: TerminalGutterMode): void {
-    if (value === 'off' || value === 'lines') settings.terminalGutterMode = value
+    if (value === 'off' || value === 'lines' || value === 'commands') settings.terminalGutterMode = value
   }
   function setGutterShowTimestamps(value: boolean): void {
     settings.terminalGutterShowTimestamps = value === true
@@ -808,6 +820,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       tunnels: t('shell.toolRail.tunnels'),
       otp: t('shell.toolRail.otp'),
       processes: t('shell.monitor.tabProcesses'),
+      netconns: t('shell.monitor.net.title'),
       services: t('shell.services.title'),
       history: t('shell.toolRail.history'),
       themes: t('shell.toolRail.themesTitle'),
@@ -826,7 +839,12 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     if (!session) return { label: '', tone: 'idle' }
 
     if (session.autoReconnectPending === true)
-      return { label: t('shell.terminal.autoReconnectPending'), tone: 'active' }
+      return {
+        label: t('shell.terminal.autoReconnectPending', {
+          seconds: autoReconnectWaitSeconds(session.autoReconnectDelayMs),
+        }),
+        tone: 'active',
+      }
     if (session.kind === 'local') return localSessionStatus(session)
     if (session.state === 'preview') return { label: t('shell.status.preview'), tone: 'idle' }
 
@@ -868,7 +886,15 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     return { label: t('shell.status.startingShell'), tone: 'active' }
   }
 
-  const SSH_ONLY_TOOL_PANELS: readonly ToolPanel[] = ['resources', 'sftp', 'tunnels', 'docker', 'processes', 'services']
+  const SSH_ONLY_TOOL_PANELS: readonly ToolPanel[] = [
+    'resources',
+    'sftp',
+    'tunnels',
+    'docker',
+    'processes',
+    'netconns',
+    'services',
+  ]
 
   const sshCapable = computed(() => activeSession.value?.kind === 'ssh')
 
@@ -1511,6 +1537,8 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     modifierKeyLabel,
     terminalDisconnectBehavior,
     terminalAutoReconnect,
+    terminalOsc52Clipboard,
+    terminalLowLatency,
     terminalRenderEngine,
     showTabIndex,
     tabDoubleClickBehavior,

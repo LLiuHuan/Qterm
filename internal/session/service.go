@@ -87,7 +87,35 @@ func NewService(hosts SessionHostSource, credentials SessionCredentialSource, to
 	}
 
 	service.trace.setLogDir(service.connectionLogDirectory)
+
+	service.trace.setHostNameResolver(service.traceHostName)
 	return service
+}
+
+func (s *Service) traceHostName(sessionID string) string {
+	if s == nil {
+		return ""
+	}
+	s.mu.RLock()
+	manager := s.manager
+	hosts := s.hosts
+	s.mu.RUnlock()
+	if manager == nil || hosts == nil {
+		return ""
+	}
+	ctx := context.Background()
+	snapshot, err := manager.Get(ctx, sessionID)
+	if err != nil {
+		return ""
+	}
+	host, err := hosts.SessionHost(ctx, snapshot.HostID)
+	if err != nil {
+		return ""
+	}
+	if name := strings.TrimSpace(host.Name); name != "" {
+		return name
+	}
+	return strings.TrimSpace(host.Address)
 }
 
 func (s *Service) connectionLogDirectory() (string, error) {

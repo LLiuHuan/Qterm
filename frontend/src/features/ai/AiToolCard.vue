@@ -147,6 +147,7 @@ async function copyOutput(): Promise<void> {
       <template v-if="props.step.observation">
         <pre
           data-ai-tool-output
+          data-qt-thin-scrollbar
           class="m-0 max-h-48 overflow-auto rounded-md border-l-2 bg-qt-subtle/30 px-2 py-1.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-qt-muted"
           :class="props.step.state === 'completed' ? 'border-l-qt-success/60' : 'border-l-qt-danger/60'"
           >{{ props.step.observation }}</pre>

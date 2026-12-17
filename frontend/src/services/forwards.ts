@@ -1,11 +1,13 @@
 import {
   CloseForward as closeForwardBinding,
+  ForwardConnections as forwardConnectionsBinding,
   ForwardStatus as forwardStatusBinding,
   OpenForward as openForwardBinding,
 } from '../../bindings/changeme/internal/app/service'
 import { ForwardKind } from '../../bindings/changeme/internal/model/models'
 import type {
   ForwardConfig as BackendForwardConfig,
+  ForwardConnection as BackendForwardConnection,
   ForwardStatus as BackendForwardStatus,
 } from '../../bindings/changeme/internal/model/models'
 import { createRuntimeGateway } from './runtime'
@@ -41,6 +43,18 @@ export interface PortForwardStatus {
   listenPort: number
   retryAttempt: number
   updatedAt: number
+
+  connections: number
+}
+
+export interface PortForwardConnection {
+  id: string
+
+  source: string
+
+  target: string
+
+  startedAt: number
 }
 
 export const PORT_FORWARD_STATUS_EVENT = 'qterm:forward-status'
@@ -50,6 +64,8 @@ export interface PortForwardGateway {
   open(config: PortForwardConfig): Promise<void>
   close(id: string): Promise<void>
   status(id: string): Promise<PortForwardStatus>
+
+  connections(id: string): Promise<PortForwardConnection[]>
 }
 
 function toBackendKind(kind: PortForwardKind): ForwardKind {
@@ -82,6 +98,16 @@ function fromBackend(status: BackendForwardStatus): PortForwardStatus {
     listenPort: status.listenPort ?? 0,
     retryAttempt: status.retryAttempt ?? 0,
     updatedAt: status.updatedAt ?? 0,
+    connections: status.connections ?? 0,
+  }
+}
+
+function fromBackendConnection(connection: BackendForwardConnection): PortForwardConnection {
+  return {
+    id: connection.id ?? '',
+    source: connection.source ?? '',
+    target: connection.target ?? '',
+    startedAt: connection.startedAt ?? 0,
   }
 }
 
@@ -99,6 +125,12 @@ class WailsPortForwardGateway implements PortForwardGateway {
   async status(id: string): Promise<PortForwardStatus> {
     return fromBackend(await forwardStatusBinding(id))
   }
+
+  async connections(id: string): Promise<PortForwardConnection[]> {
+    const rows = await forwardConnectionsBinding(id)
+
+    return (rows ?? []).map(fromBackendConnection)
+  }
 }
 
 class MemoryPortForwardGateway implements PortForwardGateway {
@@ -112,15 +144,27 @@ class MemoryPortForwardGateway implements PortForwardGateway {
       listenPort: config.listenPort,
       retryAttempt: 0,
       updatedAt: Date.now(),
+      connections: 0,
     })
   }
 
   async close(id: string): Promise<void> {
-    this.states.set(id, { id, state: 'stopped', listenPort: 0, retryAttempt: 0, updatedAt: Date.now() })
+    this.states.set(id, {
+      id,
+      state: 'stopped',
+      listenPort: 0,
+      retryAttempt: 0,
+      updatedAt: Date.now(),
+      connections: 0,
+    })
   }
 
   async status(id: string): Promise<PortForwardStatus> {
-    return this.states.get(id) ?? { id, state: 'stopped', listenPort: 0, retryAttempt: 0, updatedAt: 0 }
+    return this.states.get(id) ?? { id, state: 'stopped', listenPort: 0, retryAttempt: 0, updatedAt: 0, connections: 0 }
+  }
+
+  async connections(): Promise<PortForwardConnection[]> {
+    return []
   }
 }
 

@@ -329,6 +329,8 @@ const {
   modifierKeyLabel,
   terminalDisconnectBehavior,
   terminalAutoReconnect,
+  terminalOsc52Clipboard,
+  terminalLowLatency,
   terminalRenderEngine,
   showTabIndex,
   tabDoubleClickBehavior,
@@ -3219,6 +3221,8 @@ onBeforeUnmount(() => {
       :modifier-right-click-behavior="terminalModifierRightClickBehavior"
       :disconnect-behavior="terminalDisconnectBehavior"
       :auto-reconnect="terminalAutoReconnect"
+      :osc52-clipboard="terminalOsc52Clipboard"
+      :low-latency="terminalLowLatency"
       :render-engine="terminalRenderEngine"
       :show-tab-index="showTabIndex"
       :tab-double-click-behavior="tabDoubleClickBehavior"
@@ -3330,6 +3334,8 @@ onBeforeUnmount(() => {
       @update:modifier-right-click-behavior="setTerminalModifierRightClickBehavior"
       @update:disconnect-behavior="setTerminalDisconnectBehavior"
       @update:auto-reconnect="setTerminalSetting('autoReconnect', $event)"
+      @update:osc52-clipboard="setTerminalSetting('osc52Clipboard', $event)"
+      @update:low-latency="setTerminalSetting('terminalLowLatency', $event)"
       @update:render-engine="setTerminalRenderEngine"
       @update:show-tab-index="setTerminalSetting('showTabIndex', $event)"
       @update:tab-double-click-behavior="setTabDoubleClickBehavior"

@@ -120,6 +120,14 @@ AI를 사용하기 전에 모델 서비스를 직접 설정해야 합니다. 컨
 
 Windows는 「설정 → 시스템 → 정보」에서 시스템 종류를, macOS는 「이 Mac에 관하여」에서 칩을 확인할 수 있습니다. Linux에서는 `uname -m`을 실행하세요. `x86_64`는 `amd64`, `aarch64`는 `arm64`에 해당합니다. 현재 32비트 설치 파일은 제공하지 않습니다.
 
+**클라우드 드라이브 다운로드**
+
+GitHub Releases 외에도 다음 클라우드 드라이브에서 다운로드할 수 있습니다.
+
+- **Lanzou Cloud 포터블 버전**: <https://wwama.lanzoum.com/b011modu7a> (비밀번호: `bwit`)
+- **Baidu Cloud 포터블 버전**: <https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs> (추출 코드: `y9hs`)
+- **Baidu Cloud 전체 버전**: <https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5> (추출 코드: `dgh5`)
+
 ### macOS
 
 macOS 12 Monterey 이상이 필요합니다.

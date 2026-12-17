@@ -71,6 +71,7 @@ watch(
         <CodeBlockContent
           v-else
           line-numbers
+          data-qt-thin-scrollbar
           class="max-h-32 overflow-auto px-2 py-1.5 text-xs leading-5"
           :wrap="false"
         >

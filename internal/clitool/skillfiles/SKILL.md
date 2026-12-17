@@ -86,6 +86,16 @@ private keys, or passphrases — Qterm already holds working credentials for eve
 lists. Never put secrets on the command line: command text can end up in the remote host's
 shell history and in audit logs.
 
+## MCP
+
+Clients that speak MCP over stdio can run `qterm-cli mcp` directly. It exposes the same
+capabilities as MCP tools: `status`, `hosts`, `sessions`, `open_session`, `close_session`,
+`exec`, `sftp_list`, `sftp_read`, and `sftp_write` (the same names as the CLI commands above).
+The server starts even when Qterm is not running and reports an unreachable or locked app as a
+tool error result instead of exiting. `--read-only` lists and allows only the read-only tools.
+Every rule on this page still applies: the command gate, SSH-only exec, no automatic retries,
+and `exitCode` in the exec result decides whether the remote command succeeded.
+
 ## Safety
 
 - The user may have configured **command rules** (Settings → AI assistant) and a command

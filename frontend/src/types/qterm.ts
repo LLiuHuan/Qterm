@@ -14,6 +14,7 @@ export type ToolPanel =
   | 'tunnels'
   | 'otp'
   | 'processes'
+  | 'netconns'
   | 'services'
   | 'history'
   | 'themes'
@@ -58,6 +59,10 @@ export interface SessionTab {
   autoReconnectFailures?: number
 
   autoReconnectGivenUp?: boolean
+
+  autoReconnectDelayMs?: number
+
+  autoReconnectRound?: number
 
   autoReconnectSuppressed?: boolean
 

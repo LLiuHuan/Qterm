@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Search, Server } from '@lucide/vue'
 import { useI18n } from '../../locales'
-import { ScrollArea } from '../../components/ui/scroll-area'
+import { ScrollArea } from '../../components/common/control-primitives'
 
 export interface MentionHost {
   id: string

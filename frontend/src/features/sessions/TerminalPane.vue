@@ -19,6 +19,7 @@ import {
   Unplug,
   Eraser,
   Circle,
+  CircleDot,
   Pause,
   Square,
   Play,
@@ -41,8 +42,11 @@ import {
   Languages,
   Sparkles,
   ListChecks,
+  Lock,
+  Unlock,
 } from '@lucide/vue'
 import { toast } from '../../services/toast'
+import { autoReconnectWaitSeconds } from '../../composables/useSessionState'
 import { registerTerminalTailReader, forgetTerminalTailReader } from './terminalTail'
 import { registerTerminalInput, forgetTerminalInput, publishTerminalOutput } from './terminalInput'
 import {
@@ -57,9 +61,8 @@ import {
 } from './sessionTrace'
 import { setConnectionOverlayVisible } from './connectionOverlay'
 import { dialogThemeContextKey } from '@/components/common/dialog'
-import { claimConnectionOverlay, isConnectionOverlayOwner, releaseConnectionOverlay } from './connectionOverlayFocus'
-import { createConnectionOverlayLinger } from './connectionOverlayLinger'
-import { shouldShowConnectionOverlay } from './connectionOverlayVisibility'
+import { releaseConnectionOverlay } from './connectionOverlayFocus'
+import { useConnectionTraceOverlay } from './useConnectionTraceOverlay'
 import ShortcutKeycaps from '../settings/ShortcutKeycaps.vue'
 import { QtermButton } from '@/components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '@/components/common/dialog'
@@ -85,10 +88,32 @@ import {
 import { QtermInput } from '../../components/common/form-controls'
 import { readClipboardText, writeClipboardText } from '../../services/clipboard'
 import { localizeErrorDetail, localizedErrorKey } from '../../services/errors'
-import { toXtermActionLinksFromBuffer } from './terminalActionLinks'
-import { activateTerminalActionLink } from './terminalActionLinkActions'
+import { toXtermActionLinksFromBuffer, type TerminalActionLink } from './terminalActionLinks'
+import {
+  activateTerminalActionLink,
+  hasTerminalActionLinkMenu,
+  runTerminalActionLinkAction,
+  terminalActionLinkActions,
+  type TerminalActionLinkAction,
+  type TerminalActionLinkActionId,
+} from './terminalActionLinkActions'
+import TerminalActionLinkMenu from './TerminalActionLinkMenu.vue'
+import { registerOsc52Clipboard } from './terminalOsc52'
 import type { ILink } from '@xterm/xterm'
-import { WEB_SEARCH_ENGINES, openExternalUrl, webSearchUrl, type WebSearchEngine } from '../../services/externalLink'
+import { openExternalUrl, webSearchUrl } from '../../services/externalLink'
+import { webSearchEngines, webSearchEngineLabel } from '../settings/webSearchSettings'
+import { isTerminalReadOnly, setTerminalReadOnly, syncTerminalReadOnly } from './terminalReadOnly'
+import {
+  cancelMacroRecording,
+  feedMacroRecording,
+  isMacroRecording,
+  macroRecordingSnapshot,
+  startMacroRecording,
+  stopMacroRecording,
+} from './terminalMacroRecorder'
+import { cancelMacroRun, isMacroRunning } from './terminalMacroRunner'
+import { terminalLowLatencyEnabled } from '../settings/terminalPerformance'
+import { forgetTerminalSessionSignals, noteTerminalOutput, publishTerminalShellSignal } from './terminalSessionSignals'
 import { clearSessionDirectoryState } from '../../services/directory-follow'
 import { type SessionKind, type SessionState, getSessionWarnings } from '../../services/sessions'
 import {
@@ -112,7 +137,7 @@ import microsoftIcon from '../../assets/app-icons/microsoft.svg'
 import youdaoIcon from '../../assets/app-icons/youdao.svg'
 import { buildTerminalFontFamily, ensureTerminalFontReady, isTerminalFontAvailable } from './terminalFont'
 import { terminalFontSizeStep } from './terminalFontShortcut'
-import { TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN } from '../../features/settings/settingsStore'
+import { loadSettings, TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN } from '../../features/settings/settingsStore'
 import {
   exposeFontDiagnostics,
   installWkWebViewDomRendererMetrics,
@@ -256,6 +281,14 @@ const props = withDefaults(
 
     autoReconnectPending?: boolean
 
+    autoReconnectDelayMs?: number
+
+    autoReconnectRound?: number
+
+    autoReconnectGivenUp?: boolean
+
+    autoReconnectFailures?: number
+
     reconnecting?: boolean
 
     silentReconnect?: boolean
@@ -304,6 +337,10 @@ const props = withDefaults(
     disconnectBehavior: 'close',
     autoReconnect: false,
     autoReconnectPending: false,
+    autoReconnectDelayMs: 0,
+    autoReconnectRound: 0,
+    autoReconnectGivenUp: false,
+    autoReconnectFailures: 0,
     reconnecting: false,
     closeConfirmPending: false,
     renderEngine: 'webgl',
@@ -999,8 +1036,15 @@ let paintPresentedOnce = false
 let lastColumns = 0
 let lastRows = 0
 let closePromptWritten = false
+
+let lastWaitRound = -1
+
+let autoReconnectStoppedWritten = false
 let closingRequested = false
 let oscSubscription: { dispose(): void } | null = null
+let osc52Subscription: { dispose(): void } | null = null
+
+let osc52WarnedAt = 0
 let selectionSubscription: { dispose(): void } | null = null
 
 let zmodemCancelHandler: ((e: Event) => void) | null = null
@@ -1107,6 +1151,8 @@ const keywordHighlights = useTerminalKeywordHighlights({
   terminal: () => terminal,
   enabled: () => props.keywordHighlightEnabled,
   rules: () => props.keywordHighlightRules,
+
+  lowLatency: () => terminalLowLatencyEnabled.value,
 })
 
 const isVisible = computed(() => props.visible ?? props.active)
@@ -1144,6 +1190,8 @@ watch(
 const gutter = useTerminalGutter({
   enabled: () => props.gutterMode !== 'off',
   visible: () => isVisible.value,
+
+  lowLatency: () => terminalLowLatencyEnabled.value,
 })
 const {
   rows: gutterRows,
@@ -1155,6 +1203,9 @@ const {
 const commandGutter = useTerminalCommandGutter({
   visible: () => isVisible.value && props.gutterMode === 'commands',
   approximateTitle: () => t('terminal.core.commandApproximate'),
+  lowLatency: () => terminalLowLatencyEnabled.value,
+
+  onSignal: (signal) => publishTerminalShellSignal(props.sessionId, signal),
 })
 const lineTimestamps = useTerminalLineTimestamps()
 
@@ -1186,7 +1237,16 @@ const displayedGutterRows = computed(() => {
     const command = commandsByOffset.get(row.offset)
     if (!command) return []
 
-    return [decorateGutterTime({ ...row, key: command.lineNumber, lineNumber: command.lineNumber })]
+    return [
+      decorateGutterTime({
+        ...row,
+        key: command.lineNumber,
+        lineNumber: command.lineNumber,
+        label: command.label,
+        title: command.title,
+        status: command.status,
+      }),
+    ]
   })
 })
 
@@ -1479,6 +1539,8 @@ function handleTerminalData(data: string, local: boolean): void {
     }
   }
 
+  if (local) feedMacroRecording(props.sessionId, data)
+
   if (credentialOpen.value) closeCredentialSuggestion()
   if (!ended.value && streamStatus.value === 'ready') {
     if (zmodemActive.value) {
@@ -1588,6 +1650,8 @@ function rescueDetachedKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   if (!props.active || !isVisible.value || !terminal) return
   if (streamStatus.value !== 'ready') return
+
+  if (isTerminalReadOnly(props.sessionId)) return
 
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const activeElement = document.activeElement
@@ -1754,19 +1818,17 @@ function pasteSelection(): void {
   requestPaste(text)
 }
 
-const WEB_SEARCH_ENGINE_ICONS: Record<WebSearchEngine, string> = {
+const WEB_SEARCH_ENGINE_ICONS: Record<string, string> = {
   google: googleIcon,
   bing: microsoftBingIcon,
   baidu: baiduIcon,
   duckduckgo: duckduckgoIcon,
 }
 
-const webSearchEngines: Array<{ id: WebSearchEngine; labelKey: string; icon: string }> = WEB_SEARCH_ENGINES.map(
-  (id) => ({
-    id,
-    labelKey: `shell.terminal.webSearchEngine.${id}`,
-    icon: WEB_SEARCH_ENGINE_ICONS[id],
-  }),
+const enabledWebSearchEngines = computed(() =>
+  webSearchEngines.value
+    .filter((engine) => engine.enabled)
+    .map((engine) => ({ ...engine, icon: WEB_SEARCH_ENGINE_ICONS[engine.id] ?? engine.icon ?? '' })),
 )
 
 function currentSelection(): string {
@@ -1819,6 +1881,71 @@ watch(
 )
 
 const outputPaused = ref(false)
+
+const terminalReadOnly = computed(() => isTerminalReadOnly(props.sessionId))
+
+let readOnlyWarnedAt = 0
+function isReadOnlyInputBlocked(): boolean {
+  if (!isTerminalReadOnly(props.sessionId)) return false
+  const now = Date.now()
+  if (now - readOnlyWarnedAt > 3000) {
+    readOnlyWarnedAt = now
+    toast.warning(t('shell.terminal.readOnlyBlocked'))
+  }
+  return true
+}
+
+async function toggleTerminalReadOnly(): Promise<void> {
+  const next = !terminalReadOnly.value
+
+  const applied = await setTerminalReadOnly(props.sessionId, next)
+  if (applied === next) {
+    toast.success(t(next ? 'shell.terminal.readOnlyOnToast' : 'shell.terminal.readOnlyOffToast'))
+  } else {
+    toast.error(t('shell.terminal.readOnlyFailed'))
+  }
+
+  nextTick(() => terminal?.focus())
+}
+
+const macroRecordActive = computed(() => macroRecordingSnapshot.value.sessionId === props.sessionId)
+const macroRecordingLines = computed(() => (macroRecordActive.value ? macroRecordingSnapshot.value.lineCount : 0))
+const macroRunning = computed(() => isMacroRunning(props.sessionId))
+
+function startMacroRecordingHere(): void {
+  startMacroRecording(props.sessionId)
+  toast.info(t('shell.terminal.macroRecordStarted'))
+}
+
+function stopMacroRecordingHere(): void {
+  const lines = stopMacroRecording()
+  if (lines.length === 0) {
+    toast.warning(t('shell.terminal.macroRecordEmpty'))
+    return
+  }
+  window.dispatchEvent(new CustomEvent('qterm:snippet-create', { detail: { content: lines.join('\n') } }))
+  toast.success(t('shell.terminal.macroRecordSaved', { count: lines.length }))
+}
+
+function cancelMacroRecordingHere(): void {
+  cancelMacroRecording()
+  toast.info(t('shell.terminal.macroRecordCancelled'))
+}
+
+function cancelMacroRunHere(): void {
+  cancelMacroRun(props.sessionId)
+  toast.info(t('shell.terminal.macroRunCancelling'))
+}
+
+watch(
+  () => props.sessionId,
+  (id) => {
+    readOnlyWarnedAt = 0
+    if (id) void syncTerminalReadOnly(id)
+  },
+  { immediate: true },
+)
+
 const OUTPUT_PAUSE_LIMIT_BYTES = 4 * 1024 * 1024
 let pausedChunks: Uint8Array[] = []
 let pausedBytes = 0
@@ -1965,10 +2092,10 @@ function saveAsSnippet(): void {
   emit('saveAsSnippet', text)
 }
 
-function openWebSearch(engine: WebSearchEngine): void {
+function openWebSearch(template: string): void {
   const query = currentSelection()
   if (!query) return
-  void openExternalUrl(webSearchUrl(engine, query))
+  void openExternalUrl(webSearchUrl(template, query))
 }
 
 async function pasteClipboard(): Promise<void> {
@@ -2009,9 +2136,63 @@ function menuBehaviorFor(event: MouseEvent): 'none' | 'paste' | 'menu' {
   return isModifierKeyHeld(event) ? props.modifierRightClickBehavior : props.rightClickBehavior
 }
 
+interface ActionLinkMenuState {
+  link: TerminalActionLink
+
+  x: number
+  y: number
+  actions: TerminalActionLinkAction[]
+}
+
+const actionLinkMenu = ref<ActionLinkMenuState | null>(null)
+
+let hoveredActionLink: TerminalActionLink | null = null
+
+function openActionLinkMenu(link: TerminalActionLink, event: MouseEvent): void {
+  const actions = terminalActionLinkActions(link)
+  if (actions.length <= 1) return
+  actionLinkMenu.value = { link, x: event.clientX, y: event.clientY, actions }
+}
+
+function closeActionLinkMenu(): void {
+  actionLinkMenu.value = null
+}
+
+async function handleActionLinkMenuSelect(actionId: TerminalActionLinkActionId): Promise<void> {
+  const state = actionLinkMenu.value
+  actionLinkMenu.value = null
+  if (!state) return
+  try {
+    await runTerminalActionLinkAction(state.link, actionId)
+  } catch (cause) {
+    console.warn('[qterm] 终端动作链接执行失败', cause)
+  }
+}
+
+function handleActionLinkActivate(link: TerminalActionLink, event?: MouseEvent): void {
+  if (event?.button === 2) return
+  if (event?.altKey && hasTerminalActionLinkMenu(link)) {
+    event.preventDefault()
+    openActionLinkMenu(link, event)
+    return
+  }
+  void activateTerminalActionLink(link).catch((cause) => {
+    console.warn('[qterm] 终端动作链接执行失败', cause)
+  })
+}
+
 function handleContextMenu(event: MouseEvent): void {
   const behavior = menuBehaviorFor(event)
-  if (behavior === 'menu') return
+
+  const hoveredLink = hoveredActionLink
+  if (behavior === 'menu') {
+    if (hoveredLink && hasTerminalActionLinkMenu(hoveredLink)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      openActionLinkMenu(hoveredLink, event)
+    }
+    return
+  }
   event.preventDefault()
   event.stopImmediatePropagation()
   if (behavior === 'paste') void pasteClipboard()
@@ -2218,12 +2399,22 @@ function markDisconnected(): void {
 }
 
 function showClosePrompt(): void {
-  if (!terminal || !ended.value || closePromptWritten) return
+  if (!terminal || !ended.value) return
+
+  if (props.reconnecting) return
 
   if (autoReconnectOwnsEnd.value) {
+    const round = props.autoReconnectRound ?? 0
+    if (lastWaitRound === round) return
+    lastWaitRound = round
+
+    reconnectingMarked = false
     markReconnecting('terminal.autoReconnectSeparator')
     return
   }
+  if (closePromptWritten) return
+
+  if (props.autoReconnectGivenUp === true) writeAutoReconnectStopped()
   closePromptWritten = true
   terminal.options.disableStdin = true
   writeUnnumberedStatusLine(
@@ -2234,15 +2425,27 @@ function showClosePrompt(): void {
   if (props.active) terminal?.focus()
 }
 
+function writeAutoReconnectStopped(): void {
+  if (!terminal || autoReconnectStoppedWritten) return
+  autoReconnectStoppedWritten = true
+  const count = Math.max(1, props.autoReconnectFailures ?? 0)
+  writeTerminalSeparator(t('terminal.autoReconnectStopped', { count }))
+}
+
 function markReconnecting(localeKey: 'terminal.reconnectingSeparator' | 'terminal.autoReconnectSeparator'): void {
   if (!terminal || reconnectingMarked) return
   reconnectingMarked = true
-  writeTerminalSeparator(t(localeKey))
+
+  const text =
+    localeKey === 'terminal.autoReconnectSeparator'
+      ? t(localeKey, { seconds: autoReconnectWaitSeconds(props.autoReconnectDelayMs) })
+      : t(localeKey)
+  writeTerminalSeparator(text)
 }
 
-function scheduleClosePrompt(immediate = false): void {
+function scheduleClosePrompt(): void {
   clearClosePromptTimer()
-  if (immediate || props.autoReconnect !== true) {
+  if (props.autoReconnect !== true || autoReconnectOwnsEnd.value || props.autoReconnectGivenUp === true) {
     showClosePrompt()
     return
   }
@@ -2267,69 +2470,43 @@ function handleKeydown(event: KeyboardEvent): void {
 
 const traceEventList = computed(() => sessionTraceEvents(props.sessionId))
 const traceStepList = computed<TraceStep[]>(() => traceSteps(traceEventList.value))
-const tracePanelOpen = ref(false)
-
-const traceDismissed = ref(false)
 const traceLogPath = ref('')
 const traceCopied = ref(false)
-
-const traceReadyLinger = createConnectionOverlayLinger()
-
-const traceAttemptReady = ref(false)
 
 const traceAvailable = computed(
   () => props.kind !== 'local' && props.state !== 'preview' && traceEventList.value.length > 0,
 )
-
-const traceVisible = computed(() =>
-  shouldShowConnectionOverlay({
-    available: traceAvailable.value,
-    state: props.state,
-    attemptReady: traceAttemptReady.value,
-    sessionReady: sessionReady.value,
-    dismissed: traceDismissed.value,
-    panelOpen: tracePanelOpen.value,
-    lingerActive: traceReadyLinger.active.value,
-    silent: props.silentReconnect === true,
-  }),
-)
-
-const traceModalVisible = computed(() => traceVisible.value && isConnectionOverlayOwner(props.sessionId))
-
-function dismissTraceOverlay(): void {
-  traceReadyLinger.cancel()
-  traceDismissed.value = true
-}
-
-function reopenTraceOverlay(): void {
-  traceReadyLinger.cancel()
-  traceDismissed.value = false
-  tracePanelOpen.value = true
-  claimConnectionOverlay(props.sessionId)
-}
-
-watch(
-  () => [traceVisible.value, props.active] as const,
-  ([wants, active]) => {
-    if (!wants) {
-      releaseConnectionOverlay(props.sessionId)
-      return
-    }
-    if (active) claimConnectionOverlay(props.sessionId)
+const {
+  logOpen: traceLogOpen,
+  linger: traceReadyLinger,
+  visible: traceVisible,
+  modalVisible: traceModalVisible,
+  dismiss: dismissTraceOverlay,
+  reopen: reopenTraceOverlay,
+} = useConnectionTraceOverlay(
+  {
+    sessionId: () => props.sessionId,
+    state: () => props.state,
+    active: () => props.active,
+    silentReconnect: () => props.silentReconnect === true,
+    sessionReady: () => sessionReady.value,
+    available: () => traceAvailable.value,
   },
-  { immediate: true },
+  {
+    onSessionChange: (sessionId, previousId) => {
+      clearSessionTrace(previousId)
+      void loadSessionTrace(sessionId)
+    },
+    onReadyChange: (ready) => {
+      if (!ready) return
+      void loadConnectionLogPath().then((path) => {
+        traceLogPath.value = path
+      })
+    },
+  },
 )
 
-watch(
-  () => [props.sessionId, traceModalVisible.value] as const,
-  ([sessionId, visible], previous) => {
-    if (previous && previous[0] && previous[0] !== sessionId) {
-      setConnectionOverlayVisible(previous[0], false)
-    }
-    setConnectionOverlayVisible(sessionId, visible)
-  },
-  { immediate: true },
-)
+void loadSessionTrace(props.sessionId)
 
 const dialogTheme = inject(dialogThemeContextKey, null)
 const dialogThemeClass = computed(() => dialogTheme?.value.className ?? '')
@@ -2361,28 +2538,6 @@ watch(traceModalVisible, (visible) => {
     void nextTick(() => focusTerminalIfAllowed())
   }
 })
-
-watch(
-  () => props.state,
-  (state) => {
-    if (state === 'connecting' || state === 'authenticating') {
-      traceDismissed.value = false
-
-      traceAttemptReady.value = false
-    }
-  },
-)
-
-watch(
-  sessionReady,
-  (ready) => {
-    if (ready) traceAttemptReady.value = true
-    traceReadyLinger.cancel()
-    if (!ready || !traceAvailable.value || traceDismissed.value) return
-    traceReadyLinger.start()
-  },
-  { immediate: true },
-)
 
 onBeforeUnmount(() => {
   traceReadyLinger.cancel()
@@ -2515,25 +2670,6 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => props.sessionId,
-  (sessionId) => {
-    void loadSessionTrace(sessionId)
-  },
-  { immediate: true },
-)
-
-watch(sessionReady, (ready) => {
-  if (!ready) {
-    tracePanelOpen.value = true
-    return
-  }
-  tracePanelOpen.value = false
-  void loadConnectionLogPath().then((path) => {
-    traceLogPath.value = path
-  })
-})
-
 onMounted(() => {
   void loadConnectionLogPath().then((path) => {
     traceLogPath.value = path
@@ -2570,7 +2706,10 @@ async function copyTraceLogPath(): Promise<void> {
 }
 
 const accessibleStatus = computed(() => {
-  if (props.autoReconnectPending === true) return t('shell.terminal.autoReconnectPending')
+  if (props.autoReconnectPending === true)
+    return t('shell.terminal.autoReconnectPending', {
+      seconds: autoReconnectWaitSeconds(props.autoReconnectDelayMs),
+    })
   if (!props.persistent || props.state === 'preview') {
     return props.kind === 'local' ? t('shell.terminal.previewLocal') : t('shell.terminal.previewSsh')
   }
@@ -2859,6 +2998,7 @@ function routeTerminalOutput(data: Uint8Array): void {
 }
 
 function zmodemToTerminal(data: Uint8Array): void {
+  noteTerminalOutput(props.sessionId)
   const decoded = credentialOutputDecoder.decode(data, { stream: true })
   credentialOutputTail = (credentialOutputTail + decoded).slice(-CREDENTIAL_OUTPUT_TAIL_LIMIT)
   trzszHintTail = (trzszHintTail + decoded).slice(-TRZSZ_HINT_TAIL_LIMIT)
@@ -2971,6 +3111,7 @@ function connectIfReady(): void {
   closePromptWritten = false
   closingRequested = false
   reconnectingMarked = false
+  autoReconnectStoppedWritten = false
 
   fitAddon?.fit()
   connectedToken = props.streamToken
@@ -3785,9 +3926,20 @@ onMounted(async () => {
         try {
           const activeBuffer = terminal?.buffer.active
           const links: ILink[] = activeBuffer
-            ? toXtermActionLinksFromBuffer(activeBuffer, bufferLineNumber, terminal?.cols ?? 0, (actionLink) => {
-                void activateTerminalActionLink(actionLink)
-              })
+            ? toXtermActionLinksFromBuffer(
+                activeBuffer,
+                bufferLineNumber,
+                terminal?.cols ?? 0,
+                (actionLink, event) => {
+                  handleActionLinkActivate(actionLink, event)
+                },
+                (actionLink) => {
+                  hoveredActionLink = actionLink
+                },
+                () => {
+                  hoveredActionLink = null
+                },
+              )
             : []
           callback(links.length ? links : undefined)
         } catch {
@@ -3837,6 +3989,17 @@ onMounted(async () => {
     }
     return Boolean(match)
   })
+  osc52Subscription = registerOsc52Clipboard(terminal, {
+    enabled: () => loadSettings().osc52Clipboard === true,
+    onOversized: (bytes) => {
+      const now = Date.now()
+      if (now - osc52WarnedAt < 3000) return
+      osc52WarnedAt = now
+      toast.warning(t('shell.terminal.osc52TooLarge', { size: Math.max(1, Math.round(bytes / 1024)) }))
+    },
+
+    writeClipboard: writeClipboardText,
+  })
   if (typeof terminal.onSelectionChange === 'function') {
     selectionSubscription = terminal.onSelectionChange(() => {
       if (!props.autoCopySelection || !terminal?.hasSelection()) return
@@ -3851,7 +4014,9 @@ onMounted(async () => {
       channel?.sendRawInput?.(Uint8Array.from(data, (character) => character.charCodeAt(0) & 0xff))
     })
   }
-  dataSubscription = subscribeTerminalInputSource(terminal, handleTerminalData)
+  dataSubscription = subscribeTerminalInputSource(terminal, handleTerminalData, {
+    readOnly: isReadOnlyInputBlocked,
+  })
   if (typeof terminal.attachCustomKeyEventHandler === 'function') {
     terminal.attachCustomKeyEventHandler((event) => {
       if (
@@ -3924,7 +4089,7 @@ onMounted(async () => {
   window.addEventListener('qterm:command-history-changed', loadCompletionHistory)
   void loadCompletionHistory()
 
-  showClosePrompt()
+  if (ended.value) scheduleClosePrompt()
 
   if (typeof ResizeObserver === 'function') {
     resizeObserver = new ResizeObserver(handleResizeObservation)
@@ -4055,7 +4220,7 @@ watch(
   (state) => {
     if (state !== 'closed' && state !== 'failed') return
     markDisconnected()
-    scheduleClosePrompt(true)
+    scheduleClosePrompt()
   },
 )
 
@@ -4071,7 +4236,7 @@ watch(
       return
     }
 
-    if (props.state === 'closed' || props.state === 'failed') scheduleClosePrompt(true)
+    if (props.state === 'closed' || props.state === 'failed') scheduleClosePrompt()
   },
 )
 
@@ -4084,15 +4249,33 @@ watch(
 )
 
 watch(
-  () => props.autoReconnectPending,
-  (pending) => {
+  () => [props.autoReconnectPending, props.autoReconnectRound, props.autoReconnectDelayMs] as const,
+  ([pending]) => {
     if (pending) {
       clearClosePromptTimer()
 
       showClosePrompt()
       return
     }
-    if (props.state === 'closed' || props.state === 'failed') scheduleClosePrompt(true)
+    if (props.state === 'closed' || props.state === 'failed') scheduleClosePrompt()
+  },
+)
+
+watch(
+  () => props.autoReconnectGivenUp,
+  (givenUp) => {
+    if (!givenUp) {
+      autoReconnectStoppedWritten = false
+      return
+    }
+    if (!terminal || !ended.value) return
+
+    if (closePromptWritten && autoReconnectStoppedWritten) return
+    if (!autoReconnectStoppedWritten) {
+      closePromptWritten = false
+      writeAutoReconnectStopped()
+    }
+    scheduleClosePrompt()
   },
 )
 
@@ -4287,6 +4470,9 @@ onBeforeUnmount(() => {
   binaryInputSubscription = null
   dataSubscription?.dispose()
   oscSubscription?.dispose()
+  forgetTerminalSessionSignals(props.sessionId)
+  if (isMacroRecording(props.sessionId)) cancelMacroRecording()
+  osc52Subscription?.dispose()
   selectionSubscription?.dispose()
   keywordHighlights.dispose()
   gutter.detach()
@@ -4311,6 +4497,7 @@ onBeforeUnmount(() => {
   terminal = null
   channel = null
   dataSubscription = null
+  osc52Subscription = null
 })
 </script>
 
@@ -4376,11 +4563,11 @@ onBeforeUnmount(() => {
               :needs-you="traceNeedsYou"
               :failed="traceFailed"
               :ready="sessionReady"
-              :panel-open="tracePanelOpen"
+              :log-open="traceLogOpen"
               :log-path="traceLogPath"
               :copied="traceCopied"
               :labels="traceLabels"
-              @update:panel-open="tracePanelOpen = $event"
+              @update:log-open="traceLogOpen = $event"
               @copy-log="copyTraceLogPath"
               @dismiss="dismissTraceOverlay"
               @close="emit('closeSession', props.sessionId)"
@@ -4389,18 +4576,34 @@ onBeforeUnmount(() => {
           </div>
         </Teleport>
 
-        <button
-          v-if="outputPaused"
-          type="button"
-          class="terminal-pause-indicator"
-          :title="t('shell.terminal.outputPausedHint')"
-          data-terminal-pause-indicator
-          @click="toggleOutputPause(false)"
-        >
-          <Pause :size="13" aria-hidden="true" />
-          <span>{{ t('shell.terminal.outputPaused') }}</span>
-          <span class="terminal-pause-resume">{{ t('shell.terminal.outputResume') }}</span>
-        </button>
+        <div v-if="terminalReadOnly || outputPaused" class="terminal-status-badges" data-terminal-status-badges>
+          <button
+            v-if="terminalReadOnly"
+            type="button"
+            class="terminal-status-badge"
+            :title="t('shell.terminal.readOnlyHint')"
+            :aria-label="t('shell.terminal.readOnlyOff')"
+            data-terminal-readonly-badge
+            @click="toggleTerminalReadOnly()"
+          >
+            <Lock :size="12" aria-hidden="true" />
+            <span>{{ t('shell.terminal.readOnlyLabel') }}</span>
+            <span class="terminal-status-badge-resume">{{ t('shell.terminal.readOnlyOff') }}</span>
+          </button>
+          <button
+            v-if="outputPaused"
+            type="button"
+            class="terminal-status-badge"
+            :title="t('shell.terminal.outputPausedHint')"
+            :aria-label="t('shell.terminal.outputResume')"
+            data-terminal-output-badge
+            @click="toggleOutputPause(false)"
+          >
+            <Pause :size="12" aria-hidden="true" />
+            <span>{{ t('shell.terminal.outputPaused') }}</span>
+            <span class="terminal-status-badge-resume">{{ t('shell.terminal.outputResume') }}</span>
+          </button>
+        </div>
 
         <div class="flex h-full min-h-0 min-w-0">
           <TerminalGutter
@@ -4708,12 +4911,18 @@ onBeforeUnmount(() => {
       <ContextMenuItem :disabled="!sessionReady" @select="emit('aiAnalyze', props.sessionId, 'recent', '')"
         ><Sparkles :size="14" />{{ t('shell.terminal.aiAnalyzeRecent') }}</ContextMenuItem
       >
-      <ContextMenuSub v-if="selectedText">
+
+      <ContextMenuSub v-if="selectedText && enabledWebSearchEngines.length > 0">
         <ContextMenuSubTrigger><Globe :size="14" />{{ t('shell.terminal.webSearch') }}</ContextMenuSubTrigger>
         <ContextMenuSubContent class="min-w-32">
-          <ContextMenuItem v-for="engine in webSearchEngines" :key="engine.id" @select="openWebSearch(engine.id)">
-            <img :src="engine.icon" alt="" class="size-3.5 shrink-0" draggable="false" />
-            {{ t(engine.labelKey) }}
+          <ContextMenuItem
+            v-for="engine in enabledWebSearchEngines"
+            :key="engine.id"
+            @select="openWebSearch(engine.template)"
+          >
+            <img v-if="engine.icon" :src="engine.icon" alt="" class="size-3.5 shrink-0" draggable="false" />
+            <Globe v-else :size="14" />
+            {{ webSearchEngineLabel(engine, t) }}
           </ContextMenuItem>
         </ContextMenuSubContent>
       </ContextMenuSub>
@@ -4752,6 +4961,35 @@ onBeforeUnmount(() => {
         <Play v-if="outputPaused" :size="14" aria-hidden="true" />
         <Pause v-else :size="14" aria-hidden="true" />
         {{ outputPaused ? t('shell.terminal.outputResumeAction') : t('shell.terminal.outputPauseAction') }}
+      </ContextMenuItem>
+
+      <ContextMenuItem data-terminal-readonly-toggle @select="toggleTerminalReadOnly()">
+        <Lock v-if="terminalReadOnly" :size="14" aria-hidden="true" />
+        <Unlock v-else :size="14" aria-hidden="true" />
+        {{ terminalReadOnly ? t('shell.terminal.readOnlyOff') : t('shell.terminal.readOnlyOn') }}
+      </ContextMenuItem>
+      <ContextMenuItem
+        v-if="!macroRecordActive"
+        data-terminal-macro-record-start
+        :disabled="!sessionReady || macroRunning"
+        @select="startMacroRecordingHere()"
+      >
+        <CircleDot :size="14" aria-hidden="true" />
+        {{ t('shell.terminal.macroRecordStart') }}
+      </ContextMenuItem>
+      <template v-else>
+        <ContextMenuItem data-terminal-macro-record-stop @select="stopMacroRecordingHere()">
+          <Square :size="14" aria-hidden="true" />
+          {{ t('shell.terminal.macroRecordStop', { count: macroRecordingLines }) }}
+        </ContextMenuItem>
+        <ContextMenuItem data-terminal-macro-record-cancel @select="cancelMacroRecordingHere()">
+          <X :size="14" aria-hidden="true" />
+          {{ t('shell.terminal.macroRecordCancel') }}
+        </ContextMenuItem>
+      </template>
+      <ContextMenuItem v-if="macroRunning" data-terminal-macro-cancel-run @select="cancelMacroRunHere()">
+        <Square :size="14" aria-hidden="true" />
+        {{ t('shell.terminal.macroRunCancel') }}
       </ContextMenuItem>
       <ContextMenuItem :disabled="!sessionReady" @select="openSearch"
         ><Search :size="14" />{{ t('shell.terminal.search') }}
@@ -4929,29 +5167,52 @@ onBeforeUnmount(() => {
       </QtermDialogFooter>
     </QtermDialogContent>
   </QtermDialog>
+
+  <TerminalActionLinkMenu
+    v-if="actionLinkMenu"
+    :x="actionLinkMenu.x"
+    :y="actionLinkMenu.y"
+    :actions="actionLinkMenu.actions"
+    @select="handleActionLinkMenuSelect"
+    @close="closeActionLinkMenu"
+  />
 </template>
 
 <style scoped>
-.terminal-pause-indicator {
+.terminal-status-badges {
   position: absolute;
-  right: 14px;
-  bottom: 10px;
+  right: 12px;
+  bottom: 12px;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.terminal-stage.is-split .terminal-status-badges {
+  bottom: 14px;
+}
+
+.terminal-status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--qt-border);
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--qt-border) 80%, transparent);
   border-radius: 999px;
-  background: var(--qt-panel);
+  background: color-mix(in srgb, var(--qt-text) 10%, transparent);
   color: var(--qt-text);
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.5;
+  white-space: nowrap;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  pointer-events: auto;
   cursor: pointer;
 }
 
-.terminal-pause-resume {
+.terminal-status-badge-resume {
   color: var(--qt-accent);
 }
 

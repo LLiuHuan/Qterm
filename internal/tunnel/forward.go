@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,8 +62,28 @@ type Forward struct {
 
 	mu      sync.Mutex
 	closing bool
-	conns   map[net.Conn]struct{}
-	err     error
+
+	conns map[net.Conn]*forwardConn
+
+	nextConnID uint64
+	err        error
+}
+
+type forwardConn struct {
+	id        string
+	source    string
+	target    string
+	startedAt time.Time
+}
+
+type ForwardConnection struct {
+	ID string
+
+	Source string
+
+	Target string
+
+	StartedAt time.Time
 }
 
 func (f *Forward) Addr() net.Addr {
@@ -101,10 +122,12 @@ func (f *Forward) Close() error {
 		return nil
 	}
 	f.closing = true
+
 	connections := make([]net.Conn, 0, len(f.conns))
 	for conn := range f.conns {
 		connections = append(connections, conn)
 	}
+	clear(f.conns)
 	f.mu.Unlock()
 
 	f.cancel()
@@ -134,7 +157,7 @@ func (c *Connection) OpenForward(ctx context.Context, spec ForwardSpec) (*Forwar
 		spec:   spec,
 		cancel: cancel,
 		done:   make(chan struct{}),
-		conns:  make(map[net.Conn]struct{}),
+		conns:  make(map[net.Conn]*forwardConn),
 	}
 
 	var listener net.Listener
@@ -148,12 +171,25 @@ func (c *Connection) OpenForward(ctx context.Context, spec ForwardSpec) (*Forwar
 	}
 	if err != nil {
 		cancel()
-		return nil, fmt.Errorf("listen %s: %w", spec.listenAddress(), err)
+		return nil, describeForwardListenError(spec.listenAddress(), err)
 	}
 	forward.listener = listener
 
 	go forward.serve(forwardCtx, c)
 	return forward, nil
+}
+
+const errForwardListenDenied = "tcpip-forward request denied by peer"
+
+func describeForwardListenError(address string, err error) error {
+	if err != nil && strings.Contains(err.Error(), errForwardListenDenied) {
+		return fmt.Errorf(
+			"listen %s: 远端拒绝监听该端口（常见原因：这个端口在远端已被占用——例如被 Docker 的端口映射占着，或服务端全局关闭了端口转发）: %w",
+			address,
+			err,
+		)
+	}
+	return fmt.Errorf("listen %s: %w", address, err)
 }
 
 func (c *Connection) Listen(network, address string) (net.Listener, error) {
@@ -198,30 +234,94 @@ func (f *Forward) serve(ctx context.Context, connection *Connection) {
 }
 
 func (f *Forward) track(conn net.Conn) bool {
+	if f == nil || conn == nil {
+		return false
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closing {
 		return false
 	}
-	f.conns[conn] = struct{}{}
+	f.nextConnID++
+	f.conns[conn] = &forwardConn{
+		id:        strconv.FormatUint(f.nextConnID, 10),
+		source:    addrText(conn.RemoteAddr()),
+		startedAt: time.Now(),
+	}
 	return true
 }
 
 func (f *Forward) untrack(conn net.Conn) {
+	if f == nil {
+		return
+	}
 	f.mu.Lock()
 	delete(f.conns, conn)
 	f.mu.Unlock()
 }
 
+func (f *Forward) setTarget(conn net.Conn, target string) {
+	if f == nil || target == "" {
+		return
+	}
+	f.mu.Lock()
+	if record, ok := f.conns[conn]; ok {
+		record.target = target
+	}
+	f.mu.Unlock()
+}
+
+func (f *Forward) ConnectionCount() int {
+	if f == nil {
+		return 0
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.conns)
+}
+
+func (f *Forward) Connections() []ForwardConnection {
+	if f == nil {
+		return []ForwardConnection{}
+	}
+	f.mu.Lock()
+	records := make([]ForwardConnection, 0, len(f.conns))
+	for _, record := range f.conns {
+		records = append(records, ForwardConnection{
+			ID:        record.id,
+			Source:    record.source,
+			Target:    record.target,
+			StartedAt: record.startedAt,
+		})
+	}
+	f.mu.Unlock()
+
+	sort.SliceStable(records, func(i, j int) bool {
+		return records[i].StartedAt.After(records[j].StartedAt)
+	})
+	return records
+}
+
+func addrText(addr net.Addr) string {
+	if addr == nil {
+		return ""
+	}
+	return addr.String()
+}
+
 func (f *Forward) handle(ctx context.Context, connection *Connection, client net.Conn) error {
 	if f.spec.Kind == ForwardDynamic {
 
+		recordTarget := func(target string) { f.setTarget(client, target) }
+
 		if proto, err := f.spec.proxyProtocol(); err == nil && proto == ForwardProxyHTTP {
-			return serveHTTPConnect(ctx, connection, client)
+			return serveHTTPConnect(ctx, connection, client, recordTarget)
 		}
-		return serveSOCKS5(ctx, connection, client)
+		return serveSOCKS5(ctx, connection, client, recordTarget)
 	}
 	target := net.JoinHostPort(f.spec.TargetHost, strconv.Itoa(f.spec.TargetPort))
+
+	f.setTarget(client, target)
 	var remote net.Conn
 	var err error
 	if f.spec.Kind == ForwardRemote {
@@ -301,7 +401,7 @@ const (
 
 var errSOCKSRejected = errors.New("SOCKS5 request rejected")
 
-func serveSOCKS5(ctx context.Context, connection *Connection, client net.Conn) error {
+func serveSOCKS5(ctx context.Context, connection *Connection, client net.Conn, onTarget func(string)) error {
 	if err := socksNegotiate(client); err != nil {
 		return err
 	}
@@ -309,6 +409,10 @@ func serveSOCKS5(ctx context.Context, connection *Connection, client net.Conn) e
 	if err != nil {
 		_ = socksWriteReply(client, socksReplyRefused)
 		return err
+	}
+
+	if onTarget != nil {
+		onTarget(target)
 	}
 	remote, err := connection.DialContext(ctx, "tcp", target)
 	if err != nil {
@@ -415,12 +519,16 @@ const (
 
 var errConnectRejected = errors.New("HTTP CONNECT request rejected")
 
-func serveHTTPConnect(ctx context.Context, connection *Connection, client net.Conn) error {
+func serveHTTPConnect(ctx context.Context, connection *Connection, client net.Conn, onTarget func(string)) error {
 	target, err := readConnectTarget(client)
 	if err != nil {
 
 		_ = writeConnectResponse(client, "400 Bad Request")
 		return err
+	}
+
+	if onTarget != nil {
+		onTarget(target)
 	}
 	remote, err := connection.DialContext(ctx, "tcp", target)
 	if err != nil {

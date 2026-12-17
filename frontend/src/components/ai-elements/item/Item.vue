@@ -15,6 +15,7 @@ const props = withDefaults(
     }
   >(),
   {
+    class: '',
     as: 'div',
     variant: 'default',
     size: 'default',

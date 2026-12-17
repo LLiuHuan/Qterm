@@ -84,6 +84,7 @@ async function copyCode(): Promise<void> {
     </CodeBlockHeader>
     <CodeBlockContent
       line-numbers
+      data-qt-thin-scrollbar
       :class="['max-h-[30rem] overflow-auto text-xs leading-5', props.class]"
       :style="props.style"
     >

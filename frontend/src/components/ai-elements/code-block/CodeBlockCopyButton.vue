@@ -20,6 +20,7 @@ const props = withDefaults(
     }
   >(),
   {
+    class: '',
     as: 'button',
     variant: 'ghost',
     size: 'icon-xs',

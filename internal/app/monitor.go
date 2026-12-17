@@ -37,3 +37,14 @@ func (s *Service) RunProcessAction(sessionID string, pid int, expectedStartTime,
 	}
 	return publicError(s.sessions.RunProcessAction(context.Background(), sessionID, pid, expectedStartTime, action))
 }
+
+func (s *Service) NetConnections(sessionID string) (model.NetConnectionSnapshot, error) {
+	if s == nil || s.sessions == nil {
+		return model.NetConnectionSnapshot{}, publicError(errMonitorNotReady)
+	}
+	snapshot, err := s.sessions.ReadNetConnections(context.Background(), sessionID)
+	if err != nil {
+		return model.NetConnectionSnapshot{}, publicError(err)
+	}
+	return snapshot, nil
+}

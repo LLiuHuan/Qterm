@@ -120,6 +120,14 @@ Installers are published in [GitHub Releases](https://github.com/LLiuHuan/Qterm/
 
 On Windows, check the system type in Settings → System → About; on macOS, check the chip in About This Mac; on Linux, run `uname -m` (`x86_64` means `amd64`, and `aarch64` means `arm64`). 32-bit packages are not provided.
 
+**Cloud drive downloads**
+
+Besides GitHub Releases, the following cloud drives are also available:
+
+- **Lanzou Cloud portable version**: <https://wwama.lanzoum.com/b011modu7a> (password: `bwit`)
+- **Baidu Cloud portable version**: <https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs> (extraction code: `y9hs`)
+- **Baidu Cloud full version**: <https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5> (extraction code: `dgh5`)
+
 ### macOS
 
 Requires macOS 12 Monterey or later.

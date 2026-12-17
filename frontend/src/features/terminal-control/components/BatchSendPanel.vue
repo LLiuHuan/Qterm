@@ -418,6 +418,7 @@ watch(running, (value) => {
                   >
                 </div>
                 <pre
+                  data-qt-thin-scrollbar
                   class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-qt-hover p-2 text-xs"
                   data-batch-log-content
                   >{{ entry.content || '—' }}</pre>

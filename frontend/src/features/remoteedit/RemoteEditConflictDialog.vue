@@ -75,6 +75,7 @@ function diffLineClass(kind: 'equal' | 'add' | 'remove'): string {
 
             <div
               v-if="diff.status === 'ok'"
+              data-qt-thin-scrollbar
               class="remote-edit-conflict-diff max-h-60 overflow-auto rounded-md border-d py-1 font-mono text-xs"
               data-testid="remote-edit-conflict-diff"
             >

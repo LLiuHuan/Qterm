@@ -19,6 +19,13 @@ func (s *Service) CloseForward(id string) error {
 	return publicError(s.sessions.CloseForward(id))
 }
 
+func (s *Service) ForwardConnections(id string) []model.ForwardConnection {
+	if s == nil || s.sessions == nil {
+		return []model.ForwardConnection{}
+	}
+	return s.sessions.ForwardConnections(id)
+}
+
 func (s *Service) ForwardStatus(id string) model.ForwardStatus {
 	if s == nil || s.sessions == nil {
 		return model.ForwardStatus{ID: id, State: model.ForwardStopped}

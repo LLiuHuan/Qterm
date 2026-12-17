@@ -57,6 +57,7 @@ const stateLabel = computed(() => {
       </CodeBlock>
       <pre
         v-if="props.output"
+        data-qt-thin-scrollbar
         class="m-0 mt-1 max-h-48 overflow-auto rounded-md border-l-2 bg-qt-subtle/30 px-2 py-1.5 font-mono text-xs leading-5 whitespace-pre text-qt-muted"
         :class="props.state === 'completed' ? 'border-l-qt-success/60' : 'border-l-qt-danger/60'"
         >{{ props.output }}</pre>

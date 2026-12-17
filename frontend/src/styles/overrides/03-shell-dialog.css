@@ -601,9 +601,7 @@ body [data-sonner-toaster] {
   display: none;
 }
 
-.qterm-minimal-appearance
-  .qterm-shell
-  :is(.terminal-metrics-separator, .terminal-metrics [data-slot='separator'], .tool-rail-divider) {
+.qterm-minimal-appearance .qterm-shell :is(.terminal-metrics-separator, .terminal-metrics [data-slot='separator']) {
   background: transparent;
 }
 

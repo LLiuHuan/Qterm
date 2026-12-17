@@ -1,4 +1,5 @@
 import {
+  NetConnections as netConnectionsBinding,
   ReadAccelerators as readAcceleratorsBinding,
   ReadProcesses as readProcessesBinding,
   RunProcessAction as runProcessActionBinding,
@@ -51,11 +52,32 @@ export interface AcceleratorSnapshot {
   updatedAt: number
 }
 
+export interface NetConnection {
+  protocol: string
+  state: string
+  local: string
+  remote: string
+  process: string
+  pid: number
+}
+
+export interface NetConnectionSnapshot {
+  connections: NetConnection[]
+
+  supported: boolean
+
+  processVisible: boolean
+
+  warning: string
+  collectedAt: number
+}
+
 export interface MonitorGateway {
   readonly persistent: boolean
   processes(sessionId: string): Promise<ProcessSnapshot>
   accelerators(sessionId: string): Promise<AcceleratorSnapshot>
   processAction(sessionId: string, pid: number, expectedStartTime: string, action: ProcessAction): Promise<void>
+  netConnections(sessionId: string): Promise<NetConnectionSnapshot>
 }
 
 class WailsMonitorGateway implements MonitorGateway {
@@ -73,6 +95,18 @@ class WailsMonitorGateway implements MonitorGateway {
 
   async processAction(sessionId: string, pid: number, expectedStartTime: string, action: ProcessAction): Promise<void> {
     await runProcessActionBinding(sessionId, pid, expectedStartTime, action)
+  }
+
+  async netConnections(sessionId: string): Promise<NetConnectionSnapshot> {
+    const snapshot = await netConnectionsBinding(sessionId)
+
+    return {
+      connections: (snapshot.connections ?? []) as NetConnection[],
+      supported: snapshot.supported ?? false,
+      processVisible: snapshot.processVisible ?? false,
+      warning: snapshot.warning ?? '',
+      collectedAt: snapshot.collectedAt ?? Date.now(),
+    }
   }
 }
 
@@ -159,6 +193,29 @@ class MemoryMonitorGateway implements MonitorGateway {
   }
 
   async processAction(): Promise<void> {}
+
+  async netConnections(): Promise<NetConnectionSnapshot> {
+    return {
+      collectedAt: Date.now(),
+      supported: true,
+      processVisible: true,
+      warning: '',
+      connections: [
+        { protocol: 'tcp', state: 'LISTEN', local: '0.0.0.0:22', remote: '0.0.0.0:*', process: 'sshd', pid: 812 },
+        { protocol: 'tcp', state: 'ESTAB', local: '10.0.0.5:22', remote: '10.0.0.9:51514', process: 'sshd', pid: 1345 },
+        { protocol: 'tcp6', state: 'LISTEN', local: '[::]:443', remote: '[::]:*', process: 'nginx', pid: 1201 },
+        {
+          protocol: 'udp',
+          state: 'UNCONN',
+          local: '127.0.0.53:53',
+          remote: '0.0.0.0:*',
+          process: 'systemd-resolve',
+          pid: 700,
+        },
+        { protocol: 'tcp', state: 'TIME-WAIT', local: '10.0.0.5:80', remote: '10.0.0.9:40000', process: '', pid: 0 },
+      ],
+    }
+  }
 }
 
 export function createMonitorGateway(): MonitorGateway {

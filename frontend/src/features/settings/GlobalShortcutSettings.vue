@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Ban, Keyboard, Power, RotateCcw } from '@lucide/vue'
-import { QtermButton } from '../../components/common'
+import { IconButton, QtermButton } from '../../components/common'
 import { isMacPlatform, refreshIsMacPlatform } from '@/lib/platform.ts'
 import { DEFAULT_SETTINGS } from './settingsStore'
 import ShortcutKeycaps from './ShortcutKeycaps.vue'
@@ -108,33 +108,29 @@ onBeforeUnmount(() => {
       <Keyboard :size="14" aria-hidden="true" />
       {{ recording ? t('settings.shortcuts.recording.active') : t('settings.shortcuts.recording.start') }}
     </QtermButton>
-    <QtermButton
-      variant="ghost"
-      size="icon-xs"
-      type="button"
-      :title="t('settings.shortcuts.action.resetTitle')"
-      :aria-label="t('settings.shortcuts.action.reset', { name: t('application.window.globalShortcut.label') })"
-      :disabled="props.binding === defaultBinding"
-      data-global-shortcut-reset
-      @click="resetBinding"
-    >
-      <RotateCcw :size="14" aria-hidden="true" />
-    </QtermButton>
-    <QtermButton
-      variant="ghost"
-      size="icon-xs"
-      type="button"
-      data-global-shortcut-toggle
-      :aria-label="
-        props.binding
-          ? t('settings.shortcuts.action.disable', { name: t('application.window.globalShortcut.label') })
-          : t('settings.shortcuts.action.enable', { name: t('application.window.globalShortcut.label') })
-      "
-      :title="props.binding ? t('settings.shortcuts.action.disableTitle') : t('settings.shortcuts.action.enableTitle')"
-      @click="toggleBinding"
-    >
-      <Ban v-if="props.binding" :size="14" aria-hidden="true" />
-      <Power v-else :size="14" aria-hidden="true" />
-    </QtermButton>
+    <div class="shortcut-icon-actions flex items-center gap-2">
+      <IconButton
+        size="icon-sm"
+        :label="t('settings.shortcuts.action.reset', { name: t('application.window.globalShortcut.label') })"
+        :disabled="props.binding === defaultBinding"
+        data-global-shortcut-reset
+        @click="resetBinding"
+      >
+        <RotateCcw :size="15" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        size="icon-sm"
+        data-global-shortcut-toggle
+        :label="
+          props.binding
+            ? t('settings.shortcuts.action.disable', { name: t('application.window.globalShortcut.label') })
+            : t('settings.shortcuts.action.enable', { name: t('application.window.globalShortcut.label') })
+        "
+        @click="toggleBinding"
+      >
+        <Ban v-if="props.binding" :size="15" aria-hidden="true" />
+        <Power v-else :size="15" aria-hidden="true" />
+      </IconButton>
+    </div>
   </div>
 </template>

@@ -14,7 +14,11 @@ interface UseTerminalGutterOptions {
   enabled: () => boolean
 
   visible: () => boolean
+
+  lowLatency?: () => boolean
 }
+
+const LOW_LATENCY_REFRESH_MS = 120
 
 export function useTerminalGutter(options: UseTerminalGutterOptions) {
   const rows = shallowRef<GutterRow[]>([])
@@ -25,6 +29,8 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
   let terminal: Terminal | null = null
   let subscriptions: Array<{ dispose(): void }> = []
   let frame: number | null = null
+
+  let timer: number | null = null
 
   let anchor: { marker: IMarker; ordinal: number } | null = null
 
@@ -46,15 +52,26 @@ export function useTerminalGutter(options: UseTerminalGutterOptions) {
   const alternateScreen = ref(false)
 
   function cancelFrame(): void {
+    if (timer !== null) {
+      window.clearTimeout(timer)
+      timer = null
+    }
     if (frame === null) return
     window.cancelAnimationFrame(frame)
     frame = null
   }
 
   function schedule(): void {
-    if (frame !== null) return
+    if (frame !== null || timer !== null) return
     if (!terminal) return
     if (!options.enabled() || !options.visible()) return
+    if (options.lowLatency?.()) {
+      timer = window.setTimeout(() => {
+        timer = null
+        sync()
+      }, LOW_LATENCY_REFRESH_MS)
+      return
+    }
     frame = window.requestAnimationFrame(() => {
       frame = null
       sync()

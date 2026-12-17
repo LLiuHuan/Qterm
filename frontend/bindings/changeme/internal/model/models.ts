@@ -345,6 +345,16 @@ export interface ForwardConfig {
   autoOpen: boolean
 }
 
+export interface ForwardConnection {
+  id: string
+
+  source: string
+
+  target?: string
+
+  startedAt: number
+}
+
 export enum ForwardKind {
   $zero = '',
 
@@ -376,6 +386,8 @@ export interface ForwardStatus {
   retryAttempt: number
 
   updatedAt: number
+
+  connections: number
 }
 
 export interface Group {
@@ -692,6 +704,30 @@ export enum LocalEditState {
   LocalEditStateError = 'error',
 
   LocalEditStateStopped = 'stopped',
+}
+
+export interface NetConnection {
+  protocol: string
+
+  state: string
+
+  local: string
+
+  remote: string
+
+  process: string
+
+  pid: number
+}
+
+export interface NetConnectionSnapshot {
+  connections: NetConnection[] | null
+  supported: boolean
+  processVisible: boolean
+
+  warning: string
+
+  collectedAt: number
 }
 
 export interface NetworkResource {

@@ -33,6 +33,7 @@ import {
 import { loadCustomTerminalThemesFromPreferences } from '../sessions/terminalThemes'
 import { applyRdpDisplayPreferences } from './rdpDisplayPreferences'
 import { applyToolbarVisibility } from './toolbarCustomization'
+import { applyToolRailOrder, setToolRailOrderCommit } from './toolRailOrder'
 
 export function useSettingsState() {
   const settings = reactive<QtermSettings>(loadSettings())
@@ -144,12 +145,18 @@ export function useSettingsState() {
 
   applyRdpDisplayPreferences(settings)
   applyToolbarVisibility(settings.toolbarVisibility)
+
+  applyToolRailOrder(settings.toolRailOrder)
+  setToolRailOrderCommit((order) => {
+    settings.toolRailOrder = order
+  })
   watch(
     settings,
     () => {
       if (hydrating && !applyingRemote) settingsEditedDuringHydration = true
       applyRdpDisplayPreferences(settings)
       applyToolbarVisibility(settings.toolbarVisibility)
+      applyToolRailOrder(settings.toolRailOrder)
 
       if (applyingRemote) return
       saveSettings({ ...settings })

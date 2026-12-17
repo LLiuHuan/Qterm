@@ -57,6 +57,7 @@ const lines = computed(() => props.command.split('\n').length)
               </ItemContent>
             </div>
             <pre
+              data-qt-thin-scrollbar
               class="m-0 max-h-[220px] overflow-auto rounded-md border-d bg-qt-subtle px-3 py-2 font-mono text-xs whitespace-pre-wrap break-words"
               data-ai-command-text
               >{{ props.command }}</pre>

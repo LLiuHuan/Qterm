@@ -12,6 +12,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  class: '',
   state: 'done',
   size: 'default',
   orientation: 'horizontal',

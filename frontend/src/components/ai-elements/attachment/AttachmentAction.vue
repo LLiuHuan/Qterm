@@ -11,6 +11,7 @@ const props = withDefaults(
     size?: ButtonVariants['size']
   }>(),
   {
+    class: '',
     variant: 'ghost',
     size: 'icon-xs',
   },

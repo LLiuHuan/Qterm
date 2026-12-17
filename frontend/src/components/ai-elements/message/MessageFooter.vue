@@ -8,6 +8,7 @@ interface Props extends PrimitiveProps {
   class?: HTMLAttributes['class']
 }
 const props = withDefaults(defineProps<Props>(), {
+  class: '',
   as: 'div',
 })
 </script>

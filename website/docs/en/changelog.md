@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.2.0
+
+Published on GitHub: 2026-12-17 (UTC).
+
+- New **network connections panel** for SSH sessions: view the host's TCP/UDP connections (protocol, state, local/remote address, process and PID) with protocol filtering (All / TCP / UDP), search and sorting; long addresses such as port mappings show the full value on hover; state and protocol badges distinguish LISTEN, ESTAB and UDP.
+- New **active connections for port forwards**: the forwards panel and each rule show the current connection count; a dialog lists source, target, start time and elapsed time per rule (plan A).
+- **Configurable web search**: in Settings → Terminal, add, remove, reorder (drag), enable or disable search engines, edit their names and search templates, and upload an icon (PNG / JPEG / WebP / SVG, up to 32 KB) for custom engines.
+- **Action link context menu**: right-click URLs, host:port, IPv4 addresses and archive names in the terminal to open links, copy links, copy host and port, copy SSH commands, open in browser and more.
+- **Pause input / pause output**: use the context menu or the badges at the bottom-right of the terminal to pause input (keys are not sent) or pause output (only freezes the display; remote output keeps buffering and is written on resume). Both can be active at once.
+- **OSC 52 clipboard writes (off by default)**: when enabled in Settings → Terminal, remote programs can write to the system clipboard via OSC 52, up to 100 KB per write; write-only, and read requests are dropped.
+- **Shortcut command recording and line-by-line playback**: Record Shortcut Command in the terminal context menu captures only lines submitted with Enter. Saved multi-line shortcuts run line by line, waiting for each command to finish before sending the next (Shell Integration OSC 133/633 completion first, otherwise an output-quiet heuristic; a 20-second per-step timeout aborts the remaining commands).
+- **Low-latency mode (off by default)**: lowers only the refresh cadence of line numbers/timestamps, keyword highlights and the command gutter (about 8 times per second); terminal content, SSH output and file transfers are unaffected.
+- **Command blocks**: Settings → Terminal → Terminal gutter adds a “Command blocks” mode that shows command input lines with command numbers, status color bars and `#N ✓/✕` labels on the left (requires remote Shell Integration).
+- **`qterm-cli mcp`**: a new stdio MCP server for Claude Code, Codex and other MCP clients, exposing nine tools: `status`, `hosts`, `sessions`, `open_session`, `close_session`, `exec`, `sftp_list`, `sftp_read` and `sftp_write`. `--read-only` exposes only read-only tools; `exec` still obeys the command guard.
+- **Split title renaming**: double-click split-group tabs and split pane title bars to rename in place; a group name only changes the tab and never writes into a session title, and it shares the “double-click tab” setting with the top tab bar.
+- **Reorderable tool rail**: both the top and bottom groups can be reordered by dragging, and the order is persisted; History moves into the top group without a separator.
+- README: added Lanzou Cloud and Baidu Cloud download links.
+- Scroll containers now use the shared ScrollArea, and code blocks use the thin scrollbar style.
+- The toolbar customization dialog has tighter horizontal padding, aligned with its header and footer.
+- Shortcut row reset/toggle buttons now use the same 28 px icon buttons as other settings panels, grouped with 8 px spacing.
+- Auto-reconnect waits now show the actual backoff seconds (3/6/12/24/48 s) in the terminal on every wait; after five consecutive failures the terminal states that auto-reconnect stopped while keeping the Enter manual reconnect prompt.
+- Connection details auto-open only while connecting and auto-dismiss about one second after success; hiding logs only toggles the log area; logs are collapsed by default and “Connection details” in the terminal context menu reopens them at any time; `connections.log` writes a per-connection separator header with the host name (`===== 新连接 <time> <host name> =====`, falling back to “未知主机” when unresolved), and the log hint no longer names the file.
+- Remote listen denials now mention common causes (port already in use, such as a Docker port mapping, or forwarding disabled on the server).
+- Cleared all frontend eslint warnings and errors.
+- Fixed: the top-right close button in connection details did nothing; hiding logs hid the entire dialog.
+- Fixed: stale successful steps from the previous attempt appeared on disconnect or auto-reconnect; auto-reconnect waits had no terminal prompt.
+- Fixed: the active connections dialog jumped every second and flickered on empty lists.
+- Fixed: the web search delete button was squeezed into a narrow strip, and newly uploaded icons did not show.
+- Fixed: the protocol filter and terminal status badges rendered opaque blocks on transparent backgrounds, and the TCP protocol badge appeared gray.
+- Fixed: the low-latency and “allow remote clipboard writes” switches did not take effect.
+- Fixed: shortcut row buttons had inconsistent sizing.
+
+Summarized from the [official v0.2.0 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.2.0).
+
 ## v0.1.9
 
 Published on GitHub: 2026-12-11 (UTC).

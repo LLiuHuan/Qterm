@@ -120,6 +120,14 @@ Qterm 是以 **Go、Wails v3、Vue 3 與 TypeScript** 打造的桌面連線管�
 
 Windows 可在「設定 → 系統 → 關於」查看系統類型；macOS 可在「關於這台 Mac」查看晶片；Linux 可執行 `uname -m`，其中 `x86_64` 對應 `amd64`，`aarch64` 對應 `arm64`。目前不提供 32 位元安裝套件。
 
+**網盤下載**
+
+除 GitHub Releases 外，也可從以下網盤取得：
+
+- **藍奏雲綠色版**：<https://wwama.lanzoum.com/b011modu7a>（密碼：`bwit`）
+- **百度雲綠色版**：<https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs>（提取碼：`y9hs`）
+- **百度雲完整版**：<https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5>（提取碼：`dgh5`）
+
 ### macOS
 
 需要 macOS 12 Monterey 或更新版本。

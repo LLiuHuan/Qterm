@@ -45,7 +45,8 @@ const props = defineProps<{
   needsYou: boolean
   failed: boolean
   ready: boolean
-  panelOpen: boolean
+
+  logOpen: boolean
   logPath: string
   copied: boolean
 
@@ -61,7 +62,7 @@ const emit = defineEmits<{
   retry: []
   copyLog: []
   dismiss: []
-  'update:panelOpen': [open: boolean]
+  'update:logOpen': [open: boolean]
 }>()
 
 const projectedTopology = computed(() =>
@@ -306,7 +307,7 @@ const logEntries = computed<LogEntry[]>(() => {
 })
 
 function toggleLogs(): void {
-  emit('update:panelOpen', !props.panelOpen)
+  emit('update:logOpen', !props.logOpen)
 }
 </script>
 
@@ -426,7 +427,7 @@ function toggleLogs(): void {
       </div>
 
       <div
-        v-if="panelOpen"
+        v-if="logOpen"
         class="mx-4 mt-3 flex min-h-0 flex-col overflow-hidden rounded-lg border border-qt-border bg-qt-panel/40"
       >
         <ScrollArea type="hover" :scroll-hide-delay="600" class="h-28 shrink-0">
@@ -461,12 +462,12 @@ function toggleLogs(): void {
         variant="ghost"
         size="sm"
         class="text-qt-accent"
-        :aria-expanded="panelOpen"
+        :aria-expanded="logOpen"
         data-trace-logs-toggle
         @click="toggleLogs"
       >
         <TerminalIcon :size="14" aria-hidden="true" />
-        {{ panelOpen ? labels.hideLogs : labels.showLogs }}
+        {{ logOpen ? labels.hideLogs : labels.showLogs }}
       </QtermButton>
       <div class="flex shrink-0 items-center gap-2">
         <QtermButton variant="outline" size="sm" data-trace-close @click="emit('close')">

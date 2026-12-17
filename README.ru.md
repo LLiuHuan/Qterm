@@ -120,6 +120,14 @@ Qterm — настольный инструмент управления под�
 
 В Windows тип системы можно посмотреть в Параметры → Система → Сведения; в macOS — в разделе «Об этом Mac»; в Linux выполните `uname -m` (`x86_64` соответствует `amd64`, а `aarch64` — `arm64`). Пакеты для 32-битных систем не выпускаются.
 
+**Загрузка с облачных дисков**
+
+Помимо GitHub Releases, файлы также доступны на следующих облачных дисках:
+
+- **Lanzou Cloud, портативная версия**: <https://wwama.lanzoum.com/b011modu7a> (пароль: `bwit`)
+- **Baidu Cloud, портативная версия**: <https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs> (код извлечения: `y9hs`)
+- **Baidu Cloud, полная версия**: <https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5> (код извлечения: `dgh5`)
+
 ### macOS
 
 Требуется macOS 12 Monterey или новее.

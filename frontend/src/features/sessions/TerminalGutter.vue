@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GUTTER_RIGHT_PADDING, type GutterRow } from './terminalGutter'
+import { GUTTER_RIGHT_PADDING, type GutterRow, type GutterStatus } from './terminalGutter'
 
 const props = withDefaults(
   defineProps<{
@@ -33,6 +33,36 @@ function handlePointerDown(): void {
   emit('focus')
 }
 
+function statusClass(status: GutterStatus | undefined): string {
+  switch (status) {
+    case 'success':
+      return 'text-qt-success'
+    case 'failure':
+      return 'text-qt-danger'
+    case 'running':
+      return 'text-qt-muted'
+    case 'approximate':
+      return 'text-qt-muted italic'
+    default:
+      return ''
+  }
+}
+
+function barClass(status: GutterStatus | undefined): string {
+  switch (status) {
+    case 'success':
+      return 'bg-qt-success'
+    case 'failure':
+      return 'bg-qt-danger'
+    case 'running':
+      return 'bg-qt-accent'
+    case 'approximate':
+      return 'bg-qt-muted'
+    default:
+      return ''
+  }
+}
+
 function rowStyle(row: GutterRow): Record<string, string> {
   return {
     top: `${props.topPadding + row.offset * props.rowHeight}px`,
@@ -60,10 +90,17 @@ function rowStyle(row: GutterRow): Record<string, string> {
     <div
       v-for="row in rows"
       :key="row.key"
-      class="absolute right-0 left-0 overflow-hidden whitespace-nowrap opacity-60 tabular-nums"
+      class="absolute right-0 left-0 overflow-hidden whitespace-nowrap tabular-nums"
+      :class="['pl-[3px]', statusClass(row.status), row.status ? '' : 'opacity-60']"
       :style="rowStyle(row)"
       :title="row.title"
     >
+      <span
+        v-if="row.status"
+        class="absolute top-[2px] bottom-[2px] left-0 w-[2px] rounded-full"
+        :class="barClass(row.status)"
+        aria-hidden="true"
+      />
       {{ row.label ?? row.lineNumber }}
     </div>
   </div>

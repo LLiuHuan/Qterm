@@ -66,6 +66,8 @@ type Service struct {
 
 	commandRules aiCommandRulesState
 
+	terminalReadOnly terminalReadOnlyState
+
 	launchIntents launchIntentState
 	hosts         *host.HostService
 	credentials   *credential.CredentialService

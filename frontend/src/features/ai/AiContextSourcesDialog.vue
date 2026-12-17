@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { FileText, FolderOpen, Layers, Plus, Terminal, Trash2, X } from '@lucide/vue'
 import { QtermButton, QtermEmptyState, QtermTextarea } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
+import { ScrollArea } from '../../components/common/control-primitives'
 import { useI18n } from '../../locales'
 import {
   buildContext,
@@ -89,7 +90,7 @@ function onFileChange(event: Event): void {
       v-if="props.open"
       data-ai-context-sources-dialog
       size="lg"
-      class="flex! max-h-[min(680px,calc(100vh-2rem))] min-w-0 flex-col overflow-hidden"
+      class="flex! h-[min(680px,calc(100dvh-2rem))] min-w-0 flex-col overflow-hidden"
     >
       <QtermDialogHeader
         :title="t('shell.aiChat.contextSources.title')"
@@ -177,7 +178,7 @@ function onFileChange(event: Event): void {
           >
         </div>
 
-        <div v-if="props.items.length" class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <ScrollArea v-if="props.items.length" type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
           <div class="flex min-w-0 flex-col gap-2 pe-1">
             <details
               v-for="item in props.items"
@@ -215,12 +216,13 @@ function onFileChange(event: Event): void {
               </summary>
               <div class="border-t border-qt-border/50 px-3 py-2">
                 <pre
+                  data-qt-thin-scrollbar
                   class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5 text-qt-muted"
                   >{{ item.text }}</pre>
               </div>
             </details>
           </div>
-        </div>
+        </ScrollArea>
 
         <QtermEmptyState
           v-else

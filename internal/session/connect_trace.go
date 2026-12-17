@@ -33,6 +33,10 @@ type traceStore struct {
 	now    func() time.Time
 
 	writeMu sync.Mutex
+
+	logged map[string]struct{}
+
+	hostNameOf func(sessionID string) string
 }
 
 func newTraceStore() *traceStore {
@@ -40,6 +44,7 @@ func newTraceStore() *traceStore {
 		seq:       make(map[string]int),
 		bySession: make(map[string][]connecttrace.Event),
 		now:       time.Now,
+		logged:    make(map[string]struct{}),
 	}
 }
 
@@ -58,6 +63,15 @@ func (t *traceStore) setLogDir(logDir func() (string, error)) {
 	}
 	t.mu.Lock()
 	t.logDir = logDir
+	t.mu.Unlock()
+}
+
+func (t *traceStore) setHostNameResolver(resolver func(sessionID string) string) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.hostNameOf = resolver
 	t.mu.Unlock()
 }
 
@@ -137,6 +151,7 @@ func (t *traceStore) append(event connecttrace.Event) {
 func (t *traceStore) writeLog(event connecttrace.Event) {
 	t.mu.Lock()
 	logDir := t.logDir
+	hostNameOf := t.hostNameOf
 	t.mu.Unlock()
 	if logDir == nil {
 		return
@@ -156,16 +171,44 @@ func (t *traceStore) writeLog(event connecttrace.Event) {
 		_ = os.Remove(path + ".1")
 		_ = os.Rename(path, path+".1")
 	}
+
+	_, alreadyLogged := t.logged[event.SessionID]
 	file, openErr := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if openErr != nil {
 		return
 	}
 	defer func() { _ = file.Close() }()
+	if !alreadyLogged {
+
+		hostName := ""
+		if hostNameOf != nil {
+			hostName = hostNameOf(event.SessionID)
+		}
+		_, _ = file.WriteString(formatTraceAttemptHeader(event, hostName))
+		if t.logged == nil {
+			t.logged = make(map[string]struct{})
+		}
+		t.logged[event.SessionID] = struct{}{}
+	}
 	_, _ = file.WriteString(formatTraceLine(event))
 }
 
+const traceTimeLayout = "2006-01-02T15:04:05.000Z07:00"
+
+func formatTraceAt(atMS int64) string {
+	return time.UnixMilli(atMS).Format(traceTimeLayout)
+}
+
+func formatTraceAttemptHeader(event connecttrace.Event, hostName string) string {
+	name := strings.TrimSpace(oneLine(hostName))
+	if name == "" {
+		name = "未知主机"
+	}
+	return fmt.Sprintf("\n===== 新连接 %s %s =====\n", formatTraceAt(event.At), name)
+}
+
 func formatTraceLine(event connecttrace.Event) string {
-	at := time.UnixMilli(event.At).Format("2006-01-02T15:04:05.000Z07:00")
+	at := formatTraceAt(event.At)
 	line := fmt.Sprintf("%s\tsession=%s\tseq=%d\tstage=%s\tstatus=%s\thop=%d",
 		at, event.SessionID, event.Seq, event.Stage, event.Status, event.HopIndex)
 	if event.Detail != "" {

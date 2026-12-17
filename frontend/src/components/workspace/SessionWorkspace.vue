@@ -61,6 +61,7 @@ import BatchSendPanel from '../../features/terminal-control/components/BatchSend
 import { useTerminalControl } from '../../features/terminal-control/composables/useTerminalControl'
 import type { TerminalControlSession } from '../../features/terminal-control/types'
 import { useI18n } from '@/locales'
+import { autoReconnectWaitSeconds } from '../../composables/useSessionState'
 
 export interface RdpWorkspaceTab {
   id: string
@@ -185,6 +186,7 @@ const props = defineProps<{
   assetLibraryCovered?: boolean
 }>()
 const { t } = useI18n()
+
 const terminalControl = useTerminalControl(() => props.terminalSessions.map((session) => session.id))
 const {
   group: syncGroup,
@@ -526,14 +528,26 @@ function tabOrdinal(sessionId: string): number | null {
   return sessionOrdinals.value.get(sessionId) ?? null
 }
 
-function tabLabel(sessionId: string, title: string, autoReconnectPending = false): string {
+function tabLabel(
+  sessionId: string,
+  title: string,
+  autoReconnectPending = false,
+  autoReconnectDelayMs?: number,
+): string {
   const ordinal = tabOrdinal(sessionId)
   const label = ordinal === null ? title : `${ordinal} · ${title}`
 
-  return autoReconnectPending ? `${label} · ${t('shell.terminal.autoReconnectPending')}` : label
+  return autoReconnectPending
+    ? `${label} · ${t('shell.terminal.autoReconnectPending', { seconds: autoReconnectWaitSeconds(autoReconnectDelayMs) })}`
+    : label
 }
 
-const renamingTab = ref<{ kind: 'session' | 'sftp' | 'rdp'; id: string } | null>(null)
+const renamingTab = ref<{
+  kind: 'session' | 'group' | 'sftp' | 'rdp'
+  id: string
+
+  scope: 'tab' | 'pane'
+} | null>(null)
 
 const openMenuKey = ref<string | null>(null)
 
@@ -544,9 +558,24 @@ function setMenuOpen(unitKey: string, open: boolean): void {
 
 const renameDraft = ref('')
 
-function isRenaming(kind: 'session' | 'sftp' | 'rdp', id: string): boolean {
+const groupTitles = ref<Record<string, string>>({})
+
+function isRenaming(kind: 'session' | 'group' | 'sftp' | 'rdp', id: string): boolean {
   return renamingTab.value?.kind === kind && renamingTab.value.id === id
 }
+
+function groupTabTitle(group: { id: string; count: number }): string {
+  const custom = groupTitles.value[group.id]
+  return custom && custom.length > 0 ? custom : t('shell.workspace.splitCount', { count: group.count })
+}
+
+function groupCountOf(id: string): number {
+  return splitGroups.value.find((group) => group.id === id)?.count ?? 0
+}
+
+const paneRenameSessionId = computed<string | null>(() =>
+  renamingTab.value?.scope === 'pane' && renamingTab.value.kind === 'session' ? renamingTab.value.id : null,
+)
 
 function requestCloseRdp(tabId: string): void {
   const tab = props.rdpTabs?.find((item) => item.id === tabId)
@@ -561,21 +590,28 @@ function handleTabDoubleClick(item: WorkspaceTabItem, event: MouseEvent): void {
   if ((event.target as HTMLElement | null)?.closest('.session-tab-rename')) return
   if (props.tabDoubleClickBehavior !== 'duplicate') {
     if (item.type === 'session') beginRename('session', item.session.id, item.session.title)
+    else if (item.type === 'group') beginRename('group', item.group.id, groupTabTitle(item.group))
     else if (item.type === 'sftp') beginRename('sftp', item.tab.id, item.tab.title)
     else if (item.type === 'rdp') beginRename('rdp', item.tab.id, item.tab.title)
-
     return
   }
   if (item.type === 'session') emit('duplicateSession', item.session.id)
 }
 
-function beginRename(kind: 'session' | 'sftp' | 'rdp', id: string, currentTitle: string): void {
+function beginRename(
+  kind: 'session' | 'group' | 'sftp' | 'rdp',
+  id: string,
+  currentTitle: string,
+  scope: 'tab' | 'pane' = 'tab',
+): void {
   if (isRenaming(kind, id)) return
-  renamingTab.value = { kind, id }
+  renamingTab.value = { kind, id, scope }
   renameDraft.value = currentTitle
 
   const focusInput = (): void => {
-    const input = tabBar.value?.querySelector<HTMLInputElement>('.session-tab-rename')
+    const host =
+      scope === 'pane' ? document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(id)}"]`) : tabBar.value
+    const input = host?.querySelector<HTMLInputElement>('.session-tab-rename, .pane-title-rename')
     if (!input) return
     if (document.activeElement === input) return
     input.focus()
@@ -588,6 +624,52 @@ function beginRename(kind: 'session' | 'sftp' | 'rdp', id: string, currentTitle:
   })
 }
 
+function handlePaneTitleDoubleClick(sessionId: string, title: string): void {
+  if (props.tabDoubleClickBehavior === 'duplicate') {
+    emit('duplicateSession', sessionId)
+    return
+  }
+  beginRename('session', sessionId, title, 'pane')
+}
+
+const PANE_TITLE_DOUBLE_PRESS_MS = 400
+const PANE_TITLE_DOUBLE_PRESS_SLOP = 6
+let lastPaneTitlePress: { id: string; at: number; x: number; y: number } | null = null
+
+let suppressPaneTitleClick = false
+
+function onPaneTitlebarClick(sessionId: string): void {
+  if (suppressPaneTitleClick) {
+    suppressPaneTitleClick = false
+    return
+  }
+  selectTab(sessionId)
+}
+
+function onPaneTitlePointerDown(event: PointerEvent, sessionId: string, title: string): void {
+  start(event, sessionId)
+
+  if (paneRenameSessionId.value === sessionId) return
+  const now = Date.now()
+  const last = lastPaneTitlePress
+  const doubled =
+    last !== null &&
+    last.id === sessionId &&
+    now - last.at <= PANE_TITLE_DOUBLE_PRESS_MS &&
+    Math.abs(event.clientX - last.x) <= PANE_TITLE_DOUBLE_PRESS_SLOP &&
+    Math.abs(event.clientY - last.y) <= PANE_TITLE_DOUBLE_PRESS_SLOP
+
+  lastPaneTitlePress = doubled ? null : { id: sessionId, at: now, x: event.clientX, y: event.clientY }
+  if (!doubled) return
+
+  event.preventDefault()
+  suppressPaneTitleClick = true
+  window.setTimeout(() => {
+    suppressPaneTitleClick = false
+  }, 500)
+  handlePaneTitleDoubleClick(sessionId, title)
+}
+
 function commitRename(): void {
   const target = renamingTab.value
   if (!target) return
@@ -595,7 +677,13 @@ function commitRename(): void {
   const title = renameDraft.value.trim()
   if (!title) return
   if (target.kind === 'session') emit('renameSession', target.id, title)
-  else if (target.kind === 'sftp') emit('renameSftpTab', target.id, title)
+  else if (target.kind === 'group') {
+    if (title === t('shell.workspace.splitCount', { count: groupCountOf(target.id) })) {
+      delete groupTitles.value[target.id]
+    } else {
+      groupTitles.value[target.id] = title
+    }
+  } else if (target.kind === 'sftp') emit('renameSftpTab', target.id, title)
   else emit('renameRdpTab', target.id, title)
 }
 
@@ -1149,11 +1237,18 @@ function finishSplitResize(): void {
                   v-if="!isRenaming('session', item.session.id)"
                   class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                   :class="{ 'tabular-nums': tabOrdinal(item.session.id) !== null }"
-                  >{{ tabLabel(item.session.id, item.session.title, item.session.autoReconnectPending === true) }}</span
+                  >{{
+                    tabLabel(
+                      item.session.id,
+                      item.session.title,
+                      item.session.autoReconnectPending === true,
+                      item.session.autoReconnectDelayMs,
+                    )
+                  }}</span
                 >
               </span>
               <input
-                v-if="isRenaming('session', item.session.id)"
+                v-if="isRenaming('session', item.session.id) && paneRenameSessionId !== item.session.id"
                 v-model="renameDraft"
                 class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
                 type="text"
@@ -1208,9 +1303,10 @@ function finishSplitResize(): void {
             >
               <span
                 class="session-tab-trigger inline-flex items-center self-stretch gap-[7px] min-w-0 flex-1"
+                :class="{ 'is-renaming': isRenaming('group', item.group.id) }"
                 role="tab"
                 :aria-selected="!auxiliaryActive() && activeGroupId === item.group.id"
-                :aria-label="t('shell.workspace.splitCount', { count: item.group.count })"
+                :aria-label="groupTabTitle(item.group)"
                 tabindex="0"
                 @click.stop="showGroup(item.group.id)"
                 @dblclick.stop="handleTabDoubleClick(item, $event)"
@@ -1227,18 +1323,39 @@ function finishSplitResize(): void {
                   :title="t('terminalControl.sync.badge', { count: syncGroup?.sessionIds.length ?? 0 })"
                 />
                 <span
+                  v-if="!isRenaming('group', item.group.id)"
                   class="session-tab-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                   :class="{ 'tabular-nums': tabOrdinal(item.group.firstSessionId) !== null }"
                   >{{
                     tabLabel(
                       item.group.firstSessionId,
-                      t('shell.workspace.splitCount', { count: item.group.count }),
+                      groupTabTitle(item.group),
                       props.sessions.find((session) => session.id === item.group.firstSessionId)
                         ?.autoReconnectPending === true,
+                      props.sessions.find((session) => session.id === item.group.firstSessionId)?.autoReconnectDelayMs,
                     )
                   }}</span
                 >
               </span>
+              <input
+                v-if="isRenaming('group', item.group.id)"
+                v-model="renameDraft"
+                class="session-tab-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
+                type="text"
+                maxlength="64"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-label="t('shell.workspace.renameTab', { title: groupTabTitle(item.group) })"
+                @click.stop
+                @dblclick.stop
+                @pointerdown.stop
+                @keydown.stop
+                @keydown.enter.prevent="commitRename()"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename()"
+              />
               <QtermButton
                 variant="ghost"
                 size="icon-xs"
@@ -1488,9 +1605,9 @@ function finishSplitResize(): void {
               class="pane-titlebar text-sm"
               tabindex="0"
               :aria-label="t('shell.workspace.paneTitlebar', { title: session.title })"
-              @pointerdown.stop="start($event, session.id)"
+              @pointerdown.stop="onPaneTitlePointerDown($event, session.id, session.title)"
               @dragstart.prevent
-              @click="selectTab(session.id)"
+              @click="onPaneTitlebarClick(session.id)"
               @keydown.enter="click(session.id)"
               @keydown.space.prevent="click(session.id)"
             >
@@ -1498,9 +1615,31 @@ function finishSplitResize(): void {
                 class="status-dot"
                 :class="`status-dot--${session.state === 'connected' ? 'connected' : session.state === 'failed' ? 'error' : 'idle'}`"
               ></span>
-              <span class="pane-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{{
-                session.title
-              }}</span>
+              <span
+                v-if="paneRenameSessionId !== session.id"
+                class="pane-title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                >{{ session.title }}</span
+              >
+
+              <input
+                v-else
+                v-model="renameDraft"
+                class="pane-title-rename min-w-0 flex-1 rounded-[4px] border-d bg-qt-panel px-1 h-5 text-sm text-qt-text outline-none focus-visible:border-qt-accent"
+                type="text"
+                maxlength="64"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-label="t('shell.workspace.renameTab', { title: session.title })"
+                @click.stop
+                @dblclick.stop
+                @pointerdown.stop
+                @keydown.stop
+                @keydown.enter.prevent="commitRename()"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename()"
+              />
               <Radio
                 v-if="syncGroup?.sessionIds.includes(session.id)"
                 class="size-3.5 shrink-0 text-qt-accent"
@@ -1615,6 +1754,10 @@ function finishSplitResize(): void {
             :disconnect-behavior="props.terminalDisconnectBehavior"
             :auto-reconnect="props.terminalAutoReconnect === true"
             :auto-reconnect-pending="session.autoReconnectPending === true"
+            :auto-reconnect-delay-ms="session.autoReconnectDelayMs"
+            :auto-reconnect-round="session.autoReconnectRound"
+            :auto-reconnect-given-up="session.autoReconnectGivenUp === true"
+            :auto-reconnect-failures="session.autoReconnectFailures ?? 0"
             :close-confirm-pending="props.closeConfirmIds?.includes(session.id) === true"
             :render-engine="props.terminalRenderEngine"
             :keyword-highlight-enabled="props.keywordHighlightEnabled"

@@ -13,6 +13,7 @@ const props = withDefaults(
     class?: HTMLAttributes['class']
   }>(),
   {
+    class: '',
     wrap: false,
     lineNumbers: false,
     startLine: 1,

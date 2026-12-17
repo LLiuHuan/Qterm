@@ -30,6 +30,13 @@ func (s *Service) ForwardStatus(id string) model.ForwardStatus {
 	return s.forwards.Status(id)
 }
 
+func (s *Service) ForwardConnections(id string) []model.ForwardConnection {
+	if s == nil || s.forwards == nil {
+		return []model.ForwardConnection{}
+	}
+	return s.forwards.Connections(id)
+}
+
 func (s *Service) ActiveForwardCount() int {
 	if s == nil || s.forwards == nil {
 		return 0

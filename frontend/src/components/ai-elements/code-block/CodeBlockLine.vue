@@ -11,6 +11,7 @@ const props = withDefaults(
     class?: HTMLAttributes['class']
   }>(),
   {
+    class: '',
     variant: 'default',
   },
 )

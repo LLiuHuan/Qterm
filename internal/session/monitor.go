@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"time"
 
 	"changeme/internal/errno"
 	"changeme/internal/model"
@@ -12,6 +13,7 @@ import (
 type monitorConnection interface {
 	ReadProcesses(context.Context) (model.ProcessSnapshot, error)
 	ReadAccelerators(context.Context) (model.AcceleratorSnapshot, error)
+	ReadNetConnections(context.Context) (model.NetConnectionSnapshot, error)
 	RunProcessAction(context.Context, int, string, sshclient.ProcessAction) error
 }
 
@@ -53,6 +55,29 @@ func (m *SessionManager) ReadAccelerators(ctx context.Context, id string) (model
 	snapshot, err := probe.ReadAccelerators(ctx)
 	if err != nil {
 		return model.AcceleratorSnapshot{}, errno.Wrap(errno.CodeConnFailed, "monitor.accelerators_failed", err)
+	}
+	return snapshot, nil
+}
+
+func (m *SessionManager) ReadNetConnections(ctx context.Context, id string) (model.NetConnectionSnapshot, error) {
+	worker, err := m.lookup(ctx, id)
+	if err != nil {
+		return model.NetConnectionSnapshot{}, err
+	}
+	worker.mu.RLock()
+	raw := worker.connection
+	worker.mu.RUnlock()
+	probe, ok := raw.(monitorConnection)
+	if !ok {
+
+		if raw == nil {
+			return model.NetConnectionSnapshot{}, errno.New(errno.CodeConnFailed, "monitor.not_ready", "")
+		}
+		return model.NetConnectionSnapshot{}, errno.New(errno.CodeConnFailed, "monitor.unsupported", "")
+	}
+	snapshot, err := probe.ReadNetConnections(ctx)
+	if err != nil {
+		return model.NetConnectionSnapshot{}, errno.Wrap(errno.CodeConnFailed, "monitor.net_connections_failed", err)
 	}
 	return snapshot, nil
 }
@@ -110,6 +135,20 @@ func (c *productionSessionConnection) ReadAccelerators(ctx context.Context) (mod
 	return c.connection.ReadAccelerators(ctx)
 }
 
+func (c *productionSessionConnection) ReadNetConnections(ctx context.Context) (model.NetConnectionSnapshot, error) {
+	if c == nil || c.connection == nil {
+		return model.NetConnectionSnapshot{}, ErrSessionNotConnected
+	}
+	if c.networkDevice {
+		return model.NetConnectionSnapshot{
+			Connections: make([]model.NetConnection, 0),
+			Supported:   false,
+			CollectedAt: time.Now().UnixMilli(),
+		}, nil
+	}
+	return c.connection.ReadNetConnections(ctx)
+}
+
 func (c *productionSessionConnection) RunProcessAction(
 	ctx context.Context,
 	pid int,
@@ -155,6 +194,14 @@ func (s *Service) ReadAccelerators(ctx context.Context, id string) (model.Accele
 		return model.AcceleratorSnapshot{}, ErrServiceNotReady
 	}
 	return manager.ReadAccelerators(ctx, id)
+}
+
+func (s *Service) ReadNetConnections(ctx context.Context, id string) (model.NetConnectionSnapshot, error) {
+	manager, err := s.sessionManager()
+	if err != nil {
+		return model.NetConnectionSnapshot{}, err
+	}
+	return manager.ReadNetConnections(ctx, id)
 }
 
 func (s *Service) RunProcessAction(

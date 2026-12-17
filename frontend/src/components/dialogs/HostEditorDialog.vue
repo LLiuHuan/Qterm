@@ -2342,32 +2342,36 @@ function updateAddress(value: unknown): void {
           </div>
         </ScrollArea>
 
-        <div
+        <ScrollArea
           v-if="routeTestHops.length || routeTestUnavailable || routeTestError"
-          class="flex max-h-40 shrink-0 flex-col gap-1.5 overflow-y-auto border-t border-qt-border px-4 py-2"
+          type="hover"
+          :scroll-hide-delay="600"
+          class="max-h-40 shrink-0 overflow-hidden border-t border-qt-border [&>[data-slot='scroll-area-viewport']]:max-h-40"
         >
-          <strong class="text-xs font-medium">{{ t('shell.hostEditor.routeTestHopsTitle') }}</strong>
-          <ul v-if="routeTestHops.length" class="flex flex-col gap-1" data-route-test-hops>
-            <li v-for="(hop, index) in routeTestHops" :key="`${hop.kind}-${index}`" class="flex-cb gap-3 text-xs">
-              <span class="min-w-0 truncate">
-                {{ hop.label || hop.address }}
-                <small v-if="hop.unverifiedHostKey" class="ml-1 text-qt-warning" data-route-test-unverified>
-                  {{ t('shell.hostEditor.routeTestUnverified') }}
-                </small>
-              </span>
-              <span class="shrink-0 tabular-nums" :class="hop.reachable ? 'text-qt-muted' : 'text-qt-danger'">
-                {{ hop.reachable ? `${hop.latencyMs} ms` : translateErrorKey(hop.errorKey || 'error.unknown') }}
-              </span>
-            </li>
-          </ul>
+          <div class="flex flex-col gap-1.5 px-4 py-2">
+            <strong class="text-xs font-medium">{{ t('shell.hostEditor.routeTestHopsTitle') }}</strong>
+            <ul v-if="routeTestHops.length" class="flex flex-col gap-1" data-route-test-hops>
+              <li v-for="(hop, index) in routeTestHops" :key="`${hop.kind}-${index}`" class="flex-cb gap-3 text-xs">
+                <span class="min-w-0 truncate">
+                  {{ hop.label || hop.address }}
+                  <small v-if="hop.unverifiedHostKey" class="ml-1 text-qt-warning" data-route-test-unverified>
+                    {{ t('shell.hostEditor.routeTestUnverified') }}
+                  </small>
+                </span>
+                <span class="shrink-0 tabular-nums" :class="hop.reachable ? 'text-qt-muted' : 'text-qt-danger'">
+                  {{ hop.reachable ? `${hop.latencyMs} ms` : translateErrorKey(hop.errorKey || 'error.unknown') }}
+                </span>
+              </li>
+            </ul>
 
-          <small v-else-if="routeTestError" class="text-xs text-qt-danger" data-route-test-error>{{
-            routeTestError
-          }}</small>
-          <small v-else-if="routeTestUnavailable" class="text-xs text-qt-muted">{{
-            t('shell.hostEditor.routeTestUnavailable')
-          }}</small>
-        </div>
+            <small v-else-if="routeTestError" class="text-xs text-qt-danger" data-route-test-error>{{
+              routeTestError
+            }}</small>
+            <small v-else-if="routeTestUnavailable" class="text-xs text-qt-muted">{{
+              t('shell.hostEditor.routeTestUnavailable')
+            }}</small>
+          </div>
+        </ScrollArea>
 
         <QtermDialogFooter>
           <QtermButton

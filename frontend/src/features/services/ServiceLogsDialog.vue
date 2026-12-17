@@ -133,90 +133,96 @@ onBeforeUnmount(() => {
         @close="emit('close')"
       />
 
-      <div class="flex w-full min-w-0 max-w-full min-h-0 flex-col gap-2 overflow-y-auto px-4 py-3">
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <label class="inline-flex items-center gap-1.5 text-qt-muted">
-            <span>{{ t('shell.services.logLines') }}</span>
-            <Select :model-value="String(props.lines)" @update:model-value="(value) => selectLines(String(value))">
-              <SelectTrigger size="sm" class="w-20" :aria-label="t('shell.services.logLines')"
-                ><SelectValue
-              /></SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="option in LOG_LINE_OPTIONS" :key="option" :value="String(option)">{{
-                  option
-                }}</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-qt-muted">
-            <QtermCheckbox
-              :model-value="props.autoRefresh"
-              :aria-label="t('shell.services.autoRefresh')"
-              @update:model-value="toggleAutoRefresh"
-            />
-            <span>{{ t('shell.services.autoRefresh') }}</span>
-          </label>
-          <QtermButton
-            size="icon-sm"
-            variant="ghost"
-            type="button"
-            :aria-label="t('shell.services.refresh')"
-            :disabled="props.loading"
-            @click="emit('refresh')"
-          >
-            <RefreshCw :size="14" aria-hidden="true" />
-          </QtermButton>
-          <QtermButton
-            class="ml-auto"
-            size="sm"
-            :variant="props.follow ? 'default' : 'outline'"
-            type="button"
-            @click="toggleFollow"
-          >
-            {{ props.follow ? t('shell.services.stopFollowing') : t('shell.services.followLogs') }}
-          </QtermButton>
-        </div>
-
-        <p v-if="props.error && props.logs" class="m-0 text-xs text-qt-danger">{{ props.error }}</p>
-
-        <ScrollArea
-          ref="logsScrollArea"
-          class="logs-scroll h-[min(55vh,480px)] min-h-48 w-full min-w-0 max-w-full rounded-md border border-qt-border"
-          type="hover"
-          :scroll-hide-delay="600"
-          @scroll="onLogsScroll"
-        >
-          <div
-            v-if="props.loading && !props.logs"
-            class="flex min-h-48 items-center justify-center p-4 text-xs text-qt-muted"
-          >
-            {{ t('shell.services.loading') }}
-          </div>
-          <div
-            v-else-if="props.error && !props.logs"
-            class="flex min-h-48 flex-col items-center justify-center gap-3 p-4 text-center text-xs"
-          >
-            <p class="m-0 text-qt-danger">{{ props.error }}</p>
-            <QtermButton size="sm" variant="outline" type="button" @click="emit('refresh')">
-              <RefreshCw :size="14" aria-hidden="true" />{{ t('shell.services.refresh') }}
+      <ScrollArea
+        type="hover"
+        :scroll-hide-delay="600"
+        class="min-h-0 w-full min-w-0 max-w-full max-h-[calc(100dvh-9rem)] overflow-hidden [&>[data-slot='scroll-area-viewport']]:max-h-[calc(100dvh-9rem)]"
+      >
+        <div class="flex w-full min-w-0 max-w-full flex-col gap-2 px-4 py-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="inline-flex items-center gap-1.5 text-qt-muted">
+              <span>{{ t('shell.services.logLines') }}</span>
+              <Select :model-value="String(props.lines)" @update:model-value="(value) => selectLines(String(value))">
+                <SelectTrigger size="sm" class="w-20" :aria-label="t('shell.services.logLines')"
+                  ><SelectValue
+                /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="option in LOG_LINE_OPTIONS" :key="option" :value="String(option)">{{
+                    option
+                  }}</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-qt-muted">
+              <QtermCheckbox
+                :model-value="props.autoRefresh"
+                :aria-label="t('shell.services.autoRefresh')"
+                @update:model-value="toggleAutoRefresh"
+              />
+              <span>{{ t('shell.services.autoRefresh') }}</span>
+            </label>
+            <QtermButton
+              size="icon-sm"
+              variant="ghost"
+              type="button"
+              :aria-label="t('shell.services.refresh')"
+              :disabled="props.loading"
+              @click="emit('refresh')"
+            >
+              <RefreshCw :size="14" aria-hidden="true" />
+            </QtermButton>
+            <QtermButton
+              class="ml-auto"
+              size="sm"
+              :variant="props.follow ? 'default' : 'outline'"
+              type="button"
+              @click="toggleFollow"
+            >
+              {{ props.follow ? t('shell.services.stopFollowing') : t('shell.services.followLogs') }}
             </QtermButton>
           </div>
-          <div
-            v-else-if="!props.logs?.text"
-            class="flex min-h-48 items-center justify-center p-4 text-xs text-qt-muted"
-          >
-            {{ t('shell.services.emptyLogs') }}
-          </div>
-          <pre
-            v-else
-            class="m-0 min-h-48 w-full min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-3 font-mono text-[11px] leading-5 text-qt-text"
-            >{{ props.logs.text }}</pre>
-        </ScrollArea>
 
-        <p v-if="props.logs?.truncated" class="m-0 text-[11px] text-qt-warning">
-          {{ t('shell.services.truncated') }}
-        </p>
-      </div>
+          <p v-if="props.error && props.logs" class="m-0 text-xs text-qt-danger">{{ props.error }}</p>
+
+          <ScrollArea
+            ref="logsScrollArea"
+            class="logs-scroll h-[min(55vh,480px)] min-h-48 w-full min-w-0 max-w-full rounded-md border border-qt-border"
+            type="hover"
+            :scroll-hide-delay="600"
+            @scroll="onLogsScroll"
+          >
+            <div
+              v-if="props.loading && !props.logs"
+              class="flex min-h-48 items-center justify-center p-4 text-xs text-qt-muted"
+            >
+              {{ t('shell.services.loading') }}
+            </div>
+            <div
+              v-else-if="props.error && !props.logs"
+              class="flex min-h-48 flex-col items-center justify-center gap-3 p-4 text-center text-xs"
+            >
+              <p class="m-0 text-qt-danger">{{ props.error }}</p>
+              <QtermButton size="sm" variant="outline" type="button" @click="emit('refresh')">
+                <RefreshCw :size="14" aria-hidden="true" />{{ t('shell.services.refresh') }}
+              </QtermButton>
+            </div>
+            <div
+              v-else-if="!props.logs?.text"
+              class="flex min-h-48 items-center justify-center p-4 text-xs text-qt-muted"
+            >
+              {{ t('shell.services.emptyLogs') }}
+            </div>
+            <pre
+              v-else
+              class="m-0 min-h-48 w-full min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-3 font-mono text-[11px] leading-5 text-qt-text"
+              >{{ props.logs.text }}</pre>
+          </ScrollArea>
+
+          <p v-if="props.logs?.truncated" class="m-0 text-[11px] text-qt-warning">
+            {{ t('shell.services.truncated') }}
+          </p>
+        </div>
+      </ScrollArea>
     </QtermDialogContent>
   </QtermDialog>
 </template>

@@ -1282,7 +1282,12 @@ func (s *Service) ListRemoteDirectory(ctx context.Context, sessionID, directory 
 }
 
 func (s *Service) CloseSession(ctx context.Context, id string) error {
-	return publicError(s.sessions.CloseSession(ctx, id))
+	err := publicError(s.sessions.CloseSession(ctx, id))
+	if err == nil {
+
+		s.terminalReadOnly.drop(id)
+	}
+	return err
 }
 
 func (s *Service) GetSessionHostKeyPending(id string) (model.HostKeyPending, error) {

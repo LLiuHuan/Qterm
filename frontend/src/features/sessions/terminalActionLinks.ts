@@ -171,10 +171,13 @@ export function toTerminalActionLinkLine(
   return { row, text, columns, endColumns }
 }
 
-function actionLinkForLines(
-  lines: readonly TerminalActionLinkLine[],
-  activate: (link: TerminalActionLink) => void,
-): ILink[] {
+export interface TerminalActionLinkHandlers {
+  activate(link: TerminalActionLink, event?: MouseEvent): void
+  hover?(link: TerminalActionLink): void
+  leave?(link: TerminalActionLink): void
+}
+
+function actionLinkForLines(lines: readonly TerminalActionLinkLine[], handlers: TerminalActionLinkHandlers): ILink[] {
   if (lines.length === 0) return []
 
   const offsets: number[] = []
@@ -212,7 +215,10 @@ function actionLinkForLines(
           end: { x: lastEndColumn, y: last.line.row },
         },
         text: link.text,
-        activate: () => activate(link),
+        activate: (event) => handlers.activate(link, event),
+
+        hover: handlers.hover ? () => handlers.hover?.(link) : undefined,
+        leave: handlers.leave ? () => handlers.leave?.(link) : undefined,
         decorations: { underline: true, pointerCursor: true },
       },
     ]
@@ -238,7 +244,9 @@ export function toXtermActionLinksFromBuffer(
   buffer: TerminalActionBuffer,
   bufferLineNumber: number,
   maxColumns: number,
-  activate: (link: TerminalActionLink) => void,
+  activate: (link: TerminalActionLink, event?: MouseEvent) => void,
+  hover?: (link: TerminalActionLink) => void,
+  leave?: (link: TerminalActionLink) => void,
 ): ILink[] {
   const requestedIndex = bufferLineNumber - 1
   if (requestedIndex < 0 || requestedIndex >= buffer.length) return []
@@ -270,13 +278,19 @@ export function toXtermActionLinksFromBuffer(
 
   if (lines.length > 0) lines[lines.length - 1] = trimActionLinkLine(lines[lines.length - 1])
 
-  return actionLinkForLines(lines, activate).filter(
+  return actionLinkForLines(lines, { activate, hover, leave }).filter(
     (link) => link.range.start.y <= bufferLineNumber && link.range.end.y >= bufferLineNumber,
   )
 }
 
-export function toXtermActionLinks(line: string, row: number, activate: (link: TerminalActionLink) => void): ILink[] {
+export function toXtermActionLinks(
+  line: string,
+  row: number,
+  activate: (link: TerminalActionLink, event?: MouseEvent) => void,
+  hover?: (link: TerminalActionLink) => void,
+  leave?: (link: TerminalActionLink) => void,
+): ILink[] {
   const columns = Array.from({ length: line.length }, (_, index) => index)
   const endColumns = Array.from({ length: line.length }, (_, index) => index + 1)
-  return actionLinkForLines([{ row, text: line, columns, endColumns }], activate)
+  return actionLinkForLines([{ row, text: line, columns, endColumns }], { activate, hover, leave })
 }

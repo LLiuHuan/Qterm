@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { QtermButton } from '../../components/common'
+import { IconButton, QtermButton } from '../../components/common'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Ban, RotateCcw, Keyboard, Power, TriangleAlert } from '@lucide/vue'
 import GlobalShortcutSettings from './GlobalShortcutSettings.vue'
@@ -343,40 +343,33 @@ onBeforeUnmount(() => {
                   : t('settings.shortcuts.recording.start')
               }}
             </QtermButton>
-            <QtermButton
-              variant="ghost"
-              size="icon-xs"
-              type="button"
-              :disabled="isFixedAction(item.id)"
-              :aria-label="t('settings.shortcuts.action.reset', { name: actionLabel(item.id) })"
-              :title="t('settings.shortcuts.action.resetTitle')"
-              data-shortcut-reset
-              @click="resetShortcut(item.id)"
-            >
-              <RotateCcw :size="14" aria-hidden="true" />
-            </QtermButton>
-            <QtermButton
-              v-if="!isFixedAction(item.id)"
-              variant="ghost"
-              size="icon-xs"
-              type="button"
-              :aria-label="
-                isBound(item.id)
-                  ? t('settings.shortcuts.action.disable', { name: actionLabel(item.id) })
-                  : t('settings.shortcuts.action.enable', { name: actionLabel(item.id) })
-              "
-              :title="
-                isBound(item.id)
-                  ? t('settings.shortcuts.action.disableTitle')
-                  : t('settings.shortcuts.action.enableTitle')
-              "
-              :data-shortcut-disable="isBound(item.id) ? 'true' : undefined"
-              :data-shortcut-enable="isBound(item.id) ? undefined : 'true'"
-              @click="toggleShortcut(item.id)"
-            >
-              <Ban v-if="isBound(item.id)" :size="14" aria-hidden="true" />
-              <Power v-else :size="14" aria-hidden="true" />
-            </QtermButton>
+
+            <div class="shortcut-icon-actions flex items-center gap-2">
+              <IconButton
+                size="icon-sm"
+                :label="t('settings.shortcuts.action.reset', { name: actionLabel(item.id) })"
+                :disabled="isFixedAction(item.id)"
+                data-shortcut-reset
+                @click="resetShortcut(item.id)"
+              >
+                <RotateCcw :size="15" aria-hidden="true" />
+              </IconButton>
+              <IconButton
+                v-if="!isFixedAction(item.id)"
+                size="icon-sm"
+                :label="
+                  isBound(item.id)
+                    ? t('settings.shortcuts.action.disable', { name: actionLabel(item.id) })
+                    : t('settings.shortcuts.action.enable', { name: actionLabel(item.id) })
+                "
+                :data-shortcut-disable="isBound(item.id) ? 'true' : undefined"
+                :data-shortcut-enable="isBound(item.id) ? undefined : 'true'"
+                @click="toggleShortcut(item.id)"
+              >
+                <Ban v-if="isBound(item.id)" :size="15" aria-hidden="true" />
+                <Power v-else :size="15" aria-hidden="true" />
+              </IconButton>
+            </div>
           </div>
         </div>
       </div>
@@ -483,7 +476,7 @@ onBeforeUnmount(() => {
   align-items: center;
   display: flex;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: 12px;
 }
 
 .shortcut-key-display {

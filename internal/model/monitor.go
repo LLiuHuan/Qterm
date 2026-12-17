@@ -59,3 +59,20 @@ type AcceleratorSnapshot struct {
 	Devices   []AcceleratorInfo `json:"devices"`
 	UpdatedAt int64             `json:"updatedAt"`
 }
+
+type NetConnection struct {
+	Protocol string `json:"protocol"`
+	State    string `json:"state"`
+	Local    string `json:"local"`
+	Remote   string `json:"remote"`
+	Process  string `json:"process"`
+	PID      int    `json:"pid"`
+}
+
+type NetConnectionSnapshot struct {
+	Connections    []NetConnection `json:"connections"`
+	Supported      bool            `json:"supported"`
+	ProcessVisible bool            `json:"processVisible"`
+	Warning        string          `json:"warning"`
+	CollectedAt    int64           `json:"collectedAt"`
+}

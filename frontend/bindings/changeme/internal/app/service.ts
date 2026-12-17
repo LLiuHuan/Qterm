@@ -639,6 +639,10 @@ export function ForgetAdHocSession(hostID: string): $CancellablePromise<void> {
   return $Call.ByID(1812198524, hostID)
 }
 
+export function ForwardConnections(id: string): $CancellablePromise<model$0.ForwardConnection[] | null> {
+  return $Call.ByID(17913104, id)
+}
+
 export function ForwardStatus(id: string): $CancellablePromise<model$0.ForwardStatus> {
   return $Call.ByID(1063434213, id)
 }
@@ -902,6 +906,10 @@ export function MoveGroup(id: string, parentID: string): $CancellablePromise<voi
 
 export function MoveHost(id: string, groupID: string): $CancellablePromise<void> {
   return $Call.ByID(1505326085, id, groupID)
+}
+
+export function NetConnections(sessionID: string): $CancellablePromise<model$0.NetConnectionSnapshot> {
+  return $Call.ByID(3983142746, sessionID)
 }
 
 export function NotifyAppLockState(locked: boolean): $CancellablePromise<void> {
@@ -1590,6 +1598,10 @@ export function SetSettingsWindowEnabled(enabled: boolean): $CancellablePromise<
   return $Call.ByID(2251456864, enabled)
 }
 
+export function SetTerminalReadOnly(sessionID: string, readOnly: boolean): $CancellablePromise<boolean> {
+  return $Call.ByID(3733325944, sessionID, readOnly)
+}
+
 export function SetTerminalSync(request: terminal$0.SyncRequest): $CancellablePromise<terminal$0.ControlSnapshot> {
   return $Call.ByID(3096214293, request)
 }
@@ -1653,6 +1665,10 @@ export function SyncLocalEdit(editID: string): $CancellablePromise<model$0.Local
 
 export function TakeLaunchIntents(): $CancellablePromise<model$0.LaunchIntent[] | null> {
   return $Call.ByID(4244491637)
+}
+
+export function TerminalReadOnly(sessionID: string): $CancellablePromise<boolean> {
+  return $Call.ByID(612430384, sessionID)
 }
 
 export function TestAIProvider(input: $models.AIProviderPreviewInput): $CancellablePromise<$models.AIChatResult> {

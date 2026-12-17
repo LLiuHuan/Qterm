@@ -326,6 +326,32 @@ export const settingsAssetsKo: Record<string, string> = {
   'settings.snippets.delete.message': "'{name}'을(를) 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
   'settings.snippets.delete.groupHint': "그룹에 있던 명령은 '그룹 없음'으로 이동합니다.",
   'settings.snippetTree.toggle': '{name} 펼치기 또는 접기',
+  'settings.webSearch.title': '온라인 검색',
+  'settings.webSearch.description':
+    '터미널 오른쪽 클릭 메뉴의 온라인 검색 하위 메뉴에 표시할 검색 엔진입니다. 여기 순서가 메뉴 순서이며, 모두 끄면 하위 메뉴가 숨겨집니다.',
+  'settings.webSearch.panel.aria': '온라인 검색 엔진 설정',
+  'settings.webSearch.summary': '엔진 {count}개 설정됨, 최대 {limit}개.',
+  'settings.webSearch.empty': '검색 엔진이 없습니다. "엔진 추가"를 눌러 만드세요.',
+  'settings.webSearch.defaultName': '사용자 지정 엔진',
+  'settings.webSearch.action.add': '엔진 추가',
+  'settings.webSearch.action.reset': '기본값으로 재설정',
+  'settings.webSearch.action.delete': '이 엔진 삭제',
+  'settings.webSearch.action.drag': '드래그하여 순서 변경',
+  'settings.webSearch.field.name': '이름',
+  'settings.webSearch.field.template': 'URL 템플릿',
+  'settings.webSearch.field.enabled': '이 엔진 사용',
+  'settings.webSearch.field.namePlaceholder': '예: 사내 검색',
+  'settings.webSearch.field.templatePlaceholder': 'https://search.example.co.kr/?q={query}',
+  'settings.webSearch.field.invalidTemplate':
+    '템플릿에는 {query}가 포함되어야 하며 http:// 또는 https://로 시작해야 합니다.',
+  'settings.webSearch.toast.reset': '기본 검색 엔진으로 되돌렸습니다.',
+  'settings.webSearch.action.uploadIcon': '아이콘 업로드',
+  'settings.webSearch.action.removeIcon': '아이콘 제거',
+  'settings.webSearch.iconHint': 'PNG, JPEG, WebP, SVG, 파일당 32KB 이하; 메뉴에서는 14px로 표시됩니다.',
+  'settings.webSearch.toast.iconUnsupported': 'PNG, JPEG, WebP, SVG 이미지만 사용할 수 있습니다.',
+  'settings.webSearch.toast.iconTooLarge': '이미지가 너무 큽니다. 32KB 이하 이미지를 선택하세요.',
+  'settings.webSearch.toast.iconFailed': '이미지를 읽지 못했습니다. 다른 이미지를 선택하세요.',
+
   'settings.keywordHighlight.panel.aria': '키워드 강조 설정',
   'settings.keywordHighlight.enabled.title': '키워드 강조 사용',
   'settings.keywordHighlight.enabled.description':
@@ -942,6 +968,11 @@ export const settingsCoreKo: Record<string, string> = {
   'terminal.core.showLineNumbersHelp':
     '터미널 왼쪽에 출력 줄 번호를 표시합니다. 줄바꿈으로 이어진 행과 커서 아래의 빈 행에는 번호를 표시하지 않습니다. 켜면 터미널 너비를 한 열 사용합니다.',
   'terminal.core.gutterMode': '터미널 거터',
+  'terminal.core.gutterModeHelp':
+    '끄기 / 줄 번호 / 명령 블록. 명령 블록은 명령 입력 줄만 표시하고 왼쪽에 "몇 번째 명령인지, 성공했는지"의 상태 색 띠를 그립니다. 원격 Shell Integration(OSC 133/633)이 필요하며 없으면 이 열에 아무것도 표시되지 않습니다.',
+  'terminal.core.gutterModeOff': '끄기',
+  'terminal.core.gutterModeLines': '줄 번호',
+  'terminal.core.gutterModeCommands': '명령 블록',
   'terminal.core.showTimestamps': '타임스탬프 표시',
   'terminal.core.showTimestampsHelp':
     '각 논리 줄이 처음 내용을 만든 시간을 표시합니다. 끄면 전체 시간은 마우스를 올릴 때만 표시됩니다.',
@@ -1002,6 +1033,12 @@ export const settingsCoreKo: Record<string, string> = {
   'terminal.core.copyOnSelectHelp': '텍스트를 선택하면 시스템 클립보드에 자동으로 복사합니다.',
   'terminal.core.copyFeedback': '복사 알림',
   'terminal.core.copyFeedbackHelp': '복사에 성공하거나 실패하면 알림을 표시합니다.',
+  'terminal.core.osc52': '원격 클립보드 쓰기 허용',
+  'terminal.core.osc52Help':
+    'OSC 52를 통해 원격 프로그램이 로컬 클립보드에 쓸 수 있습니다(1회 100KB). 쓰기만 지원하며 읽기 요청은 무시됩니다.',
+  'terminal.core.lowLatency': '저지연 모드',
+  'terminal.core.lowLatencyHelp':
+    '줄 번호·타임스탬프, 키워드 강조, 명령 거터의 갱신 빈도만 낮춥니다(초당 약 8회). 터미널 본문, SSH 출력, 파일 전송에는 영향을 주지 않습니다. 일상 사용에서는 거의 느껴지지 않고, 대량 출력이나 지연이 큰 회선에서 더 부드럽습니다.',
   'terminal.core.networkLatency': '네트워크 지연 시간 표시',
   'terminal.core.networkLatencyHelp': '연결된 SSH 터미널의 오른쪽 위에 현재 지연 시간을 표시합니다.',
   'terminal.core.metrics': '지표 모니터링 표시',

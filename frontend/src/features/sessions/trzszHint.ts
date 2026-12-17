@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-control-regex -- ANSI 序列剥离必须匹配 ESC（\u001b）与 BEL（\u0007）
 const ANSI_PATTERN = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g
 
 const MISSING_COMMAND_PATTERNS = [

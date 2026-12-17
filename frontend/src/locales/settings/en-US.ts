@@ -334,6 +334,31 @@ export const settingsAssetsEn: Record<string, string> = {
 
   'settings.snippetTree.toggle': 'Expand or collapse {name}',
 
+  'settings.webSearch.title': 'Web search',
+  'settings.webSearch.description':
+    'Engines listed in the terminal context menu web search submenu. The order here is the menu order; the submenu hides when every engine is off.',
+  'settings.webSearch.panel.aria': 'Web search engines',
+  'settings.webSearch.summary': '{count} of {limit} engines configured.',
+  'settings.webSearch.empty': 'No search engines yet. Choose "Add engine" to create one.',
+  'settings.webSearch.defaultName': 'Custom engine',
+  'settings.webSearch.action.add': 'Add engine',
+  'settings.webSearch.action.reset': 'Reset to defaults',
+  'settings.webSearch.action.delete': 'Delete this engine',
+  'settings.webSearch.action.drag': 'Drag to reorder',
+  'settings.webSearch.field.name': 'Name',
+  'settings.webSearch.field.template': 'URL template',
+  'settings.webSearch.field.enabled': 'Enable this engine',
+  'settings.webSearch.field.namePlaceholder': 'e.g. Internal search',
+  'settings.webSearch.field.templatePlaceholder': 'https://example.com/search?q={query}',
+  'settings.webSearch.field.invalidTemplate': 'The template must contain {query} and start with http:// or https://.',
+  'settings.webSearch.toast.reset': 'Default search engines restored.',
+  'settings.webSearch.action.uploadIcon': 'Upload icon',
+  'settings.webSearch.action.removeIcon': 'Remove icon',
+  'settings.webSearch.iconHint': 'PNG, JPEG, WebP or SVG, up to 32KB; shown at 14px in the menu.',
+  'settings.webSearch.toast.iconUnsupported': 'Only PNG, JPEG, WebP or SVG images are supported.',
+  'settings.webSearch.toast.iconTooLarge': 'The image is too large; choose one under 32KB.',
+  'settings.webSearch.toast.iconFailed': 'Could not read the image. Try another one.',
+
   'settings.keywordHighlight.panel.aria': 'Keyword highlighting settings',
   'settings.keywordHighlight.enabled.title': 'Enable keyword highlighting',
   'settings.keywordHighlight.enabled.description':
@@ -962,6 +987,11 @@ export const settingsCoreEn: Record<string, string> = {
   'terminal.core.showLineNumbersHelp':
     'Show output line numbers in a gutter on the left of the terminal. Wrapped continuation rows and empty rows below the cursor are not numbered. Enabling this uses one column of terminal width.',
   'terminal.core.gutterMode': 'Terminal gutter',
+  'terminal.core.gutterModeHelp':
+    'Off / line numbers / command blocks. Command blocks show only the command input lines and paint a status bar (which command, success or failure) on the left; they need Shell Integration (OSC 133/633) on the remote side, otherwise the column stays empty.',
+  'terminal.core.gutterModeOff': 'Off',
+  'terminal.core.gutterModeLines': 'Line numbers',
+  'terminal.core.gutterModeCommands': 'Command blocks',
   'terminal.core.showTimestamps': 'Show timestamps',
   'terminal.core.showTimestampsHelp':
     'Show when each logical line first produced content. When off, the full time is only shown on hover.',
@@ -1020,6 +1050,12 @@ export const settingsCoreEn: Record<string, string> = {
   'terminal.core.copyOnSelectHelp': 'Automatically copy selected text to the system clipboard.',
   'terminal.core.copyFeedback': 'Copy feedback',
   'terminal.core.copyFeedbackHelp': 'Show a notification when copying succeeds or fails.',
+  'terminal.core.osc52': 'Allow remote clipboard writes',
+  'terminal.core.osc52Help':
+    'Let remote programs write to your clipboard via OSC 52 (100KB per write). Writes only: read requests are dropped.',
+  'terminal.core.lowLatency': 'Low latency mode',
+  'terminal.core.lowLatencyHelp':
+    'Only lowers how often line numbers/timestamps, keyword highlights and the command gutter refresh (about 8 times per second). Terminal contents, SSH output and file transfers are unaffected; day-to-day use feels the same, but large bursts of output and high-latency links stay smoother.',
   'terminal.core.networkLatency': 'Show network latency',
   'terminal.core.networkLatencyHelp': 'Show the current latency in the upper-right corner of connected SSH terminals.',
   'terminal.core.metrics': 'Show metrics at the bottom of the terminal',

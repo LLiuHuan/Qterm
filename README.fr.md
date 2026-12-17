@@ -120,6 +120,14 @@ Les installateurs sont publiés dans [GitHub Releases](https://github.com/LLiuHu
 
 Sous Windows, vérifiez le type du système dans Paramètres → Système → Informations ; sous macOS, consultez la puce dans À propos de ce Mac ; sous Linux, exécutez `uname -m` (`x86_64` correspond à `amd64` et `aarch64` à `arm64`). Aucun paquet 32 bits n’est fourni.
 
+**Téléchargements via des services de stockage cloud**
+
+Outre GitHub Releases, les fichiers sont également disponibles sur les services suivants :
+
+- **Lanzou Cloud, version portable** : <https://wwama.lanzoum.com/b011modu7a> (mot de passe : `bwit`)
+- **Baidu Cloud, version portable** : <https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs> (code d'extraction : `y9hs`)
+- **Baidu Cloud, version complète** : <https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5> (code d'extraction : `dgh5`)
+
 ### macOS
 
 macOS 12 Monterey ou une version ultérieure est requis.

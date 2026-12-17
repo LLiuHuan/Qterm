@@ -32,6 +32,7 @@ import AiPanel from '../../features/ai/AiPanel.vue'
 import PortForwardPanel from '../../features/forwards/PortForwardPanel.vue'
 import AuthenticationPanel from '../../features/otp/AuthenticationPanel.vue'
 import MonitorPanel from '../../features/monitor/MonitorPanel.vue'
+import NetConnectionsPanel from '../../features/monitor/NetConnectionsPanel.vue'
 import AcceleratorCards from '../../features/monitor/AcceleratorCards.vue'
 import ServicePanel from '../../features/services/ServicePanel.vue'
 import DeleteConfirmDialog from '../dialogs/DeleteConfirmDialog.vue'
@@ -47,6 +48,7 @@ import type { SessionTab, ToolPanel } from '../../types/qterm'
 import type { CommandHistory } from '../../../bindings/changeme/internal/model/models'
 import { ScrollArea } from '../common/control-primitives'
 import { createSnippetGateway, type Snippet } from '../../services/snippets'
+import { isMacroRunning, runMacro } from '../../features/sessions/terminalMacroRunner'
 import { sendTerminalInput } from '../../services/terminal'
 import { clearCommandHistory, deleteCommandHistory, listCommandHistory } from '../../services/command-history'
 import { writeClipboardText } from '../../services/clipboard'
@@ -118,7 +120,15 @@ watch(
 )
 
 const tmuxGateway = createTmuxGateway()
-const SESSION_BOUND_TOOLS: readonly ToolPanel[] = ['resources', 'sftp', 'services', 'processes', 'docker', 'tmux']
+const SESSION_BOUND_TOOLS: readonly ToolPanel[] = [
+  'resources',
+  'sftp',
+  'services',
+  'processes',
+  'netconns',
+  'docker',
+  'tmux',
+]
 
 const sessionClosed = computed(() => {
   const state = props.activeSession?.state
@@ -460,9 +470,57 @@ async function confirmRemoveSnippet(): Promise<void> {
     toast.error(errorMessage(cause, t('shell.toolPanel.snippetDeleteFailed')))
   }
 }
+
 function runSnippet(item: Snippet): void {
-  if (!props.activeSession || props.activeSession.state !== 'connected') return
-  sendTerminalInput(props.activeSession.id, `${item.content}${item.autoExecute ? '\r' : ''}`)
+  const session = props.activeSession
+  if (!session || session.state !== 'connected') return
+  const lines = item.content
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (item.autoExecute && lines.length > 1) {
+    void runSnippetMacro(session.id, lines)
+    return
+  }
+  sendTerminalInput(session.id, `${item.content}${item.autoExecute ? '\r' : ''}`)
+}
+
+async function runSnippetMacro(sessionId: string, lines: readonly string[]): Promise<void> {
+  if (isMacroRunning(sessionId)) {
+    toast.warning(t('shell.terminal.macroRunBusy'))
+    return
+  }
+
+  const progressId = `qterm-macro-${sessionId}`
+  const result = await runMacro(sessionId, lines, {
+    onProgress: ({ index, total, command }) => {
+      toast.loading(t('shell.terminal.macroRunProgress', { index, total, command }), {
+        id: progressId,
+        duration: Infinity,
+      })
+    },
+  })
+  toast.dismiss(progressId)
+  if (result.ok) {
+    toast.success(t('shell.terminal.macroRunDone', { total: result.total }))
+    return
+  }
+  switch (result.reason) {
+    case 'busy':
+      toast.warning(t('shell.terminal.macroRunBusy'))
+      break
+    case 'cancelled':
+      toast.info(t('shell.terminal.macroRunCancelledToast', { index: result.stopAt, total: result.total }))
+      break
+    case 'timeout':
+      toast.error(t('shell.terminal.macroRunTimeout', { index: result.stopAt }))
+      break
+    case 'send-failed':
+      toast.error(t('shell.terminal.macroRunFailed', { index: result.stopAt }))
+      break
+    default:
+      break
+  }
 }
 
 const visibleCommands = computed(() => {
@@ -1064,6 +1122,12 @@ function handleAssetsImported(): void {
       <MonitorPanel
         v-else-if="props.tool === 'processes'"
         kind="processes"
+        :session-id="props.activeSession?.id ?? ''"
+        :available="props.activeSession?.kind === 'ssh' && props.activeSession?.state === 'connected'"
+      />
+
+      <NetConnectionsPanel
+        v-else-if="props.tool === 'netconns'"
         :session-id="props.activeSession?.id ?? ''"
         :available="props.activeSession?.kind === 'ssh' && props.activeSession?.state === 'connected'"
       />

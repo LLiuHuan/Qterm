@@ -31,6 +31,8 @@ export enum State {
   StateDownloading = 'downloading',
   StateReady = 'ready',
   StateInstalling = 'installing',
+
+  StateRestartRequired = 'restart-required',
   StateFailed = 'failed',
 }
 

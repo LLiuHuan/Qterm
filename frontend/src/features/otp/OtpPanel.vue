@@ -12,6 +12,7 @@ import {
   QtermEmptyState,
 } from '@/components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '@/components/common/dialog'
+import { ScrollArea } from '@/components/common/control-primitives'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -400,103 +401,105 @@ onBeforeUnmount(() => {
       <QtermEmptyState variant="outlined" :icon="KeyRound" :description="t('shell.otp.noMatch')" />
     </div>
 
-    <div v-else class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-      <div class="flex flex-col rounded-[8px] border border-qt-border p-1">
-        <ContextMenu v-for="entry in visibleEntries" :key="entry.id">
-          <ContextMenuTrigger as-child>
-            <div
-              class="flex flex-wrap items-center gap-3 rounded-md px-1.5 py-2 text-xs transition-colors [&:not(:first-child)]:mt-0.5 hover:bg-qt-hover"
-              tabindex="0"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="min-w-0 truncate text-sm">{{ entry.name || t('shell.otp.untitled') }}</span>
-                  <span class="rounded border border-qt-border px-1 text-[10px] text-qt-muted">{{
-                    entry.type.toUpperCase()
-                  }}</span>
-                </div>
-                <div class="mt-0.5 truncate text-[11px] text-qt-muted">
-                  <span v-if="entry.username">{{ entry.username }} · </span>
-                  <template v-if="props.mode === 'compact'">
-                    <span v-if="entry.type === 'totp'">{{ entry.period }}s</span>
-                  </template>
-                  <template v-else>
-                    <span>{{ entry.algorithm }} · {{ entry.digits }} {{ t('shell.otp.digitsUnit') }}</span>
-                    <span v-if="entry.type === 'totp'"> · {{ entry.period }}s</span>
-                  </template>
-                </div>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <div class="flex min-w-[4.5rem] flex-col items-end leading-tight">
-                  <span class="font-mono text-base tracking-wider tabular-nums">
-                    {{ codes[entry.id]?.code ?? '······' }}
-                  </span>
-
-                  <span v-if="entry.type === 'totp'" class="text-[11px] text-qt-muted tabular-nums">
-                    {{ t('shell.otp.remainingSeconds', { seconds: codes[entry.id]?.remainingSeconds ?? 0 }) }}
-                  </span>
-                  <span v-else class="text-[11px] text-qt-muted tabular-nums">
-                    {{ t('shell.otp.counterValue', { count: codes[entry.id]?.counter ?? entry.counter }) }}
-                  </span>
-                </div>
-                <QtermButton
-                  size="icon-sm"
-                  variant="ghost"
-                  type="button"
-                  :aria-label="t('shell.otp.copy')"
-                  :title="t('shell.otp.copy')"
-                  @click.stop="copy(entry)"
-                >
-                  <Copy :size="14" aria-hidden="true" />
-                </QtermButton>
-                <QtermButton
-                  v-if="entry.type !== 'totp'"
-                  :disabled="advancing[entry.id] || entry.counter >= 999999999"
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  @click="advanceCounter(entry)"
-                >
-                  {{ t('shell.otp.next') }}
-                </QtermButton>
-              </div>
+    <ScrollArea v-else type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
+      <div class="px-2 pb-2">
+        <div class="flex flex-col rounded-[8px] border border-qt-border p-1">
+          <ContextMenu v-for="entry in visibleEntries" :key="entry.id">
+            <ContextMenuTrigger as-child>
               <div
-                v-if="entry.type === 'totp'"
-                class="basis-full overflow-hidden rounded-full bg-qt-muted/20"
-                role="progressbar"
-                :aria-label="t('shell.otp.remainingSeconds', { seconds: codes[entry.id]?.remainingSeconds ?? 0 })"
-                aria-valuemin="0"
-                :aria-valuemax="entry.period"
-                :aria-valuenow="codes[entry.id]?.remainingSeconds ?? 0"
+                class="flex flex-wrap items-center gap-3 rounded-md px-1.5 py-2 text-xs transition-colors [&:not(:first-child)]:mt-0.5 hover:bg-qt-hover"
+                tabindex="0"
               >
-                <span
-                  class="block h-1 rounded-full bg-qt-accent transition-[width] duration-1000 ease-linear"
-                  :style="{ width: `${progressPercent(entry)}%` }"
-                />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="min-w-0 truncate text-sm">{{ entry.name || t('shell.otp.untitled') }}</span>
+                    <span class="rounded border border-qt-border px-1 text-[10px] text-qt-muted">{{
+                      entry.type.toUpperCase()
+                    }}</span>
+                  </div>
+                  <div class="mt-0.5 truncate text-[11px] text-qt-muted">
+                    <span v-if="entry.username">{{ entry.username }} · </span>
+                    <template v-if="props.mode === 'compact'">
+                      <span v-if="entry.type === 'totp'">{{ entry.period }}s</span>
+                    </template>
+                    <template v-else>
+                      <span>{{ entry.algorithm }} · {{ entry.digits }} {{ t('shell.otp.digitsUnit') }}</span>
+                      <span v-if="entry.type === 'totp'"> · {{ entry.period }}s</span>
+                    </template>
+                  </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                  <div class="flex min-w-[4.5rem] flex-col items-end leading-tight">
+                    <span class="font-mono text-base tracking-wider tabular-nums">
+                      {{ codes[entry.id]?.code ?? '······' }}
+                    </span>
+
+                    <span v-if="entry.type === 'totp'" class="text-[11px] text-qt-muted tabular-nums">
+                      {{ t('shell.otp.remainingSeconds', { seconds: codes[entry.id]?.remainingSeconds ?? 0 }) }}
+                    </span>
+                    <span v-else class="text-[11px] text-qt-muted tabular-nums">
+                      {{ t('shell.otp.counterValue', { count: codes[entry.id]?.counter ?? entry.counter }) }}
+                    </span>
+                  </div>
+                  <QtermButton
+                    size="icon-sm"
+                    variant="ghost"
+                    type="button"
+                    :aria-label="t('shell.otp.copy')"
+                    :title="t('shell.otp.copy')"
+                    @click.stop="copy(entry)"
+                  >
+                    <Copy :size="14" aria-hidden="true" />
+                  </QtermButton>
+                  <QtermButton
+                    v-if="entry.type !== 'totp'"
+                    :disabled="advancing[entry.id] || entry.counter >= 999999999"
+                    size="sm"
+                    variant="outline"
+                    type="button"
+                    @click="advanceCounter(entry)"
+                  >
+                    {{ t('shell.otp.next') }}
+                  </QtermButton>
+                </div>
+                <div
+                  v-if="entry.type === 'totp'"
+                  class="basis-full overflow-hidden rounded-full bg-qt-muted/20"
+                  role="progressbar"
+                  :aria-label="t('shell.otp.remainingSeconds', { seconds: codes[entry.id]?.remainingSeconds ?? 0 })"
+                  aria-valuemin="0"
+                  :aria-valuemax="entry.period"
+                  :aria-valuenow="codes[entry.id]?.remainingSeconds ?? 0"
+                >
+                  <span
+                    class="block h-1 rounded-full bg-qt-accent transition-[width] duration-1000 ease-linear"
+                    :style="{ width: `${progressPercent(entry)}%` }"
+                  />
+                </div>
+                <p v-if="codeErrors[entry.id]" class="basis-full text-[11px] text-qt-danger" role="alert">
+                  {{ codeErrors[entry.id] }}
+                </p>
               </div>
-              <p v-if="codeErrors[entry.id]" class="basis-full text-[11px] text-qt-danger" role="alert">
-                {{ codeErrors[entry.id] }}
-              </p>
-            </div>
-          </ContextMenuTrigger>
-          <ContextMenuContent class="min-w-40">
-            <ContextMenuItem @select="copy(entry)">
-              <Copy :size="14" aria-hidden="true" />{{ t('shell.otp.copy') }}
-            </ContextMenuItem>
-            <ContextMenuItem v-if="props.mode === 'manage'" @select="openQr(entry)">
-              <QrCode :size="14" aria-hidden="true" />{{ t('shell.otp.qr') }}
-            </ContextMenuItem>
-            <ContextMenuItem v-if="props.mode === 'manage'" @select="openEdit(entry)">
-              <Pencil :size="14" aria-hidden="true" />{{ t('shell.otp.edit') }}
-            </ContextMenuItem>
-            <ContextMenuSeparator v-if="props.mode === 'manage'" />
-            <ContextMenuItem v-if="props.mode === 'manage'" variant="destructive" @select="remove(entry)">
-              <Trash2 :size="14" aria-hidden="true" />{{ t('shell.otp.remove') }}
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
+            </ContextMenuTrigger>
+            <ContextMenuContent class="min-w-40">
+              <ContextMenuItem @select="copy(entry)">
+                <Copy :size="14" aria-hidden="true" />{{ t('shell.otp.copy') }}
+              </ContextMenuItem>
+              <ContextMenuItem v-if="props.mode === 'manage'" @select="openQr(entry)">
+                <QrCode :size="14" aria-hidden="true" />{{ t('shell.otp.qr') }}
+              </ContextMenuItem>
+              <ContextMenuItem v-if="props.mode === 'manage'" @select="openEdit(entry)">
+                <Pencil :size="14" aria-hidden="true" />{{ t('shell.otp.edit') }}
+              </ContextMenuItem>
+              <ContextMenuSeparator v-if="props.mode === 'manage'" />
+              <ContextMenuItem v-if="props.mode === 'manage'" variant="destructive" @select="remove(entry)">
+                <Trash2 :size="14" aria-hidden="true" />{{ t('shell.otp.remove') }}
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+        </div>
       </div>
-    </div>
+    </ScrollArea>
     <p v-if="actionError" class="m-0 px-2 pb-2 text-[11px] text-qt-danger" role="alert">{{ actionError }}</p>
     <p v-if="qrImportError" class="m-0 px-2 pb-2 text-[11px] text-qt-danger" role="alert">{{ qrImportError }}</p>
 

@@ -251,13 +251,6 @@
   box-shadow: inset 2px 0 0 var(--qt-accent);
 }
 
-.tool-rail-divider {
-  width: 22px;
-  height: 1px;
-  margin: 2px 0;
-  background: var(--qt-border);
-}
-
 .tool-themes-header span {
   color: var(--qt-muted);
 }

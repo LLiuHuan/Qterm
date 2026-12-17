@@ -339,6 +339,32 @@ export const settingsAssetsFr: Record<string, string> = {
   'settings.snippets.delete.message': 'Supprimer « {name} » ? Cette action est irréversible.',
   'settings.snippets.delete.groupHint': 'Les extraits du groupe seront déplacés vers Sans groupe.',
   'settings.snippetTree.toggle': 'Développer ou réduire {name}',
+  'settings.webSearch.title': 'Recherche en ligne',
+  'settings.webSearch.description':
+    "Moteurs affichés dans le sous-menu « Recherche en ligne » du menu contextuel du terminal. L'ordre défini ici est celui du menu ; si tous sont désactivés, le sous-menu est masqué.",
+  'settings.webSearch.panel.aria': 'Configuration des moteurs de recherche',
+  'settings.webSearch.summary': '{count} moteur(s) configuré(s) sur {limit}.',
+  'settings.webSearch.empty': 'Aucun moteur de recherche. Cliquez sur « Ajouter un moteur » pour en créer un.',
+  'settings.webSearch.defaultName': 'Moteur personnalisé',
+  'settings.webSearch.action.add': 'Ajouter un moteur',
+  'settings.webSearch.action.reset': 'Rétablir les valeurs par défaut',
+  'settings.webSearch.action.delete': 'Supprimer ce moteur',
+  'settings.webSearch.action.drag': 'Glisser pour réorganiser',
+  'settings.webSearch.field.name': 'Nom',
+  'settings.webSearch.field.template': "Modèle d'URL",
+  'settings.webSearch.field.enabled': 'Activer ce moteur',
+  'settings.webSearch.field.namePlaceholder': 'ex. Recherche interne',
+  'settings.webSearch.field.templatePlaceholder': 'https://recherche.example.fr/?q={query}',
+  'settings.webSearch.field.invalidTemplate': 'Le modèle doit contenir {query} et commencer par http:// ou https://.',
+  'settings.webSearch.toast.reset': 'Moteurs de recherche par défaut rétablis.',
+  'settings.webSearch.action.uploadIcon': 'Importer une icône',
+  'settings.webSearch.action.removeIcon': 'Supprimer l\u2019icône',
+  'settings.webSearch.iconHint': 'PNG, JPEG, WebP ou SVG, 32 Ko maximum ; affichée en 14 px dans le menu.',
+  'settings.webSearch.toast.iconUnsupported': 'Seules les images PNG, JPEG, WebP ou SVG sont prises en charge.',
+  'settings.webSearch.toast.iconTooLarge':
+    'L\u2019image est trop volumineuse ; choisissez un fichier de moins de 32 Ko.',
+  'settings.webSearch.toast.iconFailed': 'Impossible de lire l\u2019image. Essayez-en une autre.',
+
   'settings.keywordHighlight.panel.aria': 'Paramètres de surlignage des mots-clés',
   'settings.keywordHighlight.enabled.title': 'Activer le surlignage des mots-clés',
   'settings.keywordHighlight.enabled.description':
@@ -987,6 +1013,11 @@ export const settingsCoreFr: Record<string, string> = {
   'terminal.core.showLineNumbersHelp':
     'Afficher les numéros de ligne de sortie dans une gouttière à gauche du terminal. Les lignes de continuation dues au retour à la ligne et les lignes vides sous le curseur ne sont pas numérotées. L’activation utilise une colonne de la largeur du terminal.',
   'terminal.core.gutterMode': 'Gouttière du terminal',
+  'terminal.core.gutterModeHelp':
+    "Désactivé / numéros de ligne / blocs de commandes. Les blocs n'affichent que les lignes de commande et dessinent à gauche une barre d'état (numéro de commande, succès ou échec) ; ils nécessitent Shell Integration (OSC 133/633) côté distant, sinon la colonne reste vide.",
+  'terminal.core.gutterModeOff': 'Désactivé',
+  'terminal.core.gutterModeLines': 'Numéros de ligne',
+  'terminal.core.gutterModeCommands': 'Blocs de commandes',
   'terminal.core.showTimestamps': 'Afficher les horodatages',
   'terminal.core.showTimestampsHelp':
     'Afficher l’heure à laquelle chaque ligne logique a produit du contenu. Désactivé, l’heure complète n’apparaît qu’au survol.',
@@ -1051,6 +1082,12 @@ export const settingsCoreFr: Record<string, string> = {
   'terminal.core.copyOnSelectHelp': 'Copie automatiquement le texte sélectionné dans le presse-papiers du système.',
   'terminal.core.copyFeedback': 'Retour de copie',
   'terminal.core.copyFeedbackHelp': 'Affiche une notification lorsque la copie réussit ou échoue.',
+  'terminal.core.osc52': 'Autoriser l’écriture dans le presse-papiers à distance',
+  'terminal.core.osc52Help':
+    'Autorise les programmes distants à écrire dans le presse-papiers local via OSC 52 (100 Ko par écriture). Écriture uniquement : les demandes de lecture sont ignorées.',
+  'terminal.core.lowLatency': 'Mode faible latence',
+  'terminal.core.lowLatencyHelp':
+    "Réduit uniquement la fréquence de rafraîchissement des numéros de ligne/horodatages, du surlignage des mots-clés et de la gouttière des commandes (environ 8 fois par seconde). Le contenu du terminal, la sortie SSH et les transferts de fichiers ne sont pas affectés ; à l'usage courant la différence est imperceptible, mais les grosses rafales de sortie et les liens à forte latence restent plus fluides.",
   'terminal.core.networkLatency': 'Afficher la latence du réseau',
   'terminal.core.networkLatencyHelp': 'Affiche la latence actuelle en haut à droite des terminaux SSH connectés.',
   'terminal.core.metrics': 'Afficher les métriques en bas du terminal',

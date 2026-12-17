@@ -6,7 +6,15 @@ import globals from 'globals'
 
 export default withVueTs(
   {
-    ignores: ['bindings/**', 'coverage/**', 'dist/**', 'playwright-report/**', 'test-results/**', 'public/novnc/**'],
+    ignores: [
+      'bindings/**',
+      'coverage/**',
+      'dist/**',
+      'output/**',
+      'playwright-report/**',
+      'test-results/**',
+      'public/novnc/**',
+    ],
   },
   js.configs.recommended,
   pluginVue.configs['flat/recommended'],

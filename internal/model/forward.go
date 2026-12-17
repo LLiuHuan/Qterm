@@ -47,4 +47,16 @@ type ForwardStatus struct {
 	RetryAttempt int `json:"retryAttempt"`
 
 	UpdatedAt int64 `json:"updatedAt"`
+
+	Connections int `json:"connections"`
+}
+
+type ForwardConnection struct {
+	ID string `json:"id"`
+
+	Source string `json:"source"`
+
+	Target string `json:"target,omitempty"`
+
+	StartedAt int64 `json:"startedAt"`
 }

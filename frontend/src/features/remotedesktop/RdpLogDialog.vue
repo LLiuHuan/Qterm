@@ -67,6 +67,7 @@ watch(
       <div class="px-5 py-3">
         <pre
           ref="body"
+          data-qt-thin-scrollbar
           class="max-h-[60vh] overflow-auto rounded-md border-d bg-black/80 p-3 font-mono text-[11px] leading-4 whitespace-pre-wrap text-amber-100"
           >{{ content }}</pre>
       </div>

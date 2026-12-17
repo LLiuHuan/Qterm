@@ -28,3 +28,8 @@ export function shouldShowConnectionOverlay(input: ConnectionOverlayVisibilityIn
 
   return !input.attemptReady
 }
+
+export function shouldAutoOpenOverlayOnAttempt(input: { state: SessionState | string; silent: boolean }): boolean {
+  if (input.state !== 'connecting' && input.state !== 'authenticating') return false
+  return !input.silent
+}

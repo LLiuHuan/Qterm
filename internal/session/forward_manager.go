@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"sync"
 	"time"
 
@@ -116,12 +117,12 @@ func (m *ForwardManager) ActiveCount() int {
 
 func (m *ForwardManager) Status(id string) model.ForwardStatus {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	entry, exists := m.entries[id]
 	if !exists {
+		m.mu.Unlock()
 		return model.ForwardStatus{ID: id, State: model.ForwardStopped}
 	}
-	return model.ForwardStatus{
+	status := model.ForwardStatus{
 		ID:           id,
 		State:        entry.state,
 		Error:        entry.lastErr,
@@ -129,6 +130,48 @@ func (m *ForwardManager) Status(id string) model.ForwardStatus {
 		RetryAttempt: entry.retry,
 		UpdatedAt:    time.Now().UnixMilli(),
 	}
+	forward := entry.forward
+	m.mu.Unlock()
+
+	status.Connections = forward.ConnectionCount()
+	return status
+}
+
+func (m *ForwardManager) Connections(id string) []model.ForwardConnection {
+	if m == nil {
+		return []model.ForwardConnection{}
+	}
+	m.mu.Lock()
+	entry, exists := m.entries[id]
+	var forward *tunnel.Forward
+	if exists {
+		forward = entry.forward
+	}
+	m.mu.Unlock()
+	if forward == nil {
+		return []model.ForwardConnection{}
+	}
+	records := forward.Connections()
+	connections := make([]model.ForwardConnection, 0, len(records))
+	for _, record := range records {
+		connections = append(connections, model.ForwardConnection{
+			ID:        record.ID,
+			Source:    record.Source,
+			Target:    record.Target,
+			StartedAt: record.StartedAt.UnixMilli(),
+		})
+	}
+	return connections
+}
+
+func (m *ForwardManager) setForward(entry *forwardEntry, forward *tunnel.Forward) {
+	m.mu.Lock()
+	entry.forward = forward
+	if forward == nil {
+
+		entry.port = entry.config.ListenPort
+	}
+	m.mu.Unlock()
 }
 
 func (m *ForwardManager) run(ctx context.Context, entry *forwardEntry) {
@@ -197,7 +240,9 @@ func (m *ForwardManager) attempt(ctx context.Context, entry *forwardEntry) (bool
 	if err != nil {
 		return false, err
 	}
-	entry.forward = forward
+	m.setForward(entry, forward)
+
+	defer m.setForward(entry, nil)
 	m.publish(entry, model.ForwardStatus{
 		ID:         entry.config.ID,
 		State:      model.ForwardRunning,
@@ -260,6 +305,10 @@ func (m *ForwardManager) publish(entry *forwardEntry, status model.ForwardStatus
 		if status.ListenPort > 0 {
 			entry.port = status.ListenPort
 		}
+
+		if entry.forward != nil {
+			status.Connections = entry.forward.ConnectionCount()
+		}
 	}
 	emit := m.emit
 	m.mu.Unlock()
@@ -294,8 +343,9 @@ func listenPortOf(forward *tunnel.Forward, fallback int) int {
 	if addr == nil {
 		return fallback
 	}
-	if tcp, ok := addr.(interface{ Port() int }); ok {
-		return tcp.Port()
+
+	if tcp, ok := addr.(*net.TCPAddr); ok && tcp.Port > 0 {
+		return tcp.Port
 	}
 	return fallback
 }

@@ -68,6 +68,7 @@ const props = withDefaults(
     directoryFollowEnabled: false,
     showHiddenFiles: 'inherit',
     defaultDirectory: '',
+    sudoUser: '',
     hideModifiedColumn: false,
   },
 )

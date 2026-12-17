@@ -56,13 +56,14 @@ function reset(): void {
         :description="t('appearance.toolbar.customizeDescription')"
         @close="emit('update:open', false)"
       />
-      <div class="flex min-h-0 flex-col px-4 pb-4">
+
+      <div class="flex min-h-0 flex-col px-2 pb-4">
         <ScrollArea type="hover" class="mt-3 max-h-[min(56vh,26rem)]">
-          <ul class="flex flex-col gap-px px-[7px] pb-1" role="list">
+          <ul class="flex flex-col gap-px pb-1" role="list">
             <li
               v-for="item in items"
               :key="item.id"
-              class="flex items-center justify-between gap-3 rounded-lg py-2 pr-1 pl-2 hover:bg-qt-hover"
+              class="flex items-center justify-between gap-3 rounded-lg py-2 pr-2 pl-2 hover:bg-qt-hover"
             >
               <span class="flex min-w-0 items-center gap-2.5">
                 <component :is="item.icon" :size="16" class="shrink-0 text-qt-muted" aria-hidden="true" />

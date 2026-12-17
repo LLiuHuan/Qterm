@@ -31,6 +31,7 @@ function sign(kind: 'context' | 'add' | 'remove'): string {
     </div>
     <div
       v-if="diff.lines.length"
+      data-qt-thin-scrollbar
       class="max-h-64 overflow-auto rounded-md border border-qt-border/60 bg-qt-subtle/20 py-1 font-mono text-xs leading-5"
       data-ai-diff-body
     >

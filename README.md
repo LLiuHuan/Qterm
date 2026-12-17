@@ -108,6 +108,28 @@ qterm-cli close <sessionID>
 - 应用未运行、应用锁屏或握手文件被删除时，客户端会直接失败而不是排队等待。
 - `qterm-cli shell` 走一条**独立的** PTY 通道，不会顶掉应用里正在看的那个终端；`Ctrl-D` 或远端 `exit` 结束，窗口缩放会自动同步（Windows 无缩放事件）。
 
+### MCP 服务
+
+`qterm-cli mcp` 以 stdio（每行一条 JSON-RPC 2.0）启动 MCP 服务，供 Claude Code、Codex、Cursor 等支持 MCP 的客户端直接调用 Qterm 的资产与会话能力。
+
+```sh
+claude mcp add qterm -- qterm-cli mcp     # Claude Code 示例
+```
+
+其它客户端使用等价配置：
+
+```json
+{
+  "mcpServers": {
+    "qterm": { "command": "qterm-cli", "args": ["mcp"] }
+  }
+}
+```
+
+- 工具：`status`、`hosts`、`sessions`、`open_session`、`close_session`、`exec`、`sftp_list`、`sftp_read`、`sftp_write`；加 `--read-only` 只暴露并允许只读工具（`status`、`hosts`、`sessions`、`sftp_list`、`sftp_read`）。
+- 权限与 CLI 完全一致：仍走本机回环接口与握手文件；`exec` 受桌面端命令闸门（设置 → 命令行工具）约束、只支持 SSH 会话，远端 `exitCode` 非零按普通工具结果返回（命令确实执行了，不是工具错误）。
+- 启动时不要求应用已运行；每次工具调用现读握手文件，应用未启动、锁屏或重启换 token 时以 `isError` 工具结果说明原因，不会让 MCP 进程退出。stdout 只输出协议消息，诊断写 stderr。
+
 ### AI 助手
 
 在工作区内进行流式对话，结合选定的终端、主机及其他上下文分析问题，并通过 Agent 工具协助执行任务。
@@ -145,6 +167,14 @@ qterm-cli close <sessionID>
 | ARM64 Windows 电脑或 ARM64 Linux 设备   | `arm64`    |
 
 Windows 可在「设置 → 系统 → 系统信息」查看系统类型；macOS 可在「关于本机」查看芯片；Linux 可执行 `uname -m`，其中 `x86_64` 对应 `amd64`，`aarch64` 对应 `arm64`。目前不提供 32 位安装包。
+
+**网盘下载**
+
+除 GitHub Releases 外，也可从以下网盘获取：
+
+- **蓝奏云绿色版**：<https://wwama.lanzoum.com/b011modu7a>（密码：`bwit`）
+- **百度云绿色版**：<https://pan.baidu.com/s/1qOHP_macEy3h7VE-HE_pwg?pwd=y9hs>（提取码：`y9hs`）
+- **百度云完整版**：<https://pan.baidu.com/s/1WJiutlBo0NDJczC2Clr-0Q?pwd=dgh5>（提取码：`dgh5`）
 
 ### macOS
 

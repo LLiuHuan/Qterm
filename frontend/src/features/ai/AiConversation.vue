@@ -2304,6 +2304,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                         </TraceCollapsibleTrigger>
                         <TraceCollapsibleContent>
                           <pre
+                            data-qt-thin-scrollbar
                             class="m-0 mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs text-qt-muted"
                             >{{ message.content }}</pre>
                         </TraceCollapsibleContent>

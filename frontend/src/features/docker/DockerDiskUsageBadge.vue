@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { HardDrive, Loader2 } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/common/overlay-controls'
-import { QtermButton } from '../../components/common'
 import type { DockerDiskUsageState } from './diskUsage'
 import { useI18n } from '@/locales'
 

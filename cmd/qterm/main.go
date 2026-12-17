@@ -55,6 +55,10 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	return runWithInput(args, os.Stdin, stdout, stderr)
+}
+
+func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	options, command, rest, err := parseGlobal(args)
 	if err != nil {
 		fmt.Fprintln(stderr, "qterm:", err)
@@ -77,18 +81,35 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 
+	if command == "mcp" {
+		client := &client{
+			handshakePath: options.handshakePath,
+			timeout:       options.timeout,
+			stdin:         stdin,
+			stdout:        stdout,
+			stderr:        stderr,
+		}
+		if err := client.cmdMCP(rest); err != nil {
+			return exitCodeFor(err, stderr)
+		}
+		return exitOK
+	}
+
 	handshake, err := cliapi.ReadHandshake(options.handshakePath)
 	if err != nil {
 		fmt.Fprintf(stderr, "qterm-cli: %v: %v\n", errHandshake, err)
 		return exitHandshake
 	}
 	client := &client{
-		baseURL: fmt.Sprintf("http://127.0.0.1:%d", handshake.Port),
-		token:   handshake.Token,
-		http:    &http.Client{Timeout: options.timeout},
-		jsonOut: options.json,
-		stdout:  stdout,
-		stderr:  stderr,
+		baseURL:       fmt.Sprintf("http://127.0.0.1:%d", handshake.Port),
+		token:         handshake.Token,
+		http:          &http.Client{Timeout: options.timeout},
+		jsonOut:       options.json,
+		handshakePath: options.handshakePath,
+		timeout:       options.timeout,
+		stdin:         stdin,
+		stdout:        stdout,
+		stderr:        stderr,
 	}
 	if err := dispatch(client, command, rest); err != nil {
 		return exitCodeFor(err, stderr)
@@ -226,6 +247,7 @@ func printUsage(w io.Writer) {
   shell <sessionID> [--cols N] [--rows N]   打开远端交互式终端（独立 PTY，不影响 GUI 终端）
   memory collect                            请求应用整理 Go 空闲堆并返回结果
   memory scripts --output <目录>             导出当前平台的内置维护脚本（离线）
+  mcp [--read-only]                         启动 stdio MCP 服务（供 Claude/Codex 等客户端接入）
   completion <bash|zsh|fish>                输出 shell 补全脚本（source 后生效）
 
 退出码:
@@ -233,6 +255,8 @@ func printUsage(w io.Writer) {
 
 说明:
   shell 的远端退出码会打印到 stderr，但命令本身仍以 0 退出（通道建立与关闭都成功）。
+  mcp 是长生命周期的 stdio JSON-RPC 服务，不要求应用在启动时已运行；工具调用时才读
+  握手文件。它暴露与 CLI 同源的能力，exec 同样受命令闸门约束。
 `)
 }
 
@@ -261,6 +285,8 @@ func dispatch(c *client, command string, args []string) error {
 		return c.cmdShell(args)
 	case "memory":
 		return c.cmdMemory(args)
+	case "mcp":
+		return c.cmdMCP(args)
 	case "completion":
 		return c.cmdCompletion(args)
 	case "help":
@@ -306,11 +332,19 @@ type client struct {
 	token   string
 	http    *http.Client
 	jsonOut bool
-	stdout  io.Writer
-	stderr  io.Writer
+
+	handshakePath string
+	timeout       time.Duration
+	stdin         io.Reader
+	stdout        io.Writer
+	stderr        io.Writer
 }
 
 func (c *client) call(method, path string, payload any) ([]byte, error) {
+	return c.callContext(context.Background(), method, path, payload)
+}
+
+func (c *client) callContext(ctx context.Context, method, path string, payload any) ([]byte, error) {
 	var body io.Reader
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
@@ -319,7 +353,7 @@ func (c *client) call(method, path string, payload any) ([]byte, error) {
 		}
 		body = bytes.NewReader(encoded)
 	}
-	request, err := http.NewRequestWithContext(context.Background(), method, c.baseURL+path, body)
+	request, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +586,7 @@ func (c *client) cmdCompletion(args []string) error {
 	return nil
 }
 
-const qtermSubcommands = "status hosts sessions open close exec sftp shell memory completion help"
+const qtermSubcommands = "status hosts sessions open close exec sftp shell memory mcp completion help"
 
 const bashCompletionScript = `# qterm-cli bash 补全：source <(qterm-cli completion bash)
 _qterm_cli_complete() {
