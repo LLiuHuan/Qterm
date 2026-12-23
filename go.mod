@@ -21,6 +21,8 @@ require (
 	modernc.org/sqlite v1.61.0
 )
 
+require git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
+
 require (
 	github.com/creack/goselect v0.1.2 // indirect
 	github.com/creack/pty v1.1.24 // indirect

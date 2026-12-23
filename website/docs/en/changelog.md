@@ -12,7 +12,7 @@ Published on GitHub: 2026-12-23 (UTC).
 - **Local rules and skills**: reads `ai/rules/*.md` and `ai/skills/*.md`; rules are appended to the system prompt while skills appear in the `/` menu; Settings shows directories and content with a copy-path action.
 - **Bounded parallel tool calls**: with native tool calling, up to 4 independent read-only tools can run in parallel per turn; writes, commands, `ask_user`, `update_plan` and `final_answer` remain single-step serial.
 - **Model-window / token-estimated context budget**: 25% of the model context window by default (128K window → 32K tokens, clamped to 4K–48K tokens), with a per-provider window override; over-budget sources are truncated and can be continued from their offset; files up to 2 MiB and an 8 MiB total in-memory cap.
-- **End-to-end encrypted automatic backup and restore**: local folder and WebDAV targets, a recovery key independent of the device key that can take over an existing backup on another device; automatic backups by minute interval, versioned history or latest-only, retention count, backup now, remote / local rollback snapshot lists and verified restore; optional credential backup with the WebDAV password stored locally only; new backup settings page.
+- **End-to-end encrypted automatic backup and restore**: local folder and WebDAV targets, a recovery key independent of the device key that can take over an existing backup on another device; automatic backups by minute interval, versioned history or latest-only, retention count, backup now, remote / local rollback snapshot lists and verified restore; optional credential backup with the WebDAV password stored locally only; new backup settings page. Also adds an S3-compatible object storage target (AWS SigV4, custom endpoint / region / prefix), backup failure notifications with automatic retry, a read-only restore drill that verifies the latest remote snapshot, and a local anti-rollback guard; the backup settings page exposes the related actions and switches.
 - **Settings**: new MCP server management, context-source token budget and continue hints, provider context window field and backup settings entry.
 
 - Improved **context sources dialog**: the budget now shows tokens and the model window, per-item token counts, parts and truncation status, preview length is bounded for long content, and "Continue" loads the next segment.
@@ -31,7 +31,7 @@ Published on GitHub: 2026-12-23 (UTC).
 
 Release notes
 
-- This release collects 25 commits since v0.2.0, focused on AI assistant capabilities and UX (MCP, resources / prompts, rules and skills, image attachments, search / forking, parallel read-only tools, token-based context budgets) and end-to-end encrypted automatic backup and restore.
+- This release collects 30 commits since v0.2.0, focused on AI assistant capabilities and UX (MCP, resources / prompts, rules and skills, image attachments, search / forking, parallel read-only tools, token-based context budgets) and end-to-end encrypted automatic backup and restore.
 - Local checks passed: Go build / vet and relevant package tests, frontend type-check and build, release metadata / packaging script tests and dry run.
 - Known limits: full on-device regression on installers for all six platforms has not been performed; real Wails / WebKit visuals, real-model runs and remote MCP end-to-end verification remain limited — see the repository development log for details.
 
