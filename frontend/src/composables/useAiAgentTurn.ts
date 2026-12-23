@@ -202,7 +202,8 @@ export function useAiAgentTurn(options: AiAgentTurnOptions) {
 
   async function start(
     prompt: string,
-    history: Array<{ role: string; content: string }>,
+    history: Array<{ role: string; content: string; images?: string[] }>,
+    images: string[] = [],
   ): Promise<AgentSnapshot | null> {
     const provider = options.getProvider()
     const identity = options.getIdentity()
@@ -225,6 +226,7 @@ export function useAiAgentTurn(options: AiAgentTurnOptions) {
         ...readAgentSettings(),
         contextText: options.getContextText?.() ?? '',
         history,
+        images,
       })
 
       persistAgentTurn(identity, snapshot.run)

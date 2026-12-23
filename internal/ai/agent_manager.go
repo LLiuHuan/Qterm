@@ -105,6 +105,8 @@ type agentRunState struct {
 	approval ApprovalMode
 	history  []AgentMessage
 
+	promptImages []string
+
 	sessionKind string
 
 	targetLabel string
@@ -188,9 +190,8 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 		return AgentSnapshot{}, agentInvalidArg("prompt is too large")
 	}
 	contextText := strings.TrimSpace(input.ContextText)
-	if len(contextText) > 8<<10 {
-		contextText = contextText[:8<<10]
-	}
+
+	contextText = capPromptBlock(contextText, maxAgentContextInjectedBytes)
 	if input.MaxSteps < 0 || input.MaxSteps > maxAgentMaxSteps {
 		return AgentSnapshot{}, agentInvalidArg("max steps is out of range")
 	}
@@ -206,6 +207,10 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 	}
 	if input.StepTimeoutSeconds < 0 || input.StepTimeoutSeconds > 600 {
 		return AgentSnapshot{}, agentInvalidArg("step timeout is out of range")
+	}
+	history := capHistory(input.History)
+	if err := validateAgentImages(history, input.Images); err != nil {
+		return AgentSnapshot{}, err
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -228,6 +233,14 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 
 	baseCtx := context.WithoutCancel(ctx)
 	runCtx, cancel := context.WithCancel(baseCtx)
+
+	allowedTools := make(map[StepKind]bool)
+	for _, name := range input.RememberedTools {
+		kind := StepKind(strings.TrimSpace(name))
+		if RememberableToolKind(kind) {
+			allowedTools[kind] = true
+		}
+	}
 	state := &agentRunState{
 		run: AgentRun{
 			ID:            runID,
@@ -248,7 +261,8 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 			Model:   model,
 		},
 		approval:     ParseApprovalMode(string(input.ApprovalMode)),
-		history:      capHistory(input.History),
+		history:      history,
+		promptImages: append([]string(nil), input.Images...),
 		sessionKind:  strings.TrimSpace(input.SessionKind),
 		targetLabel:  strings.TrimSpace(input.TargetLabel),
 		hostIDs:      normalizeHostScope(input.HostIDs),
@@ -265,6 +279,10 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 		deadline:     now.Add(m.runTimeout),
 		earliest:     1,
 		pending:      make(map[string]*agentPending),
+		allowedTools: allowedTools,
+	}
+	if len(allowedTools) > 0 {
+		refreshAllowedToolsLocked(state)
 	}
 	m.runs[runID] = state
 	m.appendEventLocked(state, "run", "", string(RunRunning))
@@ -441,6 +459,14 @@ func (m *Manager) BeginStep(runID string, spec StepSpec) (AgentStep, error) {
 	if spec.Kind == StepKindCommand && command == "" {
 		return AgentStep{}, agentInvalidArg("command is required")
 	}
+
+	var plan []AgentPlanItem
+	if spec.Kind == StepKindUpdatePlan {
+		if planErr := validateAgentPlan(spec.Plan); planErr != nil {
+			return AgentStep{}, planErr
+		}
+		plan = cloneAgentPlan(spec.Plan)
+	}
 	callID := strings.TrimSpace(spec.CallID)
 	if callID != "" {
 		for _, existing := range state.run.Steps {
@@ -477,6 +503,10 @@ func (m *Manager) BeginStep(runID string, spec StepSpec) (AgentStep, error) {
 		StartedAt:       now,
 	}
 	state.run.Steps = append(state.run.Steps, step)
+	if step.Kind == StepKindUpdatePlan {
+
+		state.run.Plan = plan
+	}
 	state.run.UpdatedAt = now
 	if step.Kind == StepKindCommand {
 		m.appendAuditLocked(AgentAuditEntry{
@@ -492,6 +522,103 @@ func (m *Manager) BeginStep(runID string, spec StepSpec) (AgentStep, error) {
 	}
 	m.appendEventLocked(state, "step", stepID, string(StepRunning))
 	return cloneStep(step), nil
+}
+
+func (m *Manager) BeginParallelSteps(runID string, specs []StepSpec) ([]AgentStep, error) {
+	runID = strings.TrimSpace(runID)
+	if runID == "" {
+		return nil, agentInvalidArg("runId is required")
+	}
+	if len(specs) < 2 {
+		return nil, agentInvalidArg("at least two parallel steps are required")
+	}
+	if len(specs) > maxAgentParallelToolCalls {
+		return nil, agentInvalidArg("too many parallel steps")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := m.now()
+	m.expireLocked(now)
+	state, ok := m.runs[runID]
+	if !ok {
+		return nil, agentRunNotFound()
+	}
+	if state.run.State != RunRunning {
+		return nil, agentInvalidState("run is not running")
+	}
+	for _, step := range state.run.Steps {
+		if !isTerminalStep(step.State) {
+			return nil, agentInvalidState("a previous step is still active")
+		}
+	}
+
+	prepared := make([]StepSpec, len(specs))
+	seenCallIDs := make(map[string]struct{}, len(specs))
+	for index, spec := range specs {
+		if !KnownStepKind(spec.Kind) {
+			return nil, agentInvalidArg("unknown step kind")
+		}
+		if !ParallelToolKind(spec.Kind) {
+			return nil, agentMultipleActions()
+		}
+		if strings.TrimSpace(spec.Command) != "" {
+			return nil, agentInvalidArg("parallel steps cannot carry a command")
+		}
+		callID := strings.TrimSpace(spec.CallID)
+		if callID == "" {
+			return nil, agentInvalidArg("callId is required for parallel steps")
+		}
+		if _, duplicate := seenCallIDs[callID]; duplicate {
+			return nil, agentDuplicateCall()
+		}
+		for _, existing := range state.run.Steps {
+			if existing.CallID == callID {
+				return nil, agentDuplicateCall()
+			}
+		}
+		seenCallIDs[callID] = struct{}{}
+		targetSessionID := strings.TrimSpace(spec.TargetSessionID)
+		if targetSessionID != "" && targetSessionID != state.run.SessionID {
+			return nil, agentTargetMismatch()
+		}
+		spec.CallID = callID
+		spec.TargetSessionID = targetSessionID
+		prepared[index] = spec
+	}
+	stepIDs := make([]string, len(prepared))
+	for index := range prepared {
+		stepID, err := newAgentID(agentIDPrefixStep)
+		if err != nil {
+			return nil, err
+		}
+		stepIDs[index] = stepID
+	}
+	firstIndex := len(state.run.Steps) + 1
+	steps := make([]AgentStep, 0, len(prepared))
+	for index, spec := range prepared {
+		step := AgentStep{
+			ID:              stepIDs[index],
+			Index:           firstIndex + index,
+			Round:           state.run.ModelCalls,
+			CallID:          spec.CallID,
+			Kind:            spec.Kind,
+			State:           StepRunning,
+			Title:           strings.TrimSpace(spec.Title),
+			Parallel:        true,
+			Args:            append(json.RawMessage(nil), spec.Args...),
+			TargetSessionID: spec.TargetSessionID,
+			Risk:            normalizeRisk(spec.Risk),
+			RiskReason:      strings.TrimSpace(spec.RiskReason),
+			StartedAt:       now,
+		}
+		state.run.Steps = append(state.run.Steps, step)
+		steps = append(steps, cloneStep(step))
+	}
+	state.run.UpdatedAt = now
+	for _, step := range steps {
+		m.appendEventLocked(state, "step", step.ID, string(StepRunning))
+	}
+	return steps, nil
 }
 
 func (m *Manager) RequestApproval(runID, stepID string, request ApprovalRequest) (string, error) {
@@ -813,6 +940,15 @@ func cloneToolPreview(preview *ToolPreview) *ToolPreview {
 	return cloned
 }
 
+func cloneAgentPlan(plan []AgentPlanItem) []AgentPlanItem {
+	if len(plan) == 0 {
+		return nil
+	}
+	cloned := make([]AgentPlanItem, len(plan))
+	copy(cloned, plan)
+	return cloned
+}
+
 func cloneSteps(steps []AgentStep) []AgentStep {
 	if len(steps) == 0 {
 		return []AgentStep{}
@@ -859,18 +995,20 @@ func (m *Manager) endDrive(runID string) {
 	}
 }
 
-func (m *Manager) driveContext(runID string) (AgentRun, Provider, ApprovalMode, []AgentMessage, string, error) {
+func (m *Manager) driveContext(runID string) (AgentRun, Provider, ApprovalMode, []AgentMessage, []string, string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	state, ok := m.runs[strings.TrimSpace(runID)]
 	if !ok {
-		return AgentRun{}, Provider{}, "", nil, "", agentRunNotFound()
+		return AgentRun{}, Provider{}, "", nil, nil, "", agentRunNotFound()
 	}
 	run := state.run
 	run.Steps = cloneSteps(state.run.Steps)
+	run.Plan = cloneAgentPlan(state.run.Plan)
 	history := make([]AgentMessage, len(state.history))
 	copy(history, state.history)
-	return run, state.provider, state.approval, history, state.run.Prompt, nil
+	promptImages := append([]string(nil), state.promptImages...)
+	return run, state.provider, state.approval, history, promptImages, state.run.Prompt, nil
 }
 
 func (m *Manager) appendNote(runID, note string) {

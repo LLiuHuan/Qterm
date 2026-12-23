@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import html from '@comark/vue/plugins/html'
 import { markdownMath } from './markdownMath'
 import AiMarkdownMath from './AiMarkdownMath.vue'
@@ -11,35 +11,42 @@ import AiMarkdownCodeBlock from './AiMarkdownCodeBlock.vue'
 import AiMarkdownLink from './AiMarkdownLink.vue'
 import AiMarkdownImage from './AiMarkdownImage.vue'
 import { createMarkdownPolicy } from './markdownPolicy'
+import { createSearchHighlight } from './markdownSearchHighlight'
 
 const props = withDefaults(
   defineProps<{
     text: string
     streaming?: boolean
+    highlightQuery?: string
   }>(),
   {
     streaming: false,
+    highlightQuery: '',
   },
 )
 
 const messageId = `ai-markdown-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-const markdownPlugins = [
+
+const searchRenderKey = computed(() => `${messageId}:${props.highlightQuery ?? ''}`)
+const markdownPlugins = computed(() => [
   html(),
   markdownMath,
   markdownFootnotes,
   taskList(),
   createMarkdownPolicy(messageId),
+  createSearchHighlight(props.highlightQuery ?? ''),
   security({
     allowedProtocols: ['https', 'http'],
     allowDataImages: false,
   }),
-]
+])
 </script>
 
 <template>
   <div class="typeset typeset-chat min-w-0 select-text break-words text-sm" :data-ai-markdown-message="messageId">
     <Suspense>
       <Markdown
+        :key="searchRenderKey"
         :value="props.text"
         :options="{ registerDefaultPlugins: false }"
         :components="{ pre: AiMarkdownCodeBlock, a: AiMarkdownLink, img: AiMarkdownImage, math: AiMarkdownMath }"
@@ -60,6 +67,13 @@ const markdownPlugins = [
   line-height: var(--typeset-leading);
 
   font-synthesis: weight style;
+}
+
+.typeset :deep(mark[data-ai-search-mark]) {
+  border-radius: 0.2em;
+  background-color: color-mix(in srgb, var(--qt-accent) 32%, transparent);
+  color: inherit;
+  padding-inline: 0.1em;
 }
 
 .typeset :deep(.not-typeset) {
@@ -84,9 +98,14 @@ const markdownPlugins = [
   margin-block: var(--typeset-flow);
 }
 
+.typeset :deep(:where(h1, h2, h3, h4, h5, h6, th, strong, b):not(:where(.not-typeset *))) {
+  font-family: var(--qt-font-ui-stack);
+  font-weight: 600;
+  font-synthesis-weight: none;
+}
+
 .typeset :deep(:where(h1, h2, h3, h4, h5, h6):not(:where(.not-typeset *))) {
   margin-block: var(--typeset-flow) 0;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -127,10 +146,6 @@ const markdownPlugins = [
   line-height: 1.5;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.typeset :deep(:where(strong, b):not(:where(.not-typeset *))) {
-  font-weight: 600;
 }
 
 .typeset :deep(:where(em, i):not(:where(.not-typeset *))) {
@@ -256,7 +271,6 @@ const markdownPlugins = [
 
 .typeset :deep(th) {
   background: color-mix(in srgb, var(--qt-subtle) 75%, transparent);
-  font-weight: 600;
 }
 
 .typeset :deep([align='center']) {

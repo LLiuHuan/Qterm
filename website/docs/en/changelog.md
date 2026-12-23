@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.3.0
+
+Published on GitHub: 2026-12-23 (UTC).
+
+- New **default AI context and task planning**: automatically attaches recent terminal output by default (line count configurable or disabled); Agent mode supports an `update_plan` checklist with live progress; type `/` for quick templates (explain an error, resource usage, log errors, port usage) plus snippets and skills.
+- **Cross-run approval memory and token usage**: write tools can be remembered ("don't ask again for this tool"); the conversation footer expands to show token usage details (total, input, output, cache read/write and rounds).
+- **MCP client and external tools**: stdio and Streamable HTTP (SSE responses) transports, up to 20 MCP servers with add/edit/enable/test/tool discovery; built-in `mcp_list_servers`, `mcp_list_tools` and `mcp_call` tools where every MCP call needs approval and is never remembered; resources and prompts are supported (list/read resources, list/get prompts, graceful degradation when unsupported); the settings page generates Claude Code / JSON `qterm-cli mcp` connection commands (read-only mode optional).
+- **Agent image attachments**: up to 10 images per request (kept in memory only, not persisted in history or snapshots); attachment actions are unified into a "+" menu supporting batched file selection, images and context sources.
+- **In-conversation search and forking**: search matches rendered conversation text, highlights real keywords and scrolls to the match; messages can be forked after confirmation, with a "back to original" banner and branch badges in history.
+- **Local rules and skills**: reads `ai/rules/*.md` and `ai/skills/*.md`; rules are appended to the system prompt while skills appear in the `/` menu; Settings shows directories and content with a copy-path action.
+- **Bounded parallel tool calls**: with native tool calling, up to 4 independent read-only tools can run in parallel per turn; writes, commands, `ask_user`, `update_plan` and `final_answer` remain single-step serial.
+- **Model-window / token-estimated context budget**: 25% of the model context window by default (128K window → 32K tokens, clamped to 4K–48K tokens), with a per-provider window override; over-budget sources are truncated and can be continued from their offset; files up to 2 MiB and an 8 MiB total in-memory cap.
+- **End-to-end encrypted automatic backup and restore**: local folder and WebDAV targets, a recovery key independent of the device key that can take over an existing backup on another device; automatic backups by minute interval, versioned history or latest-only, retention count, backup now, remote / local rollback snapshot lists and verified restore; optional credential backup with the WebDAV password stored locally only; new backup settings page.
+- **Settings**: new MCP server management, context-source token budget and continue hints, provider context window field and backup settings entry.
+
+- Improved **context sources dialog**: the budget now shows tokens and the model window, per-item token counts, parts and truncation status, preview length is bounded for long content, and "Continue" loads the next segment.
+- Improved **global AI dialog and sidebar styling**: in background-image mode the attachment menu, search bar and composer share the same translucent frosted surface; the search toggle's selected state is visible in both plain and background modes, in the dialog and in the sidebar; the "scroll to bottom" button uses the theme surface (light: white with dark text; dark: black with light text); the toolbar divider is a single physical-pixel hairline in the same color as the dialog border.
+- Improved **attachments and sources**: the "+" menu matches the composer width and groups files and context; context source rows have consistent height, and attaching text now clears the input and collapses the field; image messages are left-aligned.
+- Improved **search and message actions**: closing the search bar no longer shifts the conversation up or leaves a large blank area at the bottom; search navigation no longer races with auto-scroll-to-bottom; copy and fork actions stay visible after a response finishes rather than appearing on hover.
+- The **provider dialog** is wider (760 px) and has a context window field (inferred from the model name when left empty); save validation errors are now shown correctly; the execution channel menu drops redundant hints and disables "run in background" for non-SSH sessions.
+- **Markdown typography** for AI replies: headings, table headers and bold text use the UI system font stack at a fixed weight with synthetic bold disabled, preventing smeared CJK strokes and improving readability of long answers and tables.
+- **Backup settings page**: recovery key content is centered, the restore confirmation dialog is wider, the backup interval uses minutes and retention uses a snapshot count, backup hints and snapshot actions are streamlined, and fine dividers are preserved in background-image mode.
+- Quick-connect no longer shows an empty asset hint when there are no hosts.
+
+- Fixed the stray `-->` in the AI composer, background execution being triggered for non-SSH sessions, and provider validation errors not being displayed.
+- Fixed scroll position jumps after closing search, search navigation losing to auto-scroll-to-bottom, and frosted backgrounds, selected states and dividers rendering incorrectly in background-image mode.
+- Fixed context sources failing as soon as they exceeded 8 KiB with no way to continue reading.
+- Fixed details in backup restore confirmations and recovery-key dialogs, WebDAV auth/transport error messages and rollback messages after a failed restore.
+
+Release notes
+
+- This release collects 25 commits since v0.2.0, focused on AI assistant capabilities and UX (MCP, resources / prompts, rules and skills, image attachments, search / forking, parallel read-only tools, token-based context budgets) and end-to-end encrypted automatic backup and restore.
+- Local checks passed: Go build / vet and relevant package tests, frontend type-check and build, release metadata / packaging script tests and dry run.
+- Known limits: full on-device regression on installers for all six platforms has not been performed; real Wails / WebKit visuals, real-model runs and remote MCP end-to-end verification remain limited — see the repository development log for details.
+
+Based on the [official v0.3.0 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.3.0).
+
 ## v0.2.0
 
 Published on GitHub: 2026-12-17 (UTC).

@@ -701,6 +701,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     shortcuts: true,
     history: true,
     recordings: true,
+    backup: true,
     highlight: true,
     credentialPrompt: true,
     rdp: true,

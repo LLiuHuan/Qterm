@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"changeme/internal/errno"
@@ -185,7 +186,7 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 	}
 	ctx = runCtx
 
-	run, provider, approval, history, prompt, err := r.manager.driveContext(runID)
+	run, provider, approval, history, promptImages, prompt, err := r.manager.driveContext(runID)
 	if err != nil {
 		return AgentSnapshot{}, err
 	}
@@ -199,6 +200,17 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 			return AgentSnapshot{}, finishErr
 		}
 		return snapshot, ErrExecutorUnavailable
+	}
+
+	if contextText := strings.TrimSpace(r.manager.contextFor(runID)); contextText != "" {
+		injected := len(AgentContextPrefix) + len(redactAgentContext(contextText))
+		needed := injected + defaultAgentPromptBytes
+		if needed > maxAgentPromptWithContextBytes {
+			needed = maxAgentPromptWithContextBytes
+		}
+		if needed > r.promptBudget {
+			r.promptBudget = needed
+		}
 	}
 
 	native := SupportsNativeTools(provider.Type)
@@ -230,7 +242,7 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 		})
 	}
 	messages = append(messages, history...)
-	messages = append(messages, AgentMessage{Role: "user", Content: prompt})
+	messages = append(messages, AgentMessage{Role: "user", Content: prompt, Images: promptImages})
 
 	maxSteps := r.maxSteps
 	if override := r.manager.maxStepsFor(runID); override > 0 {
@@ -278,6 +290,146 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 		}
 		r.debugTurn(runID, boolMode(native), turn)
 		r.manager.addRunUsage(runID, turn.Usage)
+		if native && len(turn.ToolCalls) > 1 {
+
+			actions, batchErr := ParseToolCallBatch(turn.ToolCalls)
+			if batchErr != nil {
+				r.debug(runID, "turn.parse_error", fmt.Sprintf("mode=native batch error=%v", batchErr))
+				return r.finishRunError(ctx, runID, batchErr)
+			}
+			if note := strings.TrimSpace(turn.Content); note != "" {
+				r.manager.appendNote(runID, note)
+			}
+			for _, action := range actions {
+				if err := ValidateActionTarget(action, run.SessionID); err != nil {
+					snapshot, finishErr := r.converge(runID, RunBlocked, msgAgentTargetMismatch, "")
+					if finishErr != nil {
+						return AgentSnapshot{}, finishErr
+					}
+					return snapshot, err
+				}
+			}
+			callIDs := parallelBatchCallIDs(actions, stepIndex)
+			specs := make([]StepSpec, len(actions))
+			for index, action := range actions {
+				specs[index] = StepSpec{
+					CallID: callIDs[index],
+					Kind:   action.Kind,
+					Args:   publicToolArgs(action),
+				}
+			}
+			steps, beginErr := r.manager.BeginParallelSteps(runID, specs)
+			if beginErr != nil {
+				return r.finishRunError(ctx, runID, beginErr)
+			}
+			observations := make([]batchToolObservation, len(steps))
+			for index, step := range steps {
+				observations[index] = batchToolObservation{
+					callID:      step.CallID,
+					kind:        step.Kind,
+					arguments:   turn.ToolCalls[index].Arguments,
+					observation: "tool is not available in this environment",
+				}
+			}
+			toolExecutor, supported := r.executor.(ToolExecutor)
+			if !supported {
+				for _, step := range steps {
+					if _, failErr := r.manager.FailStep(runID, step.ID, StepResult{}, msgAgentCapabilityUnavail, ""); failErr != nil {
+						return r.finishRunError(ctx, runID, failErr)
+					}
+				}
+				messages = append(messages, r.batchObservationMessages(observations)...)
+				continue
+			}
+			type batchOutcome struct {
+				result StepResult
+				err    error
+			}
+			outcomes := make([]batchOutcome, len(steps))
+			var waitGroup sync.WaitGroup
+			for index := range steps {
+				waitGroup.Add(1)
+				go func(index int) {
+					defer waitGroup.Done()
+					action := actions[index]
+					result, toolErr := toolExecutor.ExecuteTool(ctx, ToolRequest{
+						Kind:      action.Kind,
+						Args:      action.Args,
+						SessionID: run.SessionID,
+					})
+					outcomes[index] = batchOutcome{result: result, err: toolErr}
+				}(index)
+			}
+			waitGroup.Wait()
+
+			if ctx.Err() != nil {
+				return r.finishRunError(ctx, runID, ctx.Err())
+			}
+			capabilityBlocked := false
+			failedActions := make([]AgentAction, 0, len(actions))
+			failureReasons := make([]string, 0, len(actions))
+			for index, step := range steps {
+				outcome := outcomes[index]
+				observation := observations[index]
+				if outcome.err != nil {
+					if errors.Is(outcome.err, ErrCapabilityUnavailable) {
+
+						if _, failErr := r.manager.FailStep(runID, step.ID, StepResult{}, msgAgentCapabilityUnavail, ""); failErr != nil {
+							return r.finishRunError(ctx, runID, failErr)
+						}
+						capabilityBlocked = true
+						continue
+					}
+					safeDetail := ""
+					if appError := errno.Extract(outcome.err); appError != nil {
+						safeDetail = appError.SafeDetail
+					}
+					if _, failErr := r.manager.FailStep(runID, step.ID, StepResult{}, msgAgentExecutionFailed, safeDetail); failErr != nil {
+						return r.finishRunError(ctx, runID, failErr)
+					}
+					reason := toolFailureReason(outcome.err)
+					observation.observation = reason
+					observations[index] = observation
+					failedActions = append(failedActions, actions[index])
+					failureReasons = append(failureReasons, reason)
+					continue
+				}
+				if outcome.result.Failure != "" {
+					if _, failErr := r.manager.FailStep(runID, step.ID, outcome.result, msgAgentExecutionFailed, outcome.result.Failure); failErr != nil {
+						return r.finishRunError(ctx, runID, failErr)
+					}
+					observation.observation = formatObservation(outcome.result)
+					observation.exitCode = outcome.result.ExitCode
+					observations[index] = observation
+					failedActions = append(failedActions, actions[index])
+					failureReasons = append(failureReasons, outcome.result.Failure)
+					continue
+				}
+				if _, completeErr := r.manager.CompleteStep(runID, step.ID, outcome.result); completeErr != nil {
+					return r.finishRunError(ctx, runID, completeErr)
+				}
+				observation.observation = formatObservation(outcome.result)
+				observation.exitCode = outcome.result.ExitCode
+				observations[index] = observation
+			}
+			if capabilityBlocked {
+				snapshot, finishErr := r.converge(runID, RunBlocked, msgAgentCapabilityUnavail, "")
+				if finishErr != nil {
+					return AgentSnapshot{}, finishErr
+				}
+				return snapshot, ErrCapabilityUnavailable
+			}
+
+			for index := range failedActions {
+				if snapshot, stop, failErr := stopOnRepeatedFailure(failedActions[index], failureReasons[index]); failErr != nil {
+					return AgentSnapshot{}, failErr
+				} else if stop {
+					return snapshot, nil
+				}
+			}
+			messages = append(messages, r.batchObservationMessages(observations)...)
+			continue
+		}
 		var action AgentAction
 		var prose bool
 		if native {
@@ -352,6 +504,24 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 			}
 			r.debug(runID, "run.finish", fmt.Sprintf("state=%s", snapshot.Run.State))
 			return snapshot, nil
+		}
+
+		if action.Kind == StepKindUpdatePlan {
+			step, beginErr := r.manager.BeginStep(runID, StepSpec{
+				CallID: callID,
+				Kind:   StepKindUpdatePlan,
+				Args:   publicToolArgs(action),
+				Plan:   action.Plan,
+			})
+			if beginErr != nil {
+				return r.finishRunError(ctx, runID, beginErr)
+			}
+			observation := planObservation(action.Plan)
+			if _, completeErr := r.manager.CompleteStep(runID, step.ID, StepResult{Observation: observation}); completeErr != nil {
+				return r.finishRunError(ctx, runID, completeErr)
+			}
+			messages = append(messages, r.observationMessages(native, turn, callID, action.Kind, observation, nil)...)
+			continue
 		}
 
 		if action.Kind != StepKindAnswer && !StepKindNeedsApproval(action.Kind) {
@@ -919,12 +1089,7 @@ func (r *Runner) observationMessages(
 	observation string,
 	exitCode *int,
 ) []AgentMessage {
-	content, _ := truncateUTF8(observation, r.observationBudget)
-	if exitCode != nil {
-		content = fmt.Sprintf("%s\n[exit code: %d]", content, *exitCode)
-	} else {
-		content = content + "\n[exit code: unknown]"
-	}
+	content := r.toolObservationContent(observation, exitCode)
 	if !native {
 		return []AgentMessage{
 			{Role: "assistant", Content: turn.Content},
@@ -938,13 +1103,85 @@ func (r *Runner) observationMessages(
 	}
 }
 
+func (r *Runner) toolObservationContent(observation string, exitCode *int) string {
+	content, _ := truncateUTF8(observation, r.observationBudget)
+	if exitCode != nil {
+		return fmt.Sprintf("%s\n[exit code: %d]", content, *exitCode)
+	}
+	return content + "\n[exit code: unknown]"
+}
+
+type batchToolObservation struct {
+	callID      string
+	kind        StepKind
+	arguments   string
+	observation string
+	exitCode    *int
+}
+
+func (r *Runner) batchObservationMessages(observations []batchToolObservation) []AgentMessage {
+	if len(observations) == 0 {
+		return nil
+	}
+	calls := make([]ToolCall, 0, len(observations))
+	messages := make([]AgentMessage, 0, len(observations)+1)
+	for _, observation := range observations {
+		arguments := strings.TrimSpace(observation.arguments)
+		if arguments == "" {
+			arguments = "{}"
+		}
+		calls = append(calls, ToolCall{ID: observation.callID, Name: string(observation.kind), Arguments: arguments})
+	}
+	messages = append(messages, AgentMessage{Role: "assistant", ToolCalls: calls})
+	for _, observation := range observations {
+		messages = append(messages, AgentMessage{
+			Role:       "tool",
+			ToolCallID: observation.callID,
+			Name:       string(observation.kind),
+			Content:    r.toolObservationContent(observation.observation, observation.exitCode),
+		})
+	}
+	return messages
+}
+
+func parallelBatchCallIDs(actions []AgentAction, stepIndex int) []string {
+	ids := make([]string, len(actions))
+	seen := make(map[string]struct{}, len(actions))
+	for index, action := range actions {
+		base := strings.TrimSpace(action.CallID)
+		if base == "" {
+			base = fmt.Sprintf("agentcall_step_%d_%d", stepIndex, index+1)
+		}
+		id := base
+		for suffix := 2; ; suffix++ {
+			if _, exists := seen[id]; !exists {
+				break
+			}
+			id = fmt.Sprintf("%s_%d", base, suffix)
+		}
+		seen[id] = struct{}{}
+		ids[index] = id
+	}
+	return ids
+}
+
 func rawToolArguments(turn AgentTurn, callID string) string {
+	if id := strings.TrimSpace(callID); id != "" {
+		for _, call := range turn.ToolCalls {
+			if strings.TrimSpace(call.ID) != id {
+				continue
+			}
+			if strings.TrimSpace(call.Arguments) != "" {
+				return call.Arguments
+			}
+			return "{}"
+		}
+	}
 	for _, call := range turn.ToolCalls {
 		if strings.TrimSpace(call.Arguments) != "" {
 			return call.Arguments
 		}
 	}
-	_ = callID
 	return "{}"
 }
 
@@ -989,6 +1226,16 @@ func (r *Runner) converge(runID string, state RunState, errorKey, detail string)
 	return snapshot, nil
 }
 
+func planObservation(plan []AgentPlanItem) string {
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "Plan updated (%d steps):\n", len(plan))
+	for index, item := range plan {
+		fmt.Fprintf(&builder, "%d. [%s] %s\n", index+1, item.Status, item.Title)
+	}
+	builder.WriteString("Keep exactly one step in_progress and update the checklist with update_plan as you finish steps.")
+	return builder.String()
+}
+
 func formatObservation(result StepResult) string {
 	observation := strings.TrimRight(result.Observation, "\n")
 	if strings.TrimSpace(observation) == "" {
@@ -1018,7 +1265,14 @@ func capHistory(history []AgentMessage) []AgentMessage {
 		return nil
 	}
 	capped := make([]AgentMessage, len(history)-start)
-	copy(capped, history[start:])
+	for index := range capped {
+		message := history[start+index]
+
+		if len(message.Images) > 0 {
+			message.Images = append([]string(nil), message.Images...)
+		}
+		capped[index] = message
+	}
 	return capped
 }
 
@@ -1087,18 +1341,28 @@ func (r *Runner) streamFallback(ctx context.Context, request ChatRequest) (strin
 
 func toFallbackMessages(messages []AgentMessage, sessionKind, targetLabel, customPrompt string) []Message {
 	converted := make([]Message, 0, len(messages)+2)
-	appendMessage := func(role, content string) {
-		if content == "" {
+	appendMessage := func(role, content string, images []string) {
+		if content == "" && len(images) == 0 {
 			return
 		}
 
 		if len(converted) > 0 && converted[len(converted)-1].Role == role {
-			converted[len(converted)-1].Content += "\n\n" + content
+			last := &converted[len(converted)-1]
+			if content != "" {
+				if last.Content != "" {
+					last.Content += "\n\n" + content
+				} else {
+					last.Content = content
+				}
+			}
+			if len(images) > 0 {
+				last.Images = append(last.Images, images...)
+			}
 			return
 		}
-		converted = append(converted, Message{Role: role, Content: content})
+		converted = append(converted, Message{Role: role, Content: content, Images: append([]string(nil), images...)})
 	}
-	appendMessage("system", appendCustomPrompt(AgentSystemPrompt(true, sessionKind, targetLabel), customPrompt))
+	appendMessage("system", appendCustomPrompt(AgentSystemPrompt(true, sessionKind, targetLabel), customPrompt), nil)
 	for index, message := range messages {
 		if index == 0 && message.Role == "system" {
 
@@ -1106,18 +1370,18 @@ func toFallbackMessages(messages []AgentMessage, sessionKind, targetLabel, custo
 		}
 		switch {
 		case message.Role == "system":
-			appendMessage("system", message.Content)
+			appendMessage("system", message.Content, nil)
 		case len(message.ToolCalls) > 0:
 			call := message.ToolCalls[0]
-			appendMessage("assistant", fmt.Sprintf(`{"action":%q,"arguments":%s}`, call.Name, call.Arguments))
+			appendMessage("assistant", fmt.Sprintf(`{"action":%q,"arguments":%s}`, call.Name, call.Arguments), nil)
 		case message.Role == "tool":
-			appendMessage("user", "OBSERVATION:\n"+message.Content)
+			appendMessage("user", "OBSERVATION:\n"+message.Content, nil)
 		default:
-			appendMessage(message.Role, message.Content)
+			appendMessage(message.Role, message.Content, message.Images)
 		}
 	}
 
-	appendMessage("user", "Reply now with exactly ONE JSON object: either "+`{"action":"execute_command","arguments":{...}}`+" or "+`{"action":"final_answer","arguments":{"answer":"..."}}`+". No prose or code fences.")
+	appendMessage("user", "Reply now with exactly ONE JSON object: either "+`{"action":"execute_command","arguments":{...}}`+" or "+`{"action":"final_answer","arguments":{"answer":"..."}}`+". No prose or code fences.", nil)
 	return converted
 }
 

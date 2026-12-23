@@ -31,6 +31,7 @@ export { default as AppearanceSettingsPanel } from './AppearanceSettingsPanel.vu
 export { default as TerminalSettingsPanel } from './TerminalSettingsPanel.vue'
 export { default as RdpSettingsPanel } from './RdpSettingsPanel.vue'
 export { default as AboutSettingsPanel } from './AboutSettingsPanel.vue'
+export { default as BackupSettingsPanel } from './BackupSettingsPanel.vue'
 
 export { default as SnippetsSettingsPanel } from './SnippetsSettingsPanel.vue'
 export { default as CredentialsSettingsPanel } from './CredentialsSettingsPanel.vue'

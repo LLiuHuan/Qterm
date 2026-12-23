@@ -60,10 +60,14 @@ func (s *Service) StreamAgentTurn(
 	customize := func(*http.Request) {}
 	switch provider.Type {
 	case ProviderTypeOpenAI:
+		converted, convertErr := openAIAgentMessages(messages)
+		if convertErr != nil {
+			return AgentTurn{}, convertErr
+		}
 		url = baseURL + "/chat/completions"
 		payload = map[string]any{
 			"model":    model,
-			"messages": openAIAgentMessages(messages),
+			"messages": converted,
 			"tools":    openAITools(tools),
 
 			"tool_choice": "required",
@@ -75,7 +79,10 @@ func (s *Service) StreamAgentTurn(
 		}
 	case ProviderTypeAnthropic:
 		url = anthropicAPIBase(baseURL) + "/messages"
-		system, converted := anthropicAgentMessages(messages)
+		system, converted, convertErr := anthropicAgentMessages(messages)
+		if convertErr != nil {
+			return AgentTurn{}, convertErr
+		}
 		payload = map[string]any{
 			"model":      model,
 			"max_tokens": 4096,
@@ -153,9 +160,12 @@ func markNativeToolsRejected(provider Provider, err error) {
 	}
 }
 
-func openAIAgentMessages(messages []AgentMessage) []map[string]any {
+func openAIAgentMessages(messages []AgentMessage) ([]map[string]any, error) {
 	converted := make([]map[string]any, 0, len(messages))
 	for _, message := range messages {
+		if len(message.Images) > 0 && (message.Role != "user" || len(message.ToolCalls) > 0) {
+			return nil, imageInvalid("images are only allowed on user messages")
+		}
 		switch {
 		case len(message.ToolCalls) > 0:
 			calls := make([]map[string]any, 0, len(message.ToolCalls))
@@ -181,13 +191,31 @@ func openAIAgentMessages(messages []AgentMessage) []map[string]any {
 				"content":      message.Content,
 			})
 		default:
+			if len(message.Images) > 0 {
+				images, err := messageImages(Message{Role: message.Role, Images: message.Images})
+				if err != nil {
+					return nil, err
+				}
+				blocks := make([]map[string]any, 0, len(images)+1)
+				if strings.TrimSpace(message.Content) != "" {
+					blocks = append(blocks, map[string]any{"type": "text", "text": message.Content})
+				}
+				for _, image := range images {
+					blocks = append(blocks, map[string]any{
+						"type":      "image_url",
+						"image_url": map[string]any{"url": image.dataURL()},
+					})
+				}
+				converted = append(converted, map[string]any{"role": message.Role, "content": blocks})
+				continue
+			}
 			converted = append(converted, map[string]any{
 				"role":    message.Role,
 				"content": message.Content,
 			})
 		}
 	}
-	return converted
+	return converted, nil
 }
 
 func openAITools(tools []ToolSpec) []map[string]any {
@@ -205,10 +233,13 @@ func openAITools(tools []ToolSpec) []map[string]any {
 	return converted
 }
 
-func anthropicAgentMessages(messages []AgentMessage) (string, []map[string]any) {
+func anthropicAgentMessages(messages []AgentMessage) (string, []map[string]any, error) {
 	system := ""
 	converted := make([]map[string]any, 0, len(messages))
 	for _, message := range messages {
+		if len(message.Images) > 0 && (message.Role != "user" || len(message.ToolCalls) > 0) {
+			return "", nil, imageInvalid("images are only allowed on user messages")
+		}
 		if message.Role == "system" && len(message.ToolCalls) == 0 {
 			system = strings.TrimSpace(system + "\n" + message.Content)
 			continue
@@ -242,10 +273,32 @@ func anthropicAgentMessages(messages []AgentMessage) (string, []map[string]any) 
 				}},
 			})
 		default:
+			if len(message.Images) > 0 {
+				images, err := messageImages(Message{Role: message.Role, Images: message.Images})
+				if err != nil {
+					return "", nil, err
+				}
+				blocks := make([]map[string]any, 0, len(images)+1)
+				if strings.TrimSpace(message.Content) != "" {
+					blocks = append(blocks, map[string]any{"type": "text", "text": message.Content})
+				}
+				for _, image := range images {
+					blocks = append(blocks, map[string]any{
+						"type": "image",
+						"source": map[string]any{
+							"type":       "base64",
+							"media_type": image.MediaType,
+							"data":       image.DataBase64,
+						},
+					})
+				}
+				converted = append(converted, map[string]any{"role": message.Role, "content": blocks})
+				continue
+			}
 			converted = append(converted, map[string]any{"role": message.Role, "content": message.Content})
 		}
 	}
-	return system, converted
+	return system, converted, nil
 }
 
 func anthropicTools(tools []ToolSpec) []map[string]any {

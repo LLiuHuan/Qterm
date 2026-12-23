@@ -11,19 +11,27 @@ import (
 )
 
 const (
-	ToolExecuteCommand = "execute_command"
-	ToolFinalAnswer    = "final_answer"
-	ToolListHosts      = "list_hosts"
-	ToolGetHost        = "get_host"
-	ToolSftpList       = "sftp_list"
-	ToolSftpReadFile   = "sftp_read_file"
-	ToolSftpWriteFile  = "sftp_write_file"
-	ToolSftpUploadFile = "sftp_upload_file"
-	ToolSftpDownload   = "sftp_download_file"
-	ToolLocalListDir   = "local_list_dir"
-	ToolLocalReadFile  = "local_read_file"
-	ToolWebFetch       = "web_fetch"
-	ToolAskUser        = "ask_user"
+	ToolExecuteCommand   = "execute_command"
+	ToolFinalAnswer      = "final_answer"
+	ToolListHosts        = "list_hosts"
+	ToolGetHost          = "get_host"
+	ToolSftpList         = "sftp_list"
+	ToolSftpReadFile     = "sftp_read_file"
+	ToolSftpWriteFile    = "sftp_write_file"
+	ToolSftpUploadFile   = "sftp_upload_file"
+	ToolSftpDownload     = "sftp_download_file"
+	ToolLocalListDir     = "local_list_dir"
+	ToolLocalReadFile    = "local_read_file"
+	ToolWebFetch         = "web_fetch"
+	ToolMcpListServers   = "mcp_list_servers"
+	ToolMcpListTools     = "mcp_list_tools"
+	ToolMcpListResources = "mcp_list_resources"
+	ToolMcpReadResource  = "mcp_read_resource"
+	ToolMcpListPrompts   = "mcp_list_prompts"
+	ToolMcpGetPrompt     = "mcp_get_prompt"
+	ToolMcpCall          = "mcp_call"
+	ToolAskUser          = "ask_user"
+	ToolUpdatePlan       = "update_plan"
 
 	maxAgentCommandBytes    = 8 << 10
 	maxAgentAnswerBytes     = 64 << 10
@@ -39,6 +47,8 @@ type ToolCall struct {
 type AgentMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+
+	Images []string `json:"images,omitempty"`
 
 	ToolCalls []ToolCall `json:"toolCalls,omitempty"`
 
@@ -67,11 +77,13 @@ type AgentAction struct {
 	Args json.RawMessage
 
 	PublicArgs json.RawMessage
+
+	Plan []AgentPlanItem
 }
 
 func AgentSystemPrompt(fallback bool, sessionKind, targetLabel string) string {
 	var builder strings.Builder
-	builder.WriteString("You are Qterm's desktop agent. You act only by calling tools; each turn calls exactly one tool from this list:\n")
+	builder.WriteString("You are Qterm's desktop agent. You act only by calling tools; each turn calls one tool from this list:\n")
 	for _, def := range agentToolDefs {
 		if !toolAppliesToSession(def, sessionKind) {
 			continue
@@ -92,8 +104,13 @@ func AgentSystemPrompt(fallback bool, sessionKind, targetLabel string) string {
 	} else {
 		builder.WriteString("No terminal session is attached: you must pass host_id when calling execute_command.\n")
 	}
+
+	ruleOne := "1. Call exactly one tool per turn. Never emit two actions.\n"
+	if !fallback {
+		ruleOne = "1. Call one tool per turn. When several read-only tools are independent you may call up to 4 of them in the same turn; never mix them with execute_command, write tools, ask_user, update_plan, or final_answer — those must each be the only call in a turn.\n"
+	}
 	builder.WriteString("Rules:\n" +
-		"1. Call exactly one tool per turn. Never emit two actions.\n" +
+		ruleOne +
 		"2. Never invent a target session; commands always run on the host the user authorized. " +
 		"In global mode (no session attached) you must pass host_id to execute_command. An already-open " +
 		"session is reused; if the host has none, the app connects with the saved host configuration " +
@@ -102,11 +119,14 @@ func AgentSystemPrompt(fallback bool, sessionKind, targetLabel string) string {
 		"authentication will fail and must be connected by the user.\n" +
 		"3. Commands are executed only after the user's configured approval; the backend takes the higher of your risk assessment and its own.\n" +
 		"4. Read-only tools need no approval and never change anything.\n" +
-		"5. Do not put commands in prose or code fences. Do not ask the user to copy output back.\n")
+		"5. Do not put commands in prose or code fences. Do not ask the user to copy output back.\n" +
+		"6. For multi-step or long tasks, publish a task checklist with update_plan before acting and keep it " +
+		"current: at most one step in_progress, mark a step completed as soon as it is done, and update the " +
+		"whole list when plans change. The checklist is a visible promise, not a substitute for doing the work.\n")
 	if !fallback {
 		return builder.String()
 	}
-	builder.WriteString("6. This provider does not support native tool calls. Respond with ONE JSON object and nothing else, using one of these shapes:\n")
+	builder.WriteString("7. This provider does not support native tool calls. Respond with ONE JSON object and nothing else, using one of these shapes:\n")
 	for _, def := range agentToolDefs {
 		if !toolAppliesToSession(def, sessionKind) {
 			continue
@@ -135,6 +155,27 @@ func ParseToolCalls(calls []ToolCall) (AgentAction, error) {
 		return AgentAction{}, agentMultipleActions()
 	}
 	return parseToolCall(calls[0])
+}
+
+func ParseToolCallBatch(calls []ToolCall) ([]AgentAction, error) {
+	if len(calls) == 0 {
+		return nil, agentInvalidAction("model returned no action")
+	}
+	if len(calls) > maxAgentParallelToolCalls {
+		return nil, agentMultipleActions()
+	}
+	actions := make([]AgentAction, 0, len(calls))
+	for _, call := range calls {
+		action, err := parseToolCall(call)
+		if err != nil {
+			return nil, err
+		}
+		if !ParallelToolKind(action.Kind) {
+			return nil, agentMultipleActions()
+		}
+		actions = append(actions, action)
+	}
+	return actions, nil
 }
 
 func parseToolCall(call ToolCall) (AgentAction, error) {
@@ -347,6 +388,22 @@ func normalizeFallbackActionName(value string) string {
 		return ToolExecuteCommand
 	case ToolFinalAnswer, "finalAnswer", "answer":
 		return ToolFinalAnswer
+	case ToolUpdatePlan, "updatePlan", "plan":
+		return ToolUpdatePlan
+	case ToolMcpListServers, "mcpListServers", "list_mcp_servers":
+		return ToolMcpListServers
+	case ToolMcpListTools, "mcpListTools", "list_mcp_tools":
+		return ToolMcpListTools
+	case ToolMcpListResources, "mcpListResources", "list_mcp_resources":
+		return ToolMcpListResources
+	case ToolMcpReadResource, "mcpReadResource", "read_mcp_resource":
+		return ToolMcpReadResource
+	case ToolMcpListPrompts, "mcpListPrompts", "list_mcp_prompts":
+		return ToolMcpListPrompts
+	case ToolMcpGetPrompt, "mcpGetPrompt", "get_mcp_prompt":
+		return ToolMcpGetPrompt
+	case ToolMcpCall, "mcpCall", "call_mcp_tool":
+		return ToolMcpCall
 	default:
 		return strings.TrimSpace(value)
 	}

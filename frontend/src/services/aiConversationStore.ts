@@ -37,6 +37,10 @@ export interface AiConversationRecord {
 
   providerId?: string
   model?: string
+
+  branch?: boolean
+
+  parentId?: string
   messages: ConversationMessage[]
 
   checkpoint?: ConversationCheckpoint

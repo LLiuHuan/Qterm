@@ -297,6 +297,12 @@ body [data-sonner-toaster] {
   background: color-mix(in srgb, var(--background) 45%, transparent) !important;
   -webkit-backdrop-filter: blur(24px) saturate(135%);
   backdrop-filter: blur(24px) saturate(135%);
+
+  --qt-divider: color-mix(in srgb, var(--qt-text) 12%, transparent);
+}
+
+.qterm-dialog.has-page-background.settings-dialog .settings-card {
+  border-color: color-mix(in srgb, var(--qt-text) 12%, transparent);
 }
 
 .qterm-dialog.has-page-background.settings-dialog:is(

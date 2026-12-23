@@ -19,6 +19,60 @@ export interface AIContextSettings {
   includeSnippetIndex: boolean
 }
 
+export interface AIExternalAgentAccess {
+  command: string
+  claudeReadWrite: string
+  claudeReadOnly: string
+  jsonReadWrite: string
+  jsonReadOnly: string
+}
+
+export interface AIMcpServer {
+  id: string
+  name: string
+  transport: string
+  command?: string
+  args?: string[] | null
+  env?: { [_ in string]?: string } | null
+  url?: string
+  headers?: { [_ in string]?: string } | null
+  enabled: boolean
+}
+
+export interface AIMcpTestResult {
+  serverName: string
+  protocolVersion?: string
+  tools: AIMcpToolInfo[] | null
+}
+
+export interface AIMcpToolInfo {
+  serverId?: string
+  serverName?: string
+  name: string
+  description?: string
+  readOnly?: boolean
+  destructive?: boolean
+}
+
+export interface AIPromptLibrary {
+  rulesDir: string
+  skillsDir: string
+  rules: AIRuleFile[] | null
+  skills: AIPromptSkill[] | null
+  rulesPrompt: string
+}
+
+export interface AIPromptSkill {
+  name: string
+  description: string
+  content: string
+}
+
+export interface AIRuleFile {
+  name: string
+  content: string
+}
+
 export interface AcceleratorInfo {
   index: number
   name: string

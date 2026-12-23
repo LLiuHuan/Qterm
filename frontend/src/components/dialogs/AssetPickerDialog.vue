@@ -152,9 +152,7 @@ const visibleEntries = computed<AssetEntry[]>(() => {
   return entries.value.filter((entry) => entry.haystack.includes(value))
 })
 
-const showEmptyHint = computed(() =>
-  query.value.trim() ? visibleEntries.value.length === 0 : props.hosts.length === 0,
-)
+const showEmptyHint = computed(() => visibleEntries.value.length === 0)
 
 const directionLabel = computed(() => {
   const key =

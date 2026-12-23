@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { MessageSquare, Search } from '@lucide/vue'
+import { GitFork, MessageSquare, Search } from '@lucide/vue'
 import { QtermButton, QtermEmptyState, QtermInput } from '../../components/common'
 import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
@@ -120,6 +120,15 @@ function formatTime(at: number): string {
                   class="shrink-0 rounded-md bg-qt-subtle px-1.5 text-xs leading-4 text-qt-muted"
                   >{{ t('shell.aiChat.historyLegacy') }}</span
                 >
+                <span
+                  v-if="chat.branch"
+                  class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-qt-accent/10 px-1.5 text-[11px] leading-4 text-qt-accent"
+                  data-ai-history-branch
+                  :title="t('shell.aiChat.branchBadge')"
+                >
+                  <GitFork class="size-3" aria-hidden="true" />
+                  {{ t('shell.aiChat.branchBadge') }}
+                </span>
               </span>
               <span class="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-qt-muted">
                 <span class="font-mono">{{ formatTime(chat.updatedAt) }}</span>

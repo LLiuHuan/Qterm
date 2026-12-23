@@ -543,6 +543,12 @@ export const settingsAssetsRu: Record<string, string> = {
   'settings.ai.keyClearFailed': 'Не удалось удалить API-ключ провайдера',
   'settings.ai.providerDialogTitle': 'Настройки провайдера',
   'settings.ai.providerDialogHint': 'Имя, пресет, протокол и эндпоинт. API-ключ хранится только в системном хранилище.',
+  'settings.ai.contextWindowLabel': 'Окно контекста (tokens, необязательно)',
+  'settings.ai.contextWindowPlaceholder': 'Пусто — автооценка (около {window})',
+  'settings.ai.contextWindowHelp':
+    'Используется для оценки бюджета ручного контекста (25% окна, 4K–48K tokens). Для нестандартных моделей или шлюзов укажите реальное окно.',
+  'settings.ai.contextWindowAutoHint': 'Текущая оценка по имени модели: {window}',
+  'settings.ai.contextWindowRange': 'Окно контекста должно быть в диапазоне {min}–{max}.',
   'settings.ai.providerName': 'Название',
   'settings.ai.providerNamePlaceholder': 'например: DeepSeek (основной)',
   'settings.ai.preset': 'Пресет',
@@ -579,6 +585,19 @@ export const settingsAssetsRu: Record<string, string> = {
   'settings.ai.agent.execution.background': 'Фон',
   'settings.ai.agent.execution.terminal': 'Терминал',
   'settings.ai.agent.inlineLines': 'Строк вывода',
+  'settings.ai.agent.terminalContextLines': 'Строк вывода терминала по умолчанию',
+  'settings.ai.agent.terminalContextLinesHelp':
+    'ИИ сессии автоматически прикладывает последние N строк вывода терминала при отправке. 0 отключает это; источник можно убрать в поле ввода.',
+  'settings.ai.agent.rememberedTools': 'Запомненные разрешения инструментов',
+  'settings.ai.agent.rememberedToolsHelp':
+    'Инструменты, для которых вы выбрали «не спрашивать в следующих запусках». После очистки следующий запуск снова спросит подтверждение. Команды и разрушительные действия никогда не запоминаются.',
+  'settings.ai.agent.rememberedToolsNone': 'Нет',
+  'settings.ai.agent.rememberedToolsClear': 'Очистить память',
+  'settings.ai.agent.rememberedToolsCleared': 'Запомненные разрешения инструментов очищены',
+  'settings.ai.agent.rememberedToolsClearFailed': 'Не удалось очистить запомненные разрешения',
+  'settings.ai.agent.rememberedTool.sftpWriteFile': 'Запись файла',
+  'settings.ai.agent.rememberedTool.sftpUploadFile': 'Загрузка файла',
+  'settings.ai.agent.rememberedTool.sftpDownloadFile': 'Скачивание файла',
   'settings.ai.agent.displayLevelLabel': 'Уровень детализации',
   'settings.ai.agent.displayLevel.concise': 'Кратко',
   'settings.ai.agent.displayLevel.standard': 'Стандартно',
@@ -1232,4 +1251,411 @@ export const settingsBaseRu: Record<string, string> = {
     'Предпочтения хранятся в локальных данных приложения и не попадают в базу данных хостов. Предпросмотр в браузере использует локальный кэш.',
   'settings.close': 'Закрыть настройки',
   'settings.title.suffix': ': настройки',
+  'settings.ai.mcp.title': 'MCP-серверы',
+  'settings.ai.mcp.description':
+    'Позволяет ИИ-ассистенту вызывать внешние MCP-инструменты (stdio-подпроцесс или Streamable HTTP). Каждый вызов внешнего инструмента по-прежнему требует вашего подтверждения.',
+  'settings.ai.mcp.hint':
+    'Настройки серверов хранятся в локальных параметрах. ИИ доступны только сохранённые и включённые серверы; команды, переменные окружения и заголовки никогда не отправляются модели.',
+  'settings.ai.mcp.add': 'Добавить сервер',
+  'settings.ai.mcp.refresh': 'Обновить',
+  'settings.ai.mcp.loading': 'Загрузка MCP-серверов…',
+  'settings.ai.mcp.emptyTitle': 'MCP-серверов пока нет',
+  'settings.ai.mcp.empty':
+    'Добавьте MCP-сервер, чтобы ИИ-ассистент мог использовать его инструменты (файлы, базы данных, поиск и др.).',
+  'settings.ai.mcp.limitReached': 'Можно добавить не более 20 MCP-серверов.',
+  'settings.ai.mcp.createTitle': 'Добавить MCP-сервер',
+  'settings.ai.mcp.editTitle': 'Изменить MCP-сервер',
+  'settings.ai.mcp.dialogHint':
+    'После сохранения сервер можно включить, проверить подключение или посмотреть инструменты в списке.',
+  'settings.ai.mcp.name': 'Название',
+  'settings.ai.mcp.namePlaceholder': 'Например: Файловая система',
+  'settings.ai.mcp.transport': 'Транспорт',
+  'settings.ai.mcp.transportStdio': 'stdio (локальный процесс)',
+  'settings.ai.mcp.transportHttp': 'Streamable HTTP (HTTP-транспорт)',
+  'settings.ai.mcp.command': 'Команда запуска',
+  'settings.ai.mcp.commandPlaceholder': 'Например: npx или /usr/local/bin/mcp-server',
+  'settings.ai.mcp.args': 'Аргументы запуска',
+  'settings.ai.mcp.argsHelp': 'По одному аргументу на строку; оболочка не используется.',
+  'settings.ai.mcp.argsPlaceholder': 'По одному аргументу на строку',
+  'settings.ai.mcp.env': 'Переменные окружения',
+  'settings.ai.mcp.envHelp': 'Передаются только этому процессу MCP; не пишутся в журнал и не отправляются модели.',
+  'settings.ai.mcp.envKey': 'Переменная',
+  'settings.ai.mcp.envValue': 'Значение',
+  'settings.ai.mcp.addRow': 'Добавить',
+  'settings.ai.mcp.removeRow': 'Удалить строку',
+  'settings.ai.mcp.url': 'Адрес сервера',
+  'settings.ai.mcp.urlPlaceholder': 'https://example.com/mcp (пример)',
+  'settings.ai.mcp.headers': 'Заголовки',
+  'settings.ai.mcp.headersHelp':
+    'Отправляются с каждым запросом, подходят для токенов авторизации. Не отправляются модели.',
+  'settings.ai.mcp.headerKey': 'Имя',
+  'settings.ai.mcp.headerValue': 'Значение',
+  'settings.ai.mcp.enabled': 'Включён',
+  'settings.ai.mcp.enabledHelp':
+    'Отключённый сервер сохраняет настройки, но ИИ не видит и не вызывает его инструменты.',
+  'settings.ai.mcp.disabledBadge': 'Отключён',
+  'settings.ai.mcp.save': 'Сохранить',
+  'settings.ai.mcp.saving': 'Сохранение…',
+  'settings.ai.mcp.cancel': 'Отмена',
+  'settings.ai.mcp.saved': 'MCP-сервер сохранён',
+  'settings.ai.mcp.updated': 'MCP-сервер обновлён',
+  'settings.ai.mcp.deleted': 'MCP-сервер удалён',
+  'settings.ai.mcp.deleteConfirm': 'Удалить сервер?',
+  'settings.ai.mcp.delete': 'Удалить',
+  'settings.ai.mcp.edit': 'Изменить',
+  'settings.ai.mcp.test': 'Проверить подключение',
+  'settings.ai.mcp.testing': 'Проверка…',
+  'settings.ai.mcp.testOk': 'Подключение успешно, найдено инструментов: {count}',
+  'settings.ai.mcp.testFailed': 'Не удалось проверить подключение',
+  'settings.ai.mcp.discover': 'Показать инструменты',
+  'settings.ai.mcp.toolsTitle': 'Инструменты MCP',
+  'settings.ai.mcp.toolsDescription': '{server} · протокол {protocol}',
+  'settings.ai.mcp.toolsEmpty': 'Этот сервер не предоставляет инструментов',
+  'settings.ai.mcp.toolReadOnly': 'Только чтение',
+  'settings.ai.mcp.toolDestructive': 'Разрушительный',
+  'settings.ai.mcp.toolNoDescription': 'Нет описания',
+  'settings.ai.mcp.copy': 'Копировать',
+  'settings.ai.mcp.copied': 'Скопировано',
+  'settings.ai.mcp.copyFailed': 'Не удалось скопировать',
+  'settings.ai.mcp.close': 'Закрыть',
+  'settings.ai.mcp.externalTitle': 'Использование Qterm из внешних агентов',
+  'settings.ai.mcp.externalDescription':
+    'Подключите MCP-сервис qterm-cli к Claude Code, Codex или любому агенту с поддержкой MCP. Они не получают сохранённые пароли и могут использовать только инструменты qterm-cli.',
+  'settings.ai.mcp.externalCommand': 'Команда qterm-cli',
+  'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (чтение и запись)',
+  'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (только чтение)',
+  'settings.ai.mcp.externalJSONReadWrite': 'Общий MCP JSON (чтение и запись)',
+  'settings.ai.mcp.externalJSONReadOnly': 'Общий MCP JSON (только чтение)',
+  'settings.ai.mcp.errorLoad': 'Не удалось загрузить MCP-серверы',
+  'settings.ai.mcp.errorSave': 'Не удалось сохранить MCP-сервер',
+  'settings.ai.mcp.errorDelete': 'Не удалось удалить MCP-сервер',
+  'settings.ai.mcp.errorDiscover': 'Не удалось получить список инструментов',
+  'settings.ai.promptLibrary.title': 'Локальные правила и навыки',
+  'settings.ai.promptLibrary.description':
+    'Расширяйте ИИ локальными файлами Markdown: правила применяются автоматически, а навыки выбираются через `/`.',
+  'settings.ai.promptLibrary.hint':
+    'Файлы лежат в папке ai/ каталога данных. Если папки нет, список пуст; создайте файлы и нажмите обновить. Правила и навыки используются только на этом компьютере и не загружаются, не синхронизируются и не попадают в резервные копии.',
+  'settings.ai.promptLibrary.loading': 'Загрузка…',
+  'settings.ai.promptLibrary.rules': 'Файлы правил',
+  'settings.ai.promptLibrary.rulesCount': '{count} шт.',
+  'settings.ai.promptLibrary.rulesDescription':
+    'Файлы ai/rules/*.md добавляются в системный запрос при каждом запуске ИИ (вопросы и Agent). Подходят для соглашений проекта, стиля ответов и ограничений.',
+  'settings.ai.promptLibrary.rulesEmpty': 'Файлов правил пока нет. Создайте .md в папке ниже и нажмите обновить.',
+  'settings.ai.promptLibrary.skillTemplates': 'Шаблоны навыков',
+  'settings.ai.promptLibrary.skillsCount': '{count} шт.',
+  'settings.ai.promptLibrary.skillsDescription':
+    'Файлы ai/skills/*.md отображаются в группе «Навыки» меню `/`. Первый заголовок — имя, первая строка текста — описание; при выборе весь файл вставляется в поле ввода.',
+  'settings.ai.promptLibrary.skillsEmpty': 'Шаблонов навыков пока нет. Создайте .md в папке ниже и нажмите обновить.',
+  'settings.ai.promptLibrary.copyPath': 'Копировать путь',
+  'settings.ai.promptLibrary.copied': 'Скопировано',
+  'settings.ai.promptLibrary.copyFailed': 'Не удалось скопировать',
+  'settings.ai.promptLibrary.refresh': 'Обновить правила и навыки',
+  'settings.category.backup': 'Резервное копирование и восстановление',
+  'settings.category.backup.description': 'Сквозное шифрованное резервное копирование локально или через WebDAV',
+  'settings.backup.cancel': 'Отмена',
+  'settings.backup.loadFailed': 'Не удалось загрузить настройки резервного копирования.',
+  'settings.backup.loading': 'Загрузка настроек резервного копирования…',
+  'settings.backup.retry': 'Повторить',
+  'settings.backup.status.title': 'Состояние резервного копирования',
+  'settings.backup.status.description':
+    'Сквозное шифрованное резервное копирование хостов, групп, сниппетов, прокси, правил подсказок и настроек. Учётные данные включаются по желанию.',
+  'settings.backup.status.configured': 'Настроено',
+  'settings.backup.status.notConfigured': 'Не настроено',
+  'settings.backup.status.notConfiguredHint':
+    'Цель резервного копирования ещё не выбрана. Укажите ниже локальную папку, WebDAV или S3-совместимое хранилище и сохраните настройки.',
+  'settings.backup.status.notConfiguredRunHint': 'Сначала настройте цель резервного копирования.',
+  'settings.backup.status.targetLocal': 'Локальная папка',
+  'settings.backup.status.targetWebdav': 'WebDAV',
+  'settings.backup.status.lastSuccess': 'Последнее успешное копирование',
+  'settings.backup.status.lastAttempt': 'Последняя попытка',
+  'settings.backup.status.never': 'Никогда',
+  'settings.backup.status.retentionLabel': 'Политика хранения',
+  'settings.backup.status.retention': 'Хранить последние {keep} снимков',
+  'settings.backup.status.revealUnavailable':
+    'Сейчас ключ восстановления показать нельзя. Разблокируйте это устройство и убедитесь, что локальная запись ключа для этой резервной копии сохранилась. Если локальная запись утрачена, выберите на новом устройстве тот же объект резервного копирования и используйте сохранённый ключ восстановления в действии “Подключить существующую копию”.',
+  'settings.backup.status.lastError': 'Последнее резервное копирование не удалось: {message}',
+  'settings.backup.status.consecutiveFailures': 'Неудач подряд: {count}',
+  'settings.backup.status.errorCode': 'Код ошибки: {code}',
+  'settings.backup.status.httpWarning':
+    'Этот URL WebDAV использует незашифрованный HTTP. Любой в сети может видеть метаданные и зашифрованное содержимое резервной копии; по возможности используйте HTTPS.',
+  'settings.backup.status.run': 'Создать копию сейчас',
+  'settings.backup.status.running': 'Копирование…',
+  'settings.backup.status.runSuccess': 'Резервное копирование завершено.',
+  'settings.backup.status.runFailed':
+    'Не удалось создать резервную копию. Проверьте подробности ошибки и повторите попытку.',
+  'settings.backup.status.reveal': 'Показать ключ восстановления',
+  'settings.backup.status.revealing': 'Загрузка ключа…',
+  'settings.backup.status.revealFailed':
+    'Не удалось получить ключ восстановления. Убедитесь, что устройство разблокировано.',
+  'settings.backup.config.title': 'Цель и расписание резервного копирования',
+  'settings.backup.config.description':
+    'Выберите цель резервного копирования, режим, число хранимых копий, состав и расписание автоматического резервного копирования.',
+  'settings.backup.config.target': 'Цель резервного копирования',
+  'settings.backup.config.targetLocal': 'Локальная папка',
+  'settings.backup.config.targetLocalDescription':
+    'Сохранять зашифрованные снимки в папку на этом компьютере или на подключённом диске.',
+  'settings.backup.config.targetWebdav': 'Сервер WebDAV',
+  'settings.backup.config.targetWebdavDescription':
+    'Загружать зашифрованные снимки на сервер WebDAV, например собственный Nextcloud.',
+  'settings.backup.config.localPath': 'Путь к папке',
+  'settings.backup.config.localPathPlaceholder': 'например, /Users/you/QtermBackup',
+  'settings.backup.config.localPathHint':
+    'Приложение хранит копии в подпапке qterm-backup/v1. Укажите абсолютный путь на этом компьютере или подключённом диске.',
+  'settings.backup.config.chooseDirectory': 'Выбрать папку',
+  'settings.backup.config.choosingDirectory': 'Открытие…',
+  'settings.backup.config.chooseFailed': 'Не удалось открыть окно выбора папки.',
+  'settings.backup.config.webdavUrl': 'URL WebDAV',
+  'settings.backup.config.webdavUrlPlaceholder': 'https://example.com/remote.php/dav/files/пользователь/',
+  'settings.backup.config.webdavUsername': 'Имя пользователя',
+  'settings.backup.config.webdavUsernamePlaceholder': 'Имя пользователя WebDAV',
+  'settings.backup.config.webdavPassword': 'Пароль',
+  'settings.backup.config.webdavPasswordPlaceholder': 'Введите пароль WebDAV',
+  'settings.backup.config.webdavPasswordKeptPlaceholder': 'Сохранён — оставьте пустым, чтобы сохранить текущий пароль',
+  'settings.backup.config.webdavPasswordHint':
+    'Сохранённый пароль будет использован повторно, поскольку URL и имя пользователя не изменились. Оставьте поле пустым, чтобы сохранить его.',
+  'settings.backup.config.webdavPasswordHintNew':
+    'Пароль не отображается после сохранения. Он хранится локально и отправляется только на сервер WebDAV.',
+  'settings.backup.config.httpWarning':
+    'HTTP передаёт учётные данные и данные открытым текстом. Используйте URL HTTPS, чтобы соединение было зашифровано.',
+  'settings.backup.config.includeCredentials': 'Включать учётные данные в копии',
+  'settings.backup.config.includeCredentialsDescription':
+    'Хосты, группы, сниппеты, прокси, правила подсказок и настройки включаются всегда. Учётные данные — по желанию.',
+  'settings.backup.config.includeCredentialsOnWarning':
+    'Пароли, закрытые ключи и данные прокси-серверов будут зашифрованы и загружены в цель резервного копирования. Любой, кто расшифрует копию, сможет их прочитать — храните цель и ключ восстановления в безопасности.',
+  'settings.backup.config.includeCredentialsOffHint':
+    'Учётные данные не включаются. После восстановления они будут очищены — их придётся ввести или связать заново, а запросы пароля могут появиться снова.',
+  'settings.backup.config.autoBackup': 'Автоматическое резервное копирование',
+  'settings.backup.config.autoBackupDescription':
+    'Запускать резервное копирование по расписанию в фоне, пока приложение открыто.',
+  'settings.backup.config.interval': 'Интервал резервного копирования',
+  'settings.backup.config.intervalUnit': 'мин',
+  'settings.backup.config.saving': 'Сохранение…',
+  'settings.backup.config.save': 'Сохранить настройки',
+  'settings.backup.config.saved': 'Настройки резервного копирования сохранены.',
+  'settings.backup.config.savedAndRecovered':
+    'Настройки сохранены, а существующая резервная копия подключена с помощью ключа восстановления.',
+  'settings.backup.config.saveFailed': 'Не удалось сохранить настройки резервного копирования.',
+  'settings.backup.config.recoverExisting': 'Подключить существующую копию',
+  'settings.backup.config.recoverExistingHint':
+    'Уже есть зашифрованная копия? Введите ключ восстановления, чтобы снова подключить это устройство.',
+  'settings.backup.recovery.title': 'Ключ восстановления резервной копии',
+  'settings.backup.recovery.label': 'Ключ восстановления',
+  'settings.backup.recovery.lostWarning':
+    'Это не пароль разблокировки устройства, и он никогда не загружается вместе с резервной копией. Если локальная запись ключа потеряна, а вы его не сохранили, никто не сможет расшифровать резервную копию — храните его в надёжном месте вне цели резервного копирования.',
+  'settings.backup.recovery.copy': 'Копировать ключ',
+  'settings.backup.recovery.copied': 'Скопировано',
+  'settings.backup.recovery.copyFailed':
+    'Не удалось скопировать автоматически. Выделите ключ и скопируйте его вручную.',
+  'settings.backup.recovery.savedCheckbox': 'Я записал(а) или надёжно сохранил(а) этот ключ восстановления',
+  'settings.backup.recovery.saved': 'Готово',
+  'settings.backup.recover.title': 'Подключить копию с ключом восстановления',
+  'settings.backup.recover.description':
+    'В цели уже есть зашифрованная копия. Введите ключ восстановления этой копии, чтобы подключить устройство и сохранить имеющиеся данные.',
+  'settings.backup.recover.target': 'Цель',
+  'settings.backup.recover.label': 'Ключ восстановления',
+  'settings.backup.recover.placeholder': 'QTRK-XXXX-XXXX-XXXX-… (пример)',
+  'settings.backup.recover.hint':
+    'Пробелы и регистр букв не важны. Ключ хранится только в этом окне и очищается при закрытии.',
+  'settings.backup.recover.submit': 'Разблокировать копию',
+  'settings.backup.recover.submitting': 'Разблокировка…',
+  'settings.backup.recover.empty': 'Введите ключ восстановления существующей копии.',
+  'settings.backup.recover.failed':
+    'Не удалось подключить резервную копию. Проверьте ключ восстановления и цель и повторите попытку.',
+  'settings.backup.snapshots.title': 'Снимки и восстановление',
+  'settings.backup.snapshots.description':
+    'Просматривайте удалённые снимки и локальные снимки отката. Восстановиться можно из обоих; перед каждым восстановлением сохраняется новый локальный снимок отката.',
+  'settings.backup.snapshots.loading': 'Загрузка снимков…',
+  'settings.backup.snapshots.loadFailed': 'Не удалось загрузить список снимков.',
+  'settings.backup.snapshots.remote': 'Удалённые снимки',
+  'settings.backup.snapshots.remoteEmpty':
+    'Удалённых снимков пока нет. Создайте копию сейчас или дождитесь следующей по расписанию.',
+  'settings.backup.snapshots.rollback': 'Локальные снимки отката',
+  'settings.backup.snapshots.rollbackHint':
+    'Перед каждым восстановлением текущее состояние шифруется и сохраняется как локальный снимок отката. После восстановления можно выбрать новый снимок отката, чтобы отменить это восстановление. Эти снимки остаются только на этом устройстве, никуда не загружаются и хранятся в количестве до 5.',
+  'settings.backup.snapshots.rollbackEmpty':
+    'Локальных снимков отката пока нет. Первый будет создан автоматически перед восстановлением.',
+  'settings.backup.snapshots.kind.manual': 'Вручную',
+  'settings.backup.snapshots.kind.scheduled': 'По расписанию',
+  'settings.backup.snapshots.kind.preRestore': 'Перед откатом',
+  'settings.backup.snapshots.kind.unknown': 'Снимок',
+  'settings.backup.snapshots.counts':
+    'Хосты: {hosts} · Группы: {groups} · Учётные данные: {credentials} · Сниппеты: {snippets} · Группы сниппетов: {snippetGroups} · Прокси: {proxies} · Правила подсказок: {promptRules}',
+  'settings.backup.snapshots.includesCredentials': 'Содержит учётные данные',
+  'settings.backup.snapshots.excludesCredentials': 'Без учётных данных',
+  'settings.backup.snapshots.appVersion': 'Приложение {version}',
+  'settings.backup.snapshots.restore': 'Восстановить снимок',
+  'settings.backup.snapshots.restoreTitle': 'Восстановить этот снимок?',
+  'settings.backup.snapshots.restoreDescription': 'Проверьте, что будет заменено на этом устройстве.',
+  'settings.backup.snapshots.restoreWarning':
+    'Восстановление перезапишет все узлы, группы, фрагменты, прокси, правила подсказок и связанные настройки на этом устройстве данным снимком. Перед изменениями приложение автоматически сохранит текущее состояние как зашифрованный локальный снимок отката; он не загружается и позже позволит отменить это восстановление.',
+  'settings.backup.snapshots.restoreWithCredentials':
+    'Этот снимок содержит учётные данные. Пароли, закрытые ключи и данные прокси-серверов тоже будут перезаписаны — убедитесь, что хотите заменить текущие.',
+  'settings.backup.snapshots.restoreNoCredentials':
+    'Этот снимок сохранён без учётных данных. Восстановление очистит текущие учётные данные — их придётся ввести или связать заново.',
+  'settings.backup.snapshots.restoreConfirm': 'Перезаписать и восстановить',
+  'settings.backup.snapshots.restoring': 'Восстановление…',
+  'settings.backup.snapshots.restoreFailed':
+    'Не удалось восстановить. Если в сообщении не сказано иное, текущие данные не изменены.',
+  'settings.backup.snapshots.restored': 'Резервная копия от {time} восстановлена.',
+  'settings.backup.validation.pathRequired': 'Введите путь к папке.',
+  'settings.backup.validation.pathAbsolute':
+    'Используйте абсолютный путь (например, /Users/you/Backup или D:\\Backup).',
+  'settings.backup.validation.urlRequired': 'Введите URL WebDAV.',
+  'settings.backup.validation.urlInvalid':
+    'Введите корректный URL http:// или https:// с узлом, без учётных данных, параметров запроса и фрагмента.',
+  'settings.backup.validation.usernameRequired': 'Введите имя пользователя WebDAV.',
+  'settings.backup.validation.passwordRequired': 'Введите пароль WebDAV.',
+  'settings.backup.validation.passwordRequiredAfterChange':
+    'URL или имя пользователя изменились, поэтому сохранённый пароль нельзя использовать повторно. Введите пароль снова.',
+  'settings.backup.validation.interval':
+    'Интервал резервного копирования должен быть целым числом минут от 1 до 10080.',
+  'settings.backup.error.invalidRecoveryKey':
+    'Ключ восстановления неверен. Проверьте раскладку и опечатки, затем повторите попытку.',
+  'settings.backup.error.keyringMismatch':
+    'Ключ восстановления не соответствует цели резервного копирования или на этом устройстве уже есть другой ключ резервного копирования.',
+  'settings.backup.error.recoveryRequired':
+    'В этой цели уже есть зашифрованная резервная копия. Введите её ключ восстановления, чтобы подключить это устройство.',
+  'settings.backup.error.integrity': 'Проверка целостности резервной копии не пройдена: данные могут быть повреждены.',
+  'settings.backup.error.unsupportedVersion':
+    'Эта резервная копия создана более новой версией и не может быть прочитана здесь.',
+  'settings.backup.error.tooLarge': 'Резервная копия или снимок слишком велики для обработки.',
+  'settings.backup.error.invalidInput':
+    'Проверьте цель резервного копирования и настройки — некоторые значения не принимаются.',
+  'settings.backup.error.notConfigured': 'Резервное копирование ещё не настроено.',
+  'settings.backup.error.recoveryUnavailable':
+    'Ключ восстановления недоступен на этом устройстве. Разблокируйте приложение или подключите резервную копию с помощью ключа восстановления.',
+  'settings.backup.error.snapshotNotFound':
+    'Этот снимок больше не существует в цели. Обновите список и повторите попытку.',
+  'settings.backup.error.busy':
+    'Уже выполняется другая операция резервного копирования. Дождитесь её завершения и повторите попытку.',
+  'settings.backup.error.targetAuth':
+    'Цель резервного копирования отклонила учётные данные. Проверьте имя пользователя и пароль WebDAV или идентификатор и секретный ключ доступа S3.',
+  'settings.backup.error.targetTransport':
+    'Не удалось подключиться к цели резервного копирования. Проверьте путь или сетевое соединение.',
+  'settings.backup.error.targetRejected':
+    'Цель резервного копирования отклонила запрос. Проверьте права доступа и свободное место.',
+  'settings.backup.error.failed': 'Операция резервного копирования не удалась. Проверьте цель и повторите попытку.',
+  'settings.backup.error.dialogUnavailable': 'В этой среде недоступно окно выбора папки. Введите путь вручную.',
+  'settings.backup.error.cancelled': 'Операция отменена.',
+  'settings.backup.error.timeout': 'Время ожидания операции истекло. Повторите попытку.',
+  'settings.backup.error.unknown': 'При обработке резервной копии произошла ошибка. Повторите попытку.',
+  'settings.backup.config.mode': 'Способ резервного копирования',
+  'settings.backup.config.modeVersioned': 'Хранить историю версий',
+  'settings.backup.config.modeVersionedRecommended': 'Рекомендуется',
+  'settings.backup.config.modeVersionedDescription':
+    'Каждое резервное копирование добавляет новый снимок, а старые снимки автоматически удаляются в соответствии с числом хранимых копий.',
+  'settings.backup.config.modeLatest': 'Хранить только последний',
+  'settings.backup.config.modeLatestDescription':
+    'После каждого успешного резервного копирования старые снимки удаляются, остаётся только последний. Подходит, если нужно только актуальное состояние.',
+  'settings.backup.config.modeLatestNote':
+    'Вступит в силу и удалит старые снимки после следующего успешного резервного копирования. В этом режиме число хранимых копий не используется.',
+  'settings.backup.status.modeLabel': 'Способ резервного копирования',
+  'settings.backup.status.modeVersioned': 'Хранить историю версий',
+  'settings.backup.status.modeLatest': 'Хранить только последний',
+  'settings.backup.status.retentionLatest': 'Хранить только последний',
+  'settings.backup.status.recoveryKeyHint':
+    'Ключ восстановления нужен, чтобы расшифровать и принять резервную копию на новом устройстве. Заранее сохраните его в надёжном месте; это не пароль разблокировки устройства, и он не загружается вместе с резервными копиями.',
+  'settings.backup.snapshots.restoredRollback':
+    'Восстановлен локальный снимок отката от {time}. Состояние до восстановления сохранено как новый снимок отката.',
+  'settings.backup.snapshots.localOnly': 'Только на этом устройстве',
+  'settings.backup.snapshots.restoreRollbackTitle': 'Восстановить из локального снимка отката?',
+  'settings.backup.snapshots.restoreRollbackDescription':
+    'Этот снимок отката хранится только на этом устройстве и содержит учётные данные. Перед восстановлением текущее состояние сначала сохраняется как новый локальный снимок отката.',
+  'settings.backup.snapshots.restoreRollbackWarning':
+    'Восстановление заменит все узлы, группы, фрагменты, прокси, правила подсказок и связанные настройки на этом устройстве данным локальным снимком отката. Перед восстановлением приложение сначала сохраняет текущее состояние как новый зашифрованный локальный снимок отката. Если результат не оправдал ожиданий, с помощью этого нового снимка можно отменить восстановление.',
+  'settings.backup.snapshots.restoreRollbackCredentials':
+    'Локальные снимки отката всегда содержат учётные данные и остаются только на этом устройстве, не загружаясь никуда. Восстановление вернёт пароли, закрытые ключи и учётные данные прокси из этого снимка.',
+  'settings.backup.snapshots.restoreRollbackConfirm': 'Восстановить из снимка отката',
+  'settings.backup.recovery.help':
+    'Используйте его на новом устройстве, чтобы подключить и расшифровать резервную копию после смены устройства, переустановки или потери локальных данных. Пока это устройство разблокировано, ключ можно посмотреть в любой момент.',
+  'settings.backup.recovery.warningTitle': 'Надёжно храните ключ восстановления',
+  'settings.backup.config.retention': 'Хранить копий',
+  'settings.backup.config.retentionDescription':
+    'Хранит указанное число последних удалённых снимков и автоматически удаляет самые старые. Значение 0 удаляет все удалённые снимки при сохранении настроек и не сохраняет их в дальнейшем.',
+  'settings.backup.config.retentionUnit': 'снимков',
+  'settings.backup.validation.retention':
+    'Число хранимых копий должно быть целым числом от 0 до 365. Значение 0 удаляет все удалённые снимки.',
+  'settings.backup.status.retentionNone': 'Не хранить удалённые снимки (0)',
+  'settings.backup.status.targetS3': 'S3-совместимое хранилище',
+  'settings.backup.status.nextRetry': 'Следующая автоматическая попытка: {time}',
+  'settings.backup.status.retryNow': 'Повторить сейчас',
+  'settings.backup.status.retryDisabledHint':
+    'Автоматическое резервное копирование выключено. Если его включить, неудачные копии будут повторяться автоматически.',
+  'settings.backup.status.s3HttpWarning':
+    'Этот S3-эндпоинт использует незашифрованный HTTP: учётные данные и резервные копии передаются в открытом виде. Используйте эндпоинт HTTPS.',
+  'settings.backup.config.targetS3': 'S3-совместимое хранилище',
+  'settings.backup.config.targetS3Description':
+    'Загружайте зашифрованные снимки в S3-совместимое объектное хранилище, например собственный MinIO или другой сервис с поддержкой S3.',
+  'settings.backup.config.s3Endpoint': 'S3-эндпоинт',
+  'settings.backup.config.s3EndpointPlaceholder': 'например, https://s3.example.com',
+  'settings.backup.config.s3EndpointHint':
+    'Укажите эндпоинт S3-совместимого сервиса (http/https) без данных пользователя, параметров запроса и фрагментов.',
+  'settings.backup.config.s3Region': 'Регион',
+  'settings.backup.config.s3RegionPlaceholder': 'например, us-east-1',
+  'settings.backup.config.s3Bucket': 'Бакет',
+  'settings.backup.config.s3BucketPlaceholder': 'например, qterm-backups',
+  'settings.backup.config.s3BucketHint':
+    'От 3 до 63 строчных букв, цифр, точек или дефисов; начинается и заканчивается буквой или цифрой; две точки подряд недопустимы.',
+  'settings.backup.config.s3Prefix': 'Префикс объектов (необязательно)',
+  'settings.backup.config.s3PrefixPlaceholder': 'например, backups/qterm',
+  'settings.backup.config.s3PrefixHint':
+    'Резервные копии хранятся под этим префиксом; оставьте пустым для корня бакета. Начальные и конечные слэши удаляются автоматически.',
+  'settings.backup.config.s3AccessKeyId': 'Идентификатор ключа доступа',
+  'settings.backup.config.s3AccessKeyIdPlaceholder': 'Введите идентификатор ключа доступа S3',
+  'settings.backup.config.s3SecretAccessKey': 'Секретный ключ доступа',
+  'settings.backup.config.s3SecretAccessKeyPlaceholder': 'Введите секретный ключ доступа S3',
+  'settings.backup.config.s3SecretAccessKeyKeptPlaceholder':
+    'Сохранено — оставьте пустым, чтобы использовать текущий секрет',
+  'settings.backup.config.s3SecretAccessKeyHint':
+    'Эндпоинт, регион, бакет, префикс и идентификатор ключа доступа не изменились, поэтому будет использован сохранённый секрет. Оставьте поле пустым.',
+  'settings.backup.config.s3SecretAccessKeyHintNew':
+    'Секрет больше не отображается после сохранения. Он хранится только на этом устройстве и отправляется только в S3-хранилище.',
+  'settings.backup.config.s3HttpWarning':
+    'Этот S3-эндпоинт использует незашифрованный HTTP, поэтому учётные данные и резервные копии передаются открытым текстом. По возможности используйте HTTPS.',
+  'settings.backup.config.notifyOnFailure':
+    'Отправлять системное уведомление при сбое автоматического резервного копирования',
+  'settings.backup.config.notifyOnFailureDescription':
+    'Системное уведомление отправляется только при первом сбое серии неудачных автоматических копий; сбои ручного резервного копирования показываются в приложении без уведомления.',
+  'settings.backup.validation.s3EndpointRequired': 'Введите S3-эндпоинт.',
+  'settings.backup.validation.s3EndpointInvalid':
+    'Введите корректный эндпоинт http:// или https:// с именем хоста и без данных пользователя, параметров запроса и фрагментов.',
+  'settings.backup.validation.s3RegionRequired': 'Введите регион S3.',
+  'settings.backup.validation.s3RegionInvalid':
+    'Регион должен состоять из 1–64 букв, цифр или дефисов и начинаться и заканчиваться буквой или цифрой.',
+  'settings.backup.validation.s3BucketRequired': 'Введите имя бакета S3.',
+  'settings.backup.validation.s3BucketInvalid':
+    'Имя бакета должно состоять из 3–63 строчных букв, цифр, точек или дефисов, начинаться и заканчиваться буквой или цифрой и не содержать двух точек подряд.',
+  'settings.backup.validation.s3PrefixInvalid':
+    'Каждый сегмент префикса может содержать только буквы, цифры, точки, подчёркивания или дефисы; не может быть «.» или «..»; общая длина не более 512.',
+  'settings.backup.validation.s3AccessKeyRequired': 'Введите идентификатор ключа доступа S3.',
+  'settings.backup.validation.s3AccessKeyInvalid':
+    'Идентификатор ключа доступа должен быть длиной 1–256 символов и не содержать переводов строки или нулевых символов.',
+  'settings.backup.validation.s3SecretRequired': 'Введите секретный ключ доступа S3.',
+  'settings.backup.validation.s3SecretRequiredAfterChange':
+    'Эндпоинт S3, регион, бакет, префикс или идентификатор ключа доступа изменились, поэтому сохранённый секрет нельзя использовать. Введите его снова.',
+  'settings.backup.validation.s3SecretInvalid':
+    'Секретный ключ доступа должен быть длиной 1–1024 символа и не содержать переводов строки или нулевых символов.',
+  'settings.backup.snapshots.drill': 'Проверка восстановления',
+  'settings.backup.snapshots.drilling': 'Проверка выполняется…',
+  'settings.backup.snapshots.drillHint':
+    'Скачивает и проверяет самый свежий удалённый снимок, не изменяя текущие данные.',
+  'settings.backup.snapshots.drillDisabledHint':
+    'Сначала выполните резервное копирование, затем запускайте проверку восстановления.',
+  'settings.backup.snapshots.drillSuccess':
+    'Проверка восстановления пройдена: резервная копия от {time} ({objects} объектов) проверена, текущие данные не изменены.',
+  'settings.backup.snapshots.drillFailed': 'Проверка восстановления не пройдена. Текущие данные не изменены.',
+  'settings.backup.snapshots.drillNever':
+    'Проверка восстановления только скачивает и проверяет свежую резервную копию и не изменяет текущие данные.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Последняя проверка восстановления пройдена · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Последняя проверка восстановления не пройдена · {time} · {message}',
+  'settings.backup.notifications.failureTitle': 'Сбой автоматического резервного копирования Qterm',
+  'settings.backup.notifications.failureBodyWithRetry':
+    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Повторная попытка запланирована на {time}. Подробности откроются в «Настройки → Резервное копирование и восстановление».',
+  'settings.backup.notifications.failureBodyNoRetry':
+    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Подробности откройте в «Настройки → Резервное копирование и восстановление».',
+  'settings.backup.error.rollbackDetected':
+    'Удалённая резервная копия старше записи на этом устройстве или была очищена — возможен откат или подмена. Операция отклонена. Убедитесь, что никто не изменял цель резервного копирования, и повторите попытку.',
+  'settings.backup.error.notificationUnavailable':
+    'В этой среде системные уведомления недоступны — возможно, они не поддерживаются или нет разрешения.',
+  'settings.backup.error.notificationFailed': 'Не удалось отправить системное уведомление.',
 }

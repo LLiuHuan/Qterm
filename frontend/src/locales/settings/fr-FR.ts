@@ -553,6 +553,12 @@ export const settingsAssetsFr: Record<string, string> = {
   'settings.ai.providerDialogTitle': 'Réglages du fournisseur',
   'settings.ai.providerDialogHint':
     'Nom, préréglage, protocole et point de terminaison. La clé API est stockée uniquement dans le trousseau système.',
+  'settings.ai.contextWindowLabel': 'Fenêtre de contexte (tokens, facultatif)',
+  'settings.ai.contextWindowPlaceholder': 'Estimation auto si vide (environ {window})',
+  'settings.ai.contextWindowHelp':
+    'Sert à estimer le budget de contexte manuel (25 % de la fenêtre, 4K–48K tokens). Indiquez la fenêtre réelle pour les modèles ou passerelles personnalisés.',
+  'settings.ai.contextWindowAutoHint': "Estimation actuelle d'après le nom du modèle : {window}",
+  'settings.ai.contextWindowRange': 'La fenêtre de contexte doit être comprise entre {min} et {max}.',
   'settings.ai.providerName': 'Nom',
   'settings.ai.providerNamePlaceholder': 'ex. : DeepSeek principal',
   'settings.ai.preset': 'Préréglage',
@@ -589,6 +595,19 @@ export const settingsAssetsFr: Record<string, string> = {
   'settings.ai.agent.execution.background': 'Arrière-plan',
   'settings.ai.agent.execution.terminal': 'Terminal',
   'settings.ai.agent.inlineLines': 'Lignes de sortie',
+  'settings.ai.agent.terminalContextLines': 'Lignes de contexte terminal par défaut',
+  'settings.ai.agent.terminalContextLinesHelp':
+    'L’IA de session joint automatiquement les N dernières lignes de sortie du terminal à l’envoi. 0 désactive cette option ; la source peut toujours être retirée depuis le champ de saisie.',
+  'settings.ai.agent.rememberedTools': 'Autorisations d’outils mémorisées',
+  'settings.ai.agent.rememberedToolsHelp':
+    'Outils pour lesquels vous avez choisi de ne plus demander lors des prochaines exécutions. Les effacer réactive la confirmation à chaque exécution. Les commandes et les actions destructrices ne sont jamais mémorisées.',
+  'settings.ai.agent.rememberedToolsNone': 'Aucune',
+  'settings.ai.agent.rememberedToolsClear': 'Effacer la mémoire',
+  'settings.ai.agent.rememberedToolsCleared': 'Autorisations d’outils mémorisées effacées',
+  'settings.ai.agent.rememberedToolsClearFailed': 'Impossible d’effacer les autorisations mémorisées',
+  'settings.ai.agent.rememberedTool.sftpWriteFile': 'Écriture de fichier',
+  'settings.ai.agent.rememberedTool.sftpUploadFile': 'Envoi de fichier',
+  'settings.ai.agent.rememberedTool.sftpDownloadFile': 'Téléchargement de fichier',
   'settings.ai.agent.displayLevelLabel': 'Niveau de détail',
   'settings.ai.agent.displayLevel.concise': 'Concis',
   'settings.ai.agent.displayLevel.standard': 'Standard',
@@ -1255,4 +1274,414 @@ export const settingsBaseFr: Record<string, string> = {
     "Les préférences sont stockées dans les données locales de l'application et ne font pas partie de la base de données des hôtes ; l'aperçu dans le navigateur utilise le cache local.",
   'settings.close': 'Fermer les paramètres',
   'settings.title.suffix': ' paramètres',
+  'settings.ai.mcp.title': 'Serveurs MCP',
+  'settings.ai.mcp.description':
+    'Permet à l’assistant IA d’appeler des outils MCP externes (sous-processus stdio ou Streamable HTTP). Chaque appel d’outil externe demande toujours votre confirmation.',
+  'settings.ai.mcp.hint':
+    'Les configurations des serveurs sont enregistrées dans les préférences locales. Seuls les serveurs enregistrés et activés sont exposés à l’IA ; les commandes, variables d’environnement et en-têtes ne sont jamais envoyés au modèle.',
+  'settings.ai.mcp.add': 'Ajouter un serveur',
+  'settings.ai.mcp.refresh': 'Actualiser',
+  'settings.ai.mcp.loading': 'Chargement des serveurs MCP…',
+  'settings.ai.mcp.emptyTitle': 'Aucun serveur MCP pour l’instant',
+  'settings.ai.mcp.empty':
+    'Ajoutez un serveur MCP pour que l’assistant IA puisse utiliser ses outils (fichiers, bases de données, recherche, etc.).',
+  'settings.ai.mcp.limitReached': 'Vous pouvez ajouter jusqu’à 20 serveurs MCP.',
+  'settings.ai.mcp.createTitle': 'Ajouter un serveur MCP',
+  'settings.ai.mcp.editTitle': 'Modifier le serveur MCP',
+  'settings.ai.mcp.dialogHint':
+    'Après l’enregistrement, vous pouvez l’activer, tester la connexion ou consulter ses outils depuis la liste.',
+  'settings.ai.mcp.name': 'Nom',
+  'settings.ai.mcp.namePlaceholder': 'ex. Système de fichiers',
+  'settings.ai.mcp.transport': 'Transport',
+  'settings.ai.mcp.transportStdio': 'stdio (processus local)',
+  'settings.ai.mcp.transportHttp': 'Streamable HTTP (transport HTTP)',
+  'settings.ai.mcp.command': 'Commande de lancement',
+  'settings.ai.mcp.commandPlaceholder': 'ex. npx ou /usr/local/bin/mcp-server',
+  'settings.ai.mcp.args': 'Arguments de lancement',
+  'settings.ai.mcp.argsHelp': 'Un argument par ligne ; aucun shell n’intervient.',
+  'settings.ai.mcp.argsPlaceholder': 'Un argument par ligne',
+  'settings.ai.mcp.env': 'Variables d’environnement',
+  'settings.ai.mcp.envHelp': 'Transmises uniquement à ce processus MCP ; jamais journalisées ni envoyées au modèle.',
+  'settings.ai.mcp.envKey': 'Variable',
+  'settings.ai.mcp.envValue': 'Valeur',
+  'settings.ai.mcp.addRow': 'Ajouter',
+  'settings.ai.mcp.removeRow': 'Supprimer la ligne',
+  'settings.ai.mcp.url': 'Adresse du serveur',
+  'settings.ai.mcp.urlPlaceholder': 'https://example.com/mcp (exemple)',
+  'settings.ai.mcp.headers': 'En-têtes',
+  'settings.ai.mcp.headersHelp':
+    'Envoyés à chaque requête, utiles pour les jetons d’authentification. Jamais envoyés au modèle.',
+  'settings.ai.mcp.headerKey': 'Nom',
+  'settings.ai.mcp.headerValue': 'Valeur',
+  'settings.ai.mcp.enabled': 'Activé',
+  'settings.ai.mcp.enabledHelp':
+    'Un serveur désactivé conserve sa configuration, mais l’IA ne peut ni voir ni appeler ses outils.',
+  'settings.ai.mcp.disabledBadge': 'Désactivé',
+  'settings.ai.mcp.save': 'Enregistrer',
+  'settings.ai.mcp.saving': 'Enregistrement…',
+  'settings.ai.mcp.cancel': 'Annuler',
+  'settings.ai.mcp.saved': 'Serveur MCP enregistré',
+  'settings.ai.mcp.updated': 'Serveur MCP mis à jour',
+  'settings.ai.mcp.deleted': 'Serveur MCP supprimé',
+  'settings.ai.mcp.deleteConfirm': 'Supprimer ce serveur ?',
+  'settings.ai.mcp.delete': 'Supprimer',
+  'settings.ai.mcp.edit': 'Modifier',
+  'settings.ai.mcp.test': 'Tester la connexion',
+  'settings.ai.mcp.testing': 'Test en cours…',
+  'settings.ai.mcp.testOk': 'Connexion réussie, {count} outils disponibles',
+  'settings.ai.mcp.testFailed': 'Échec du test de connexion',
+  'settings.ai.mcp.discover': 'Voir les outils',
+  'settings.ai.mcp.toolsTitle': 'Outils MCP',
+  'settings.ai.mcp.toolsDescription': '{server} · protocole {protocol}',
+  'settings.ai.mcp.toolsEmpty': 'Ce serveur n’expose aucun outil',
+  'settings.ai.mcp.toolReadOnly': 'Lecture seule',
+  'settings.ai.mcp.toolDestructive': 'Destructif',
+  'settings.ai.mcp.toolNoDescription': 'Aucune description',
+  'settings.ai.mcp.copy': 'Copier',
+  'settings.ai.mcp.copied': 'Copié',
+  'settings.ai.mcp.copyFailed': 'Échec de la copie',
+  'settings.ai.mcp.close': 'Fermer',
+  'settings.ai.mcp.externalTitle': 'Utiliser Qterm depuis des agents externes',
+  'settings.ai.mcp.externalDescription':
+    'Connectez le service MCP de qterm-cli à Claude Code, Codex ou tout agent compatible MCP. Ils ne reçoivent jamais vos mots de passe enregistrés et ne peuvent utiliser que les outils exposés par qterm-cli.',
+  'settings.ai.mcp.externalCommand': 'Commande qterm-cli',
+  'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (lecture-écriture)',
+  'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (lecture seule)',
+  'settings.ai.mcp.externalJSONReadWrite': 'JSON MCP générique (lecture-écriture)',
+  'settings.ai.mcp.externalJSONReadOnly': 'JSON MCP générique (lecture seule)',
+  'settings.ai.mcp.errorLoad': 'Impossible de charger les serveurs MCP',
+  'settings.ai.mcp.errorSave': 'Impossible d’enregistrer le serveur MCP',
+  'settings.ai.mcp.errorDelete': 'Impossible de supprimer le serveur MCP',
+  'settings.ai.mcp.errorDiscover': 'Impossible de lire la liste des outils',
+  'settings.ai.promptLibrary.title': 'Règles et compétences locales',
+  'settings.ai.promptLibrary.description':
+    'Étendez l’IA avec des fichiers Markdown locaux : les règles s’appliquent automatiquement, les compétences se choisissent via `/`.',
+  'settings.ai.promptLibrary.hint':
+    'Les fichiers se trouvent dans le dossier ai/ du répertoire de données. Un dossier absent apparaît vide ; créez vos fichiers puis actualisez. Les règles et compétences restent sur cette machine et ne sont ni envoyées, ni synchronisées, ni sauvegardées.',
+  'settings.ai.promptLibrary.loading': 'Chargement…',
+  'settings.ai.promptLibrary.rules': 'Fichiers de règles',
+  'settings.ai.promptLibrary.rulesCount': '{count} fichiers',
+  'settings.ai.promptLibrary.rulesDescription':
+    'Les fichiers ai/rules/*.md sont ajoutés à l’invite système à chaque exécution de l’IA (questions et Agent). Idéal pour les conventions du projet, le style des réponses et les limites.',
+  'settings.ai.promptLibrary.rulesEmpty':
+    'Aucune règle pour l’instant. Créez un fichier .md dans le dossier ci-dessous, puis actualisez.',
+  'settings.ai.promptLibrary.skillTemplates': 'Modèles de compétences',
+  'settings.ai.promptLibrary.skillsCount': '{count} compétences',
+  'settings.ai.promptLibrary.skillsDescription':
+    'Les fichiers ai/skills/*.md apparaissent dans le groupe Compétences du menu `/`. Le premier titre sert de nom, la première ligne de texte de description ; en sélectionner un remplit tout le fichier dans la zone de saisie.',
+  'settings.ai.promptLibrary.skillsEmpty':
+    'Aucune compétence pour l’instant. Créez un fichier .md dans le dossier ci-dessous, puis actualisez.',
+  'settings.ai.promptLibrary.copyPath': 'Copier le chemin',
+  'settings.ai.promptLibrary.copied': 'Copié',
+  'settings.ai.promptLibrary.copyFailed': 'Échec de la copie',
+  'settings.ai.promptLibrary.refresh': 'Actualiser règles et compétences',
+  'settings.category.backup': 'Sauvegarde et restauration',
+  'settings.category.backup.description': 'Sauvegardes chiffrées de bout en bout, locales ou WebDAV',
+  'settings.backup.cancel': 'Annuler',
+  'settings.backup.loadFailed': 'Impossible de charger les paramètres de sauvegarde.',
+  'settings.backup.loading': 'Chargement des paramètres de sauvegarde…',
+  'settings.backup.retry': 'Réessayer',
+  'settings.backup.status.title': 'État de la sauvegarde',
+  'settings.backup.status.description':
+    'Sauvegarde chiffrée de bout en bout des hôtes, groupes, extraits, proxys, règles d’invite et paramètres. Les identifiants sont facultatifs.',
+  'settings.backup.status.configured': 'Configurée',
+  'settings.backup.status.notConfigured': 'Non configurée',
+  'settings.backup.status.notConfiguredHint':
+    "Aucune destination de sauvegarde pour l'instant. Choisissez ci-dessous un dossier local, WebDAV ou un stockage compatible S3, puis enregistrez.",
+  'settings.backup.status.notConfiguredRunHint': 'Configurez d’abord une destination de sauvegarde.',
+  'settings.backup.status.targetLocal': 'Dossier local',
+  'settings.backup.status.targetWebdav': 'WebDAV',
+  'settings.backup.status.lastSuccess': 'Dernière sauvegarde réussie',
+  'settings.backup.status.lastAttempt': 'Dernière tentative',
+  'settings.backup.status.never': 'Jamais',
+  'settings.backup.status.retentionLabel': 'Politique de conservation',
+  'settings.backup.status.retention': 'Conserver les {keep} derniers instantanés',
+  'settings.backup.status.revealUnavailable':
+    'La clé de récupération ne peut pas être affichée pour le moment. Déverrouillez cet appareil et assurez-vous que l’enregistrement de clé de cette sauvegarde y est toujours conservé. Si l’enregistrement local a disparu, choisissez la même cible de sauvegarde sur un nouvel appareil et saisissez la clé de récupération que vous avez conservée via « Reprendre une sauvegarde existante ».',
+  'settings.backup.status.lastError': 'La dernière sauvegarde a échoué : {message}',
+  'settings.backup.status.consecutiveFailures': '{count} échecs consécutifs',
+  'settings.backup.status.errorCode': 'Code d’erreur : {code}',
+  'settings.backup.status.httpWarning':
+    'Cette URL WebDAV utilise HTTP non chiffré. N’importe qui sur le réseau peut voir les métadonnées et le contenu chiffré de la sauvegarde ; utilisez HTTPS dès que possible.',
+  'settings.backup.status.run': 'Sauvegarder maintenant',
+  'settings.backup.status.running': 'Sauvegarde…',
+  'settings.backup.status.runSuccess': 'Sauvegarde terminée.',
+  'settings.backup.status.runFailed': 'La sauvegarde a échoué. Consultez le détail de l’erreur puis réessayez.',
+  'settings.backup.status.reveal': 'Afficher la clé de récupération',
+  'settings.backup.status.revealing': 'Chargement de la clé…',
+  'settings.backup.status.revealFailed':
+    'Impossible de récupérer la clé de récupération. Vérifiez que cet appareil est déverrouillé.',
+  'settings.backup.config.title': 'Destination et planification',
+  'settings.backup.config.description':
+    'Choisissez la cible, le mode, le nombre de copies à conserver, le contenu à inclure et la planification des sauvegardes automatiques.',
+  'settings.backup.config.target': 'Destination de sauvegarde',
+  'settings.backup.config.targetLocal': 'Dossier local',
+  'settings.backup.config.targetLocalDescription':
+    'Enregistrer les instantanés chiffrés dans un dossier de cet ordinateur ou d’un lecteur monté.',
+  'settings.backup.config.targetWebdav': 'Serveur WebDAV',
+  'settings.backup.config.targetWebdavDescription':
+    'Envoyer les instantanés chiffrés vers un serveur WebDAV, comme votre propre Nextcloud.',
+  'settings.backup.config.localPath': 'Chemin du dossier',
+  'settings.backup.config.localPathPlaceholder': 'par ex. /Users/you/QtermBackup',
+  'settings.backup.config.localPathHint':
+    'L’application stocke les sauvegardes dans le sous-dossier qterm-backup/v1. Indiquez un chemin absolu sur cet ordinateur ou un lecteur monté.',
+  'settings.backup.config.chooseDirectory': 'Choisir un dossier',
+  'settings.backup.config.choosingDirectory': 'Ouverture…',
+  'settings.backup.config.chooseFailed': 'Impossible d’ouvrir le sélecteur de dossier.',
+  'settings.backup.config.webdavUrl': 'URL WebDAV',
+  'settings.backup.config.webdavUrlPlaceholder': 'https://example.com/remote.php/dav/files/vous/',
+  'settings.backup.config.webdavUsername': 'Nom d’utilisateur',
+  'settings.backup.config.webdavUsernamePlaceholder': 'Nom d’utilisateur WebDAV',
+  'settings.backup.config.webdavPassword': 'Mot de passe',
+  'settings.backup.config.webdavPasswordPlaceholder': 'Saisissez le mot de passe WebDAV',
+  'settings.backup.config.webdavPasswordKeptPlaceholder':
+    'Enregistré — laissez vide pour conserver le mot de passe actuel',
+  'settings.backup.config.webdavPasswordHint':
+    'Le mot de passe enregistré sera réutilisé car l’URL et le nom d’utilisateur n’ont pas changé. Laissez vide pour le conserver.',
+  'settings.backup.config.webdavPasswordHintNew':
+    'Le mot de passe n’est plus affiché après l’enregistrement. Il reste sur cet appareil et n’est envoyé qu’au serveur WebDAV.',
+  'settings.backup.config.httpWarning':
+    'HTTP envoie les identifiants et les données en clair. Utilisez une URL HTTPS pour chiffrer la connexion.',
+  'settings.backup.config.includeCredentials': 'Inclure les identifiants dans les sauvegardes',
+  'settings.backup.config.includeCredentialsDescription':
+    'Les hôtes, groupes, extraits, proxys, règles d’invite et paramètres sont toujours inclus. Les identifiants sont facultatifs.',
+  'settings.backup.config.includeCredentialsOnWarning':
+    'Les mots de passe, clés privées et identifiants de proxy seront chiffrés et envoyés vers la destination. Toute personne capable de déchiffrer la sauvegarde peut les lire — gardez la destination et la clé de récupération en sécurité.',
+  'settings.backup.config.includeCredentialsOffHint':
+    'Les identifiants sont exclus. Après une restauration, ils sont effacés et doivent être ressaisis ou reliés de nouveau ; des demandes de mot de passe peuvent réapparaître.',
+  'settings.backup.config.autoBackup': 'Sauvegardes automatiques',
+  'settings.backup.config.autoBackupDescription':
+    'Exécuter une sauvegarde planifiée en arrière-plan tant que l’application est ouverte.',
+  'settings.backup.config.interval': 'Intervalle de sauvegarde',
+  'settings.backup.config.intervalUnit': 'min',
+  'settings.backup.config.saving': 'Enregistrement…',
+  'settings.backup.config.save': 'Enregistrer la configuration',
+  'settings.backup.config.saved': 'Paramètres de sauvegarde enregistrés.',
+  'settings.backup.config.savedAndRecovered':
+    'Paramètres enregistrés et la sauvegarde existante a été reprise avec votre clé de récupération.',
+  'settings.backup.config.saveFailed': 'Impossible d’enregistrer les paramètres de sauvegarde.',
+  'settings.backup.config.recoverExisting': 'Reprendre une sauvegarde existante',
+  'settings.backup.config.recoverExistingHint':
+    'Vous avez déjà une sauvegarde chiffrée ? Saisissez la clé de récupération pour reconnecter cet appareil.',
+  'settings.backup.recovery.title': 'Clé de récupération de la sauvegarde',
+  'settings.backup.recovery.label': 'Clé de récupération',
+  'settings.backup.recovery.lostWarning':
+    'Ce n’est pas votre mot de passe de déverrouillage de l’appareil et il n’est jamais envoyé avec la sauvegarde. Si l’enregistrement de clé local est perdu et que vous ne l’avez pas conservé, personne ne pourra déchiffrer la sauvegarde — conservez-le dans un endroit sûr, hors de la cible de sauvegarde.',
+  'settings.backup.recovery.copy': 'Copier la clé',
+  'settings.backup.recovery.copied': 'Copié',
+  'settings.backup.recovery.copyFailed':
+    'Impossible de copier automatiquement. Sélectionnez la clé et copiez-la manuellement.',
+  'settings.backup.recovery.savedCheckbox': 'J’ai noté ou conservé en lieu sûr cette clé de récupération',
+  'settings.backup.recovery.saved': 'Terminé',
+  'settings.backup.recover.title': 'Reprendre la sauvegarde avec la clé de récupération',
+  'settings.backup.recover.description':
+    'La destination contient déjà une sauvegarde chiffrée. Saisissez la clé de récupération de cette sauvegarde pour connecter cet appareil tout en conservant ses données existantes.',
+  'settings.backup.recover.target': 'Destination',
+  'settings.backup.recover.label': 'Clé de récupération',
+  'settings.backup.recover.placeholder': 'QTRK-XXXX-XXXX-XXXX-… (exemple)',
+  'settings.backup.recover.hint':
+    'Les espaces et la casse sont ignorés. La clé ne reste que dans cette fenêtre et est effacée à sa fermeture.',
+  'settings.backup.recover.submit': 'Déverrouiller la sauvegarde',
+  'settings.backup.recover.submitting': 'Déverrouillage…',
+  'settings.backup.recover.empty': 'Saisissez la clé de récupération de la sauvegarde existante.',
+  'settings.backup.recover.failed':
+    'Impossible de reprendre la sauvegarde. Vérifiez la clé de récupération et la destination, puis réessayez.',
+  'settings.backup.snapshots.title': 'Instantanés et restauration',
+  'settings.backup.snapshots.description':
+    'Consultez les instantanés distants et les instantanés de rollback locaux. Les deux peuvent être restaurés ; un nouvel instantané de rollback local est enregistré avant chaque restauration.',
+  'settings.backup.snapshots.loading': 'Chargement des instantanés…',
+  'settings.backup.snapshots.loadFailed': 'Impossible de charger la liste des instantanés.',
+  'settings.backup.snapshots.remote': 'Instantanés distants',
+  'settings.backup.snapshots.remoteEmpty':
+    'Aucun instantané distant pour l’instant. Lancez une sauvegarde maintenant ou attendez la prochaine planifiée.',
+  'settings.backup.snapshots.rollback': 'Instantanés de retour locaux',
+  'settings.backup.snapshots.rollbackHint':
+    'Avant chaque restauration, l’état actuel est chiffré et enregistré dans un instantané de rollback local. Après une restauration, vous pouvez aussi choisir un instantané plus récent pour l’annuler. Ces instantanés restent sur cet appareil, ne sont jamais envoyés et jusqu’à 5 sont conservés.',
+  'settings.backup.snapshots.rollbackEmpty':
+    'Aucun instantané de retour local pour l’instant. Un sera créé automatiquement avant la première restauration.',
+  'settings.backup.snapshots.kind.manual': 'Manuel',
+  'settings.backup.snapshots.kind.scheduled': 'Planifié',
+  'settings.backup.snapshots.kind.preRestore': 'Avant le rollback',
+  'settings.backup.snapshots.kind.unknown': 'Instantané',
+  'settings.backup.snapshots.counts':
+    '{hosts} hôtes · {groups} groupes · {credentials} identifiants · {snippets} extraits · {snippetGroups} groupes d’extraits · {proxies} proxys · {promptRules} règles d’invite',
+  'settings.backup.snapshots.includesCredentials': 'Contient des identifiants',
+  'settings.backup.snapshots.excludesCredentials': 'Sans identifiants',
+  'settings.backup.snapshots.appVersion': 'Application {version}',
+  'settings.backup.snapshots.restore': 'Restaurer cet instantané',
+  'settings.backup.snapshots.restoreTitle': 'Restaurer cet instantané ?',
+  'settings.backup.snapshots.restoreDescription': 'Vérifiez ce qui sera remplacé sur cet appareil.',
+  'settings.backup.snapshots.restoreWarning':
+    'La restauration remplacera tous les hôtes, groupes, extraits, proxys, règles d’invite et paramètres associés de cet appareil par cet instantané. Avant toute modification, l’application enregistre automatiquement l’état actuel dans un instantané de rollback local chiffré. Celui-ci n’est pas envoyé et pourra servir plus tard à annuler cette restauration.',
+  'settings.backup.snapshots.restoreWithCredentials':
+    'Cet instantané contient des identifiants. Les mots de passe, clés privées et identifiants de proxy sont aussi remplacés — vérifiez que vous souhaitez écraser les actuels.',
+  'settings.backup.snapshots.restoreNoCredentials':
+    'Cet instantané a été enregistré sans identifiants. La restauration efface les identifiants actuels ; il faudra les ressaisir ou les relier de nouveau.',
+  'settings.backup.snapshots.restoreConfirm': 'Écraser et restaurer',
+  'settings.backup.snapshots.restoring': 'Restauration…',
+  'settings.backup.snapshots.restoreFailed':
+    'La restauration a échoué. Les données actuelles n’ont pas été modifiées, sauf indication contraire du message.',
+  'settings.backup.snapshots.restored': 'La sauvegarde de {time} a été restaurée.',
+  'settings.backup.validation.pathRequired': 'Saisissez un chemin de dossier.',
+  'settings.backup.validation.pathAbsolute': 'Utilisez un chemin absolu (par exemple /Users/you/Backup ou D:\\Backup).',
+  'settings.backup.validation.urlRequired': 'Saisissez l’URL WebDAV.',
+  'settings.backup.validation.urlInvalid':
+    'Saisissez une URL http:// ou https:// valide avec un hôte, sans identifiants, paramètres de requête ni fragment.',
+  'settings.backup.validation.usernameRequired': 'Saisissez le nom d’utilisateur WebDAV.',
+  'settings.backup.validation.passwordRequired': 'Saisissez le mot de passe WebDAV.',
+  'settings.backup.validation.passwordRequiredAfterChange':
+    'L’URL ou le nom d’utilisateur a changé : le mot de passe enregistré ne peut pas être réutilisé. Saisissez-le de nouveau.',
+  'settings.backup.validation.interval':
+    'L’intervalle de sauvegarde doit être un nombre entier de minutes compris entre 1 et 10080.',
+  'settings.backup.error.invalidRecoveryKey':
+    'Cette clé de récupération n’est pas valide. Vérifiez les fautes de frappe puis réessayez.',
+  'settings.backup.error.keyringMismatch':
+    'Cette clé de récupération ne correspond pas à la destination, ou cet appareil possède déjà une autre clé de sauvegarde.',
+  'settings.backup.error.recoveryRequired':
+    'Cette destination contient déjà une sauvegarde chiffrée. Saisissez sa clé de récupération pour connecter cet appareil.',
+  'settings.backup.error.integrity':
+    'La vérification d’intégrité de la sauvegarde a échoué ; des données sont peut-être endommagées.',
+  'settings.backup.error.unsupportedVersion':
+    'Cette sauvegarde a été créée par une version plus récente et ne peut pas être lue ici.',
+  'settings.backup.error.tooLarge': 'La sauvegarde ou l’instantané est trop volumineux pour être traité.',
+  'settings.backup.error.invalidInput':
+    'Vérifiez la destination et les paramètres de sauvegarde — certaines valeurs ne sont pas acceptées.',
+  'settings.backup.error.notConfigured': 'La sauvegarde n’est pas encore configurée.',
+  'settings.backup.error.recoveryUnavailable':
+    'La clé de récupération n’est pas disponible sur cet appareil. Déverrouillez l’application ou reprenez la sauvegarde avec votre clé.',
+  'settings.backup.error.snapshotNotFound':
+    'Cet instantané n’existe plus sur la destination. Actualisez la liste puis réessayez.',
+  'settings.backup.error.busy': 'Une autre opération de sauvegarde est déjà en cours. Attendez la fin puis réessayez.',
+  'settings.backup.error.targetAuth':
+    "La destination de sauvegarde a refusé les identifiants. Vérifiez le nom d'utilisateur et le mot de passe WebDAV, ou l'ID de clé d'accès et la clé d'accès secrète S3.",
+  'settings.backup.error.targetTransport':
+    'Impossible d’atteindre la destination de sauvegarde. Vérifiez le chemin ou la connexion réseau.',
+  'settings.backup.error.targetRejected':
+    'La destination a refusé la requête. Vérifiez ses permissions et son espace disponible.',
+  'settings.backup.error.failed': 'L’opération de sauvegarde a échoué. Vérifiez la destination puis réessayez.',
+  'settings.backup.error.dialogUnavailable':
+    'Le sélecteur de dossier n’est pas disponible dans cet environnement. Saisissez le chemin à la main.',
+  'settings.backup.error.cancelled': 'L’opération a été annulée.',
+  'settings.backup.error.timeout': 'L’opération a expiré. Réessayez.',
+  'settings.backup.error.unknown': 'Un problème est survenu lors du traitement de la sauvegarde. Réessayez.',
+  'settings.backup.config.mode': 'Méthode de sauvegarde',
+  'settings.backup.config.modeVersioned': 'Conserver l’historique des versions',
+  'settings.backup.config.modeVersionedRecommended': 'Recommandé',
+  'settings.backup.config.modeVersionedDescription':
+    'Chaque sauvegarde ajoute un nouvel instantané et les plus anciens sont supprimés automatiquement selon le nombre de copies à conserver.',
+  'settings.backup.config.modeLatest': 'Conserver uniquement le dernier',
+  'settings.backup.config.modeLatestDescription':
+    'Après chaque sauvegarde réussie, les anciens instantanés sont supprimés et seul le plus récent est conservé. Adapté aux besoins qui ne portent que sur l’état le plus récent.',
+  'settings.backup.config.modeLatestNote':
+    'Prend effet et supprime les anciens instantanés lors de la prochaine sauvegarde réussie. Le nombre de copies à conserver n’est pas utilisé dans ce mode.',
+  'settings.backup.status.modeLabel': 'Méthode de sauvegarde',
+  'settings.backup.status.modeVersioned': 'Conserver l’historique des versions',
+  'settings.backup.status.modeLatest': 'Conserver uniquement le dernier',
+  'settings.backup.status.retentionLatest': 'Conserver uniquement le dernier',
+  'settings.backup.status.recoveryKeyHint':
+    'La clé de récupération permet de déchiffrer et de reprendre votre sauvegarde sur un nouvel appareil. Conservez-la en sécurité dès maintenant ; ce n’est pas votre mot de passe de déverrouillage et elle n’est jamais envoyée avec les sauvegardes.',
+  'settings.backup.snapshots.restoredRollback':
+    'L’instantané de rollback local de {time} a été restauré. L’état d’avant la restauration a été enregistré dans un nouvel instantané de rollback.',
+  'settings.backup.snapshots.localOnly': 'Sur cet appareil uniquement',
+  'settings.backup.snapshots.restoreRollbackTitle': 'Restaurer à partir d’un instantané de rollback local ?',
+  'settings.backup.snapshots.restoreRollbackDescription':
+    'Cet instantané de rollback est stocké uniquement sur cet appareil et contient des identifiants. Avant la restauration, l’état actuel est d’abord enregistré dans un nouvel instantané de rollback local.',
+  'settings.backup.snapshots.restoreRollbackWarning':
+    'La restauration remplacera tous les hôtes, groupes, extraits, proxys, règles d’invite et paramètres associés de cet appareil par cet instantané de rollback local. Avant la restauration, l’application enregistre d’abord l’état actuel dans un nouvel instantané de rollback local chiffré. Si le résultat ne correspond pas à vos attentes, utilisez ce nouvel instantané pour annuler cette restauration.',
+  'settings.backup.snapshots.restoreRollbackCredentials':
+    'Les instantanés de rollback locaux contiennent toujours des identifiants et restent sur cet appareil sans être envoyés. La restauration rétablira leurs mots de passe, clés privées et identifiants de proxy.',
+  'settings.backup.snapshots.restoreRollbackConfirm': 'Restaurer depuis l’instantané',
+  'settings.backup.recovery.help':
+    'Utilisez-la sur un nouvel appareil pour reprendre et déchiffrer la sauvegarde après un changement d’appareil, une réinstallation ou une perte de données locales. Vous pouvez revenir la consulter à tout moment tant que cet appareil reste déverrouillé.',
+  'settings.backup.recovery.warningTitle': 'Conservez précieusement votre clé de récupération',
+  'settings.backup.config.retention': 'Copies à conserver',
+  'settings.backup.config.retentionDescription':
+    'Conserve les instantanés distants les plus récents et supprime automatiquement les plus anciens. La valeur 0 supprime tous les instantanés distants à l’enregistrement de la configuration et n’en conserve aucun ensuite.',
+  'settings.backup.config.retentionUnit': 'instantanés',
+  'settings.backup.validation.retention':
+    'Le nombre de copies à conserver doit être un entier compris entre 0 et 365. La valeur 0 supprime tous les instantanés distants.',
+  'settings.backup.status.retentionNone': 'Ne conserver aucun instantané distant (0)',
+  'settings.backup.status.targetS3': 'Stockage compatible S3',
+  'settings.backup.status.nextRetry': 'Nouvelle tentative automatique : {time}',
+  'settings.backup.status.retryNow': 'Réessayer maintenant',
+  'settings.backup.status.retryDisabledHint':
+    "La sauvegarde automatique est désactivée. Si vous l'activez, les sauvegardes échouées seront réessayées automatiquement.",
+  'settings.backup.status.s3HttpWarning':
+    'Ce point de terminaison S3 utilise HTTP non chiffré : les identifiants et les données de sauvegarde circulent en clair. Utilisez une adresse HTTPS.',
+  'settings.backup.config.targetS3': 'Stockage compatible S3',
+  'settings.backup.config.targetS3Description':
+    'Envoyez les instantanés chiffrés vers un stockage objet compatible S3, comme un MinIO auto-hébergé ou un autre service compatible S3.',
+  'settings.backup.config.s3Endpoint': 'Point de terminaison S3',
+  'settings.backup.config.s3EndpointPlaceholder': 'par ex. https://s3.example.com',
+  'settings.backup.config.s3EndpointHint':
+    "Saisissez le point de terminaison du service compatible S3 (http/https), sans informations d'utilisateur, paramètres de requête ni fragment.",
+  'settings.backup.config.s3Region': 'Région',
+  'settings.backup.config.s3RegionPlaceholder': 'par ex. us-east-1',
+  'settings.backup.config.s3Bucket': 'Compartiment (bucket)',
+  'settings.backup.config.s3BucketPlaceholder': 'par ex. qterm-backups',
+  'settings.backup.config.s3BucketHint':
+    'De 3 à 63 lettres minuscules, chiffres, points ou tirets ; doit commencer et finir par une lettre ou un chiffre et ne pas contenir deux points consécutifs.',
+  'settings.backup.config.s3Prefix': "Préfixe d'objet (facultatif)",
+  'settings.backup.config.s3PrefixPlaceholder': 'par ex. backups/qterm',
+  'settings.backup.config.s3PrefixHint':
+    'Les sauvegardes sont stockées sous ce préfixe ; laissez vide pour la racine du compartiment. Les barres obliques de début et de fin sont supprimées automatiquement.',
+  'settings.backup.config.s3AccessKeyId': "ID de clé d'accès",
+  'settings.backup.config.s3AccessKeyIdPlaceholder': "Saisissez l'ID de clé d'accès S3",
+  'settings.backup.config.s3SecretAccessKey': "Clé d'accès secrète",
+  'settings.backup.config.s3SecretAccessKeyPlaceholder': "Saisissez la clé d'accès secrète S3",
+  'settings.backup.config.s3SecretAccessKeyKeptPlaceholder':
+    'Enregistré — laissez vide pour conserver le secret actuel',
+  'settings.backup.config.s3SecretAccessKeyHint':
+    "Le point de terminaison, la région, le compartiment, le préfixe et l'ID de clé d'accès sont inchangés : le secret enregistré sera réutilisé. Laissez vide pour le conserver.",
+  'settings.backup.config.s3SecretAccessKeyHintNew':
+    "Le secret n'est plus affiché après l'enregistrement. Il est stocké uniquement sur cet appareil et envoyé uniquement au stockage S3.",
+  'settings.backup.config.s3HttpWarning':
+    'Ce point de terminaison S3 utilise HTTP non chiffré : les identifiants et les données de sauvegarde circulent en clair. Utilisez HTTPS dès que possible.',
+  'settings.backup.config.notifyOnFailure':
+    "Envoyer une notification système en cas d'échec de la sauvegarde automatique",
+  'settings.backup.config.notifyOnFailureDescription':
+    "Une notification système n'est envoyée qu'au premier échec d'une série d'échecs de sauvegarde automatique ; les échecs de sauvegarde manuelle s'affichent dans l'application sans notification.",
+  'settings.backup.validation.s3EndpointRequired': 'Saisissez le point de terminaison S3.',
+  'settings.backup.validation.s3EndpointInvalid':
+    "Saisissez un point de terminaison http:// ou https:// valide avec un nom d'hôte, sans informations d'utilisateur, paramètres de requête ni fragment.",
+  'settings.backup.validation.s3RegionRequired': 'Saisissez la région S3.',
+  'settings.backup.validation.s3RegionInvalid':
+    'La région doit comporter de 1 à 64 lettres, chiffres ou tirets, et commencer et finir par une lettre ou un chiffre.',
+  'settings.backup.validation.s3BucketRequired': 'Saisissez le nom du compartiment S3.',
+  'settings.backup.validation.s3BucketInvalid':
+    'Le compartiment doit comporter de 3 à 63 lettres minuscules, chiffres, points ou tirets, commencer et finir par une lettre ou un chiffre, sans points consécutifs.',
+  'settings.backup.validation.s3PrefixInvalid':
+    'Chaque segment du préfixe ne peut contenir que des lettres, chiffres, points, tirets bas ou tirets, ne peut être « . » ou « .. », et la longueur totale ne doit pas dépasser 512.',
+  'settings.backup.validation.s3AccessKeyRequired': "Saisissez l'ID de clé d'accès S3.",
+  'settings.backup.validation.s3AccessKeyInvalid':
+    "L'ID de clé d'accès doit comporter de 1 à 256 caractères et ne contenir ni retour à la ligne ni caractère nul.",
+  'settings.backup.validation.s3SecretRequired': "Saisissez la clé d'accès secrète S3.",
+  'settings.backup.validation.s3SecretRequiredAfterChange':
+    "Le point de terminaison S3, la région, le compartiment, le préfixe ou l'ID de clé d'accès a changé : le secret enregistré ne peut pas être réutilisé. Saisissez-le à nouveau.",
+  'settings.backup.validation.s3SecretInvalid':
+    "La clé d'accès secrète doit comporter de 1 à 1024 caractères et ne contenir ni retour à la ligne ni caractère nul.",
+  'settings.backup.snapshots.drill': 'Test de restauration',
+  'settings.backup.snapshots.drilling': 'Test en cours…',
+  'settings.backup.snapshots.drillHint':
+    "Télécharge et vérifie l'instantané distant le plus récent sans modifier les données actuelles.",
+  'settings.backup.snapshots.drillDisabledHint':
+    "Effectuez d'abord une sauvegarde avant de lancer un test de restauration.",
+  'settings.backup.snapshots.drillSuccess':
+    'Test de restauration réussi : la sauvegarde du {time} ({objects} objets) a été vérifiée, sans modifier les données actuelles.',
+  'settings.backup.snapshots.drillFailed':
+    "Le test de restauration a échoué. Les données actuelles n'ont pas été modifiées.",
+  'settings.backup.snapshots.drillNever':
+    'Un test de restauration se contente de télécharger et vérifier la sauvegarde la plus récente, sans jamais modifier les données actuelles.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Dernier test de restauration réussi · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Dernier test de restauration échoué · {time} · {message}',
+  'settings.backup.notifications.failureTitle': 'Échec de la sauvegarde automatique Qterm',
+  'settings.backup.notifications.failureBodyWithRetry':
+    'La sauvegarde automatique a échoué {failures} fois de suite. Une nouvelle tentative aura lieu à {time}. Ouvrez Réglages → Sauvegarde et restauration pour plus de détails.',
+  'settings.backup.notifications.failureBodyNoRetry':
+    'La sauvegarde automatique a échoué {failures} fois de suite. Ouvrez Réglages → Sauvegarde et restauration pour plus de détails.',
+  'settings.backup.error.rollbackDetected':
+    "La sauvegarde distante est plus ancienne que l'enregistrement de cet appareil ou a été vidée : un retour arrière ou un remplacement est possible. L'opération a été refusée. Vérifiez que personne n'a modifié la destination, puis réessayez.",
+  'settings.backup.error.notificationUnavailable':
+    'Les notifications système ne sont pas disponibles dans cet environnement, peut-être non prises en charge ou sans autorisation.',
+  'settings.backup.error.notificationFailed': "Échec de l'envoi de la notification système.",
 }

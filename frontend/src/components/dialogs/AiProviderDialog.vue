@@ -23,6 +23,13 @@ import {
 } from '../../services/aiProviders'
 import { ProviderType } from '../../../bindings/changeme/internal/ai/models'
 import { presetLogo } from '../../features/ai/providerLogos'
+import {
+  AI_CONTEXT_DEFAULT_WINDOW_TOKENS,
+  AI_CONTEXT_MAX_WINDOW_TOKENS,
+  AI_CONTEXT_MIN_WINDOW_TOKENS,
+  formatContextTokens,
+  inferContextWindowTokens,
+} from '../../services/aiContextSources'
 
 const props = defineProps<{ open: boolean; provider: AIProvider | null }>()
 const emit = defineEmits<{ close: []; saved: [provider: AIProvider] }>()
@@ -35,6 +42,8 @@ const keyConfigured = ref(false)
 const busy = ref(false)
 const refreshing = ref(false)
 const error = ref('')
+
+const contextWindowInput = ref('')
 
 const testReply = ref('')
 const testError = ref('')
@@ -95,6 +104,7 @@ watch(
         }
       : createProviderFromPreset(AI_PROVIDER_PRESETS[0]!)
     apiKey.value = ''
+    contextWindowInput.value = editing?.contextWindowTokens ? String(editing.contextWindowTokens) : ''
     error.value = ''
     busy.value = false
     keyConfigured.value = false
@@ -220,11 +230,26 @@ async function testConnection(): Promise<void> {
   }
 }
 
+const inferredContextWindow = computed(() => inferContextWindowTokens(draft.value.model))
+
 async function save(): Promise<void> {
   if (busy.value || testing.value || refreshing.value) return
   if (!draft.value.name.trim() || !draft.value.baseUrl.trim() || !draft.value.model) {
     error.value = t('settings.ai.requiredFields')
     return
+  }
+  const rawWindow = contextWindowInput.value.trim()
+  let contextWindowTokens: number | undefined
+  if (rawWindow) {
+    const parsed = Number(rawWindow)
+    if (!Number.isFinite(parsed) || parsed < AI_CONTEXT_MIN_WINDOW_TOKENS || parsed > AI_CONTEXT_MAX_WINDOW_TOKENS) {
+      error.value = t('settings.ai.contextWindowRange', {
+        min: formatContextTokens(AI_CONTEXT_MIN_WINDOW_TOKENS),
+        max: formatContextTokens(AI_CONTEXT_MAX_WINDOW_TOKENS),
+      })
+      return
+    }
+    contextWindowTokens = Math.round(parsed)
   }
   const version = dialogVersion
   const saved: AIProvider = {
@@ -232,6 +257,8 @@ async function save(): Promise<void> {
     name: draft.value.name.trim(),
     baseUrl: draft.value.baseUrl.trim(),
     models: [...draft.value.models],
+
+    contextWindowTokens,
   }
   const key = apiKey.value.trim()
   busy.value = true
@@ -255,7 +282,12 @@ async function save(): Promise<void> {
 
 <template>
   <QtermDialog :open="props.open" @update:open="(open) => !open && close()">
-    <QtermDialogContent v-if="props.open" data-ai-provider-dialog class="max-w-[560px]">
+    <QtermDialogContent
+      v-if="props.open"
+      data-ai-provider-dialog
+      size="2xl"
+      :style="{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'min(760px, calc(100vw - 32px))' }"
+    >
       <QtermDialogHeader
         :title="props.provider ? t('settings.ai.editProvider') : t('settings.ai.addProvider')"
         :description="t('settings.ai.providerDialogHint')"
@@ -283,7 +315,7 @@ async function save(): Promise<void> {
             </label>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] gap-3" data-ai-provider-type-model-row>
             <label class="flex flex-col gap-1 text-xs text-qt-muted">
               {{ t('settings.ai.providerTypeLabel') }}
               <QtermCombobox
@@ -300,6 +332,8 @@ async function save(): Promise<void> {
                 :options="selectableModels.map((model) => ({ value: model, label: model }))"
                 :placeholder="t('settings.ai.modelPlaceholder')"
                 v-bind="{ ariaLabel: t('settings.ai.currentModel') }"
+                menu-width="auto"
+                menu-class="w-auto! min-w-[var(--reka-combobox-trigger-width)] max-w-[min(32rem,calc(100vw-2rem))]"
                 @update:model-value="draft = { ...draft, model: String($event) }"
               />
             </label>
@@ -313,6 +347,29 @@ async function save(): Promise<void> {
               spellcheck="false"
             />
             <span class="text-[11px] text-qt-muted">{{ t('settings.ai.baseUrlHelp') }}</span>
+          </label>
+          <label class="flex flex-col gap-1 text-xs text-qt-muted">
+            {{ t('settings.ai.contextWindowLabel') }}
+            <QtermInput
+              :model-value="contextWindowInput"
+              :placeholder="
+                t('settings.ai.contextWindowPlaceholder', {
+                  window: formatContextTokens(AI_CONTEXT_DEFAULT_WINDOW_TOKENS),
+                })
+              "
+              inputmode="numeric"
+              autocomplete="off"
+              data-ai-provider-context-window
+              @update:model-value="(value) => (contextWindowInput = String(value))"
+            />
+            <span class="text-[11px] leading-4 text-qt-muted">{{ t('settings.ai.contextWindowHelp') }}</span>
+            <span class="text-[11px] leading-4 text-qt-muted" data-ai-provider-context-window-hint>
+              {{
+                t('settings.ai.contextWindowAutoHint', {
+                  window: formatContextTokens(inferredContextWindow),
+                })
+              }}
+            </span>
           </label>
           <label class="flex flex-col gap-1 text-xs text-qt-muted">
             {{ t('settings.ai.apiKeyLabel') }}
@@ -354,6 +411,7 @@ async function save(): Promise<void> {
                   spellcheck="false"
                   :placeholder="t('settings.ai.modelPlaceholder')"
                   :aria-label="t('settings.ai.modelName')"
+                  :title="model || undefined"
                   @update:model-value="(value) => updateModelRow(index, String(value))"
                 />
                 <QtermButton
@@ -378,8 +436,8 @@ async function save(): Promise<void> {
           >
             {{ t('settings.ai.testReply', { reply: testReply }) }}
           </p>
-          <QtermFormMessage v-if="testError" :message="testError" tone="error" />
-          <QtermFormMessage v-if="error" :message="error" tone="error" />
+          <QtermFormMessage v-if="testError" variant="error">{{ testError }}</QtermFormMessage>
+          <QtermFormMessage v-if="error" variant="error">{{ error }}</QtermFormMessage>
         </fieldset>
       </form>
       <QtermDialogFooter>

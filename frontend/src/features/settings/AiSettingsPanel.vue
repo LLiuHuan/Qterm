@@ -18,6 +18,8 @@ import { toast } from '../../services/toast'
 import { aiErrorMessage, clearProviderKey, providerKeyConfigured } from '../../services/ai'
 import { readApprovalMode, writeApprovalMode, type AIApprovalMode } from '../../services/aiApproval'
 import {
+  clearRememberedAgentTools,
+  getRememberedAgentTools,
   readAgentSettings,
   writeAgentSettings,
   type AgentDisplayLevel,
@@ -38,6 +40,8 @@ import {
 } from '../../services/aiProviders'
 import AiProviderDialog from '../../components/dialogs/AiProviderDialog.vue'
 import AiCommandRules from './AiCommandRules.vue'
+import AiMcpSettings from './AiMcpSettings.vue'
+import AiPromptLibrarySettings from './AiPromptLibrarySettings.vue'
 import AiContextSettings from './AiContextSettings.vue'
 import { providerLogo } from '../ai/providerLogos'
 
@@ -51,6 +55,14 @@ const editorOpen = ref(false)
 const editing = ref<AIProvider | null>(null)
 const error = ref('')
 const agentSettings = ref<AgentSettings>(readAgentSettings())
+
+const rememberedTools = ref<string[]>([])
+const rememberedToolsBusy = ref(false)
+const REMEMBERED_TOOL_LABEL_KEYS: Record<string, string> = {
+  sftp_write_file: 'settings.ai.agent.rememberedTool.sftpWriteFile',
+  sftp_upload_file: 'settings.ai.agent.rememberedTool.sftpUploadFile',
+  sftp_download_file: 'settings.ai.agent.rememberedTool.sftpDownloadFile',
+}
 const displayLevels: AgentDisplayLevel[] = ['concise', 'standard', 'detailed']
 const displayLevelOptions = computed(() =>
   displayLevels.map((level) => ({ value: level, label: t(`settings.ai.agent.displayLevel.${level}`) })),
@@ -79,6 +91,34 @@ function setExecutionChannel(value: string): void {
 function saveAgentSettings(patch: Partial<AgentSettings>): void {
   agentSettings.value = { ...agentSettings.value, ...patch }
   writeAgentSettings(agentSettings.value)
+}
+
+function rememberedToolLabel(tool: string): string {
+  const key = REMEMBERED_TOOL_LABEL_KEYS[tool]
+  return key ? t(key) : tool
+}
+
+async function refreshRememberedTools(): Promise<void> {
+  try {
+    rememberedTools.value = await getRememberedAgentTools()
+  } catch {
+    rememberedTools.value = []
+  }
+}
+
+async function forgetRememberedTools(): Promise<void> {
+  if (rememberedToolsBusy.value) return
+  rememberedToolsBusy.value = true
+  try {
+    await clearRememberedAgentTools()
+    rememberedTools.value = []
+    toast.success(t('settings.ai.agent.rememberedToolsCleared'))
+  } catch (cause) {
+    toast.error(aiErrorMessage(cause, t('settings.ai.agent.rememberedToolsClearFailed')))
+    void refreshRememberedTools()
+  } finally {
+    rememberedToolsBusy.value = false
+  }
 }
 
 function setApprovalMode(value: string | number): void {
@@ -122,6 +162,7 @@ onMounted(() => {
   activeID.value = readActiveProviderID()
   void refreshKeys()
   void refreshWebFetch()
+  void refreshRememberedTools()
 })
 
 async function refreshWebFetch(): Promise<void> {
@@ -264,7 +305,14 @@ function providerLabel(provider: AIProvider): string {
                 >{{ t('settings.ai.keyMissing') }}</span
               >
             </span>
-            <span class="truncate font-mono text-xs text-qt-muted">
+            <span
+              class="truncate font-mono text-xs text-qt-muted"
+              :title="
+                [provider.baseUrl, provider.model, t('settings.ai.modelCount', { count: provider.models.length })]
+                  .filter(Boolean)
+                  .join(' · ')
+              "
+            >
               {{ provider.baseUrl }}
               <template v-if="provider.model"> · {{ provider.model }}</template>
               · {{ t('settings.ai.modelCount', { count: provider.models.length }) }}
@@ -324,6 +372,10 @@ function providerLabel(provider: AIProvider): string {
     <AiContextSettings />
 
     <AiCommandRules class="mt-2" />
+
+    <AiMcpSettings />
+
+    <AiPromptLibrarySettings />
 
     <QtermSettingsSectionHeader
       class="settings-subsection-header mt-2"
@@ -428,6 +480,25 @@ function providerLabel(provider: AIProvider): string {
           @update:model-value="(value) => value !== undefined && saveAgentSettings({ inlineLines: value })"
         />
       </QtermSettingsRow>
+      <QtermSettingsRow
+        as="label"
+        for-id="settings-ai-agent-terminal-context-lines"
+        class="settings-switch-row c-p"
+        :label="t('settings.ai.agent.terminalContextLines')"
+        :description="t('settings.ai.agent.terminalContextLinesHelp')"
+      >
+        <QtermNumberField
+          id="settings-ai-agent-terminal-context-lines"
+          class="w-24 shrink-0"
+          :model-value="agentSettings.terminalContextLines"
+          :min="0"
+          :max="500"
+          :step="10"
+          :aria-label="t('settings.ai.agent.terminalContextLines')"
+          data-ai-agent-terminal-context-lines
+          @update:model-value="(value) => value !== undefined && saveAgentSettings({ terminalContextLines: value })"
+        />
+      </QtermSettingsRow>
       <QtermSettingsRow :label="t('settings.ai.agent.executionChannel')">
         <SegmentedTabs
           :model-value="agentSettings.executionChannel"
@@ -436,6 +507,35 @@ function providerLabel(provider: AIProvider): string {
           data-ai-agent-channel
           @update:model-value="setExecutionChannel"
         />
+      </QtermSettingsRow>
+      <QtermSettingsRow
+        :label="t('settings.ai.agent.rememberedTools')"
+        :description="t('settings.ai.agent.rememberedToolsHelp')"
+      >
+        <div class="flex min-w-0 items-center justify-end gap-2" data-ai-agent-remembered-tools>
+          <span
+            v-if="rememberedTools.length"
+            class="min-w-0 truncate text-xs text-qt-muted"
+            :title="rememberedTools.map(rememberedToolLabel).join(', ')"
+            data-ai-agent-remembered-list
+          >
+            {{ rememberedTools.map(rememberedToolLabel).join('、') }}
+          </span>
+          <span v-else class="text-xs text-qt-muted" data-ai-agent-remembered-none>
+            {{ t('settings.ai.agent.rememberedToolsNone') }}
+          </span>
+          <QtermButton
+            v-if="rememberedTools.length"
+            variant="outline"
+            size="sm"
+            class="shrink-0 text-xs"
+            data-ai-agent-remembered-clear
+            :disabled="rememberedToolsBusy"
+            @click="forgetRememberedTools"
+          >
+            {{ t('settings.ai.agent.rememberedToolsClear') }}
+          </QtermButton>
+        </div>
       </QtermSettingsRow>
     </div>
 

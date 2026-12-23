@@ -1,15 +1,23 @@
-import { ApprovalMode, ProviderType, RunState, StepKind, StepState } from '../../bindings/changeme/internal/ai/models'
+import {
+  AgentPlanStatus,
+  ApprovalMode,
+  ProviderType,
+  RunState,
+  StepKind,
+  StepState,
+} from '../../bindings/changeme/internal/ai/models'
 import type {
   AgentAuditEntry,
   AgentEvent,
+  AgentPlanItem,
   AgentRun,
   AgentSnapshot,
   AgentStep,
 } from '../../bindings/changeme/internal/ai/models'
 import { hasWailsRuntime } from './runtime'
 
-export { ApprovalMode, ProviderType, RunState, StepKind, StepState }
-export type { AgentAuditEntry, AgentEvent, AgentRun, AgentSnapshot, AgentStep }
+export { AgentPlanStatus, ApprovalMode, ProviderType, RunState, StepKind, StepState }
+export type { AgentAuditEntry, AgentEvent, AgentPlanItem, AgentRun, AgentSnapshot, AgentStep }
 
 export interface AgentSettings {
   maxSteps: number
@@ -23,6 +31,8 @@ export interface AgentSettings {
   executionChannel: 'background' | 'terminal'
 
   displayLevel: AgentDisplayLevel
+
+  terminalContextLines: number
 }
 
 export type AgentDisplayLevel = 'concise' | 'standard' | 'detailed'
@@ -42,6 +52,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   executionChannel: 'background',
 
   displayLevel: 'detailed',
+
+  terminalContextLines: 80,
 }
 
 function clamp(value: unknown, minimum: number, maximum: number, fallback: number): number {
@@ -60,6 +72,7 @@ export function readAgentSettings(): AgentSettings {
       inlineLines: clamp(parsed.inlineLines, 1, 200, DEFAULT_AGENT_SETTINGS.inlineLines),
       executionChannel: parsed.executionChannel === 'terminal' ? 'terminal' : 'background',
       displayLevel: normalizeDisplayLevel(parsed.displayLevel),
+      terminalContextLines: clamp(parsed.terminalContextLines, 0, 500, DEFAULT_AGENT_SETTINGS.terminalContextLines),
     }
   } catch {}
   return { ...DEFAULT_AGENT_SETTINGS }
@@ -73,6 +86,7 @@ export function writeAgentSettings(settings: AgentSettings): void {
     inlineLines: clamp(settings.inlineLines, 1, 200, DEFAULT_AGENT_SETTINGS.inlineLines),
     executionChannel: settings.executionChannel === 'terminal' ? 'terminal' : 'background',
     displayLevel: normalizeDisplayLevel(settings.displayLevel),
+    terminalContextLines: clamp(settings.terminalContextLines, 0, 500, DEFAULT_AGENT_SETTINGS.terminalContextLines),
   }
   try {
     window.localStorage.setItem(AGENT_SETTINGS_KEY, JSON.stringify(next))
@@ -99,7 +113,9 @@ export interface StartAgentInput {
   executionChannel?: 'background' | 'terminal'
 
   contextText?: string
-  history?: Array<{ role: string; content: string }>
+  history?: Array<{ role: string; content: string; images?: string[] }>
+
+  images?: string[]
 }
 
 export async function startAgentRun(input: StartAgentInput): Promise<AgentSnapshot> {
@@ -123,7 +139,9 @@ export async function startAgentRun(input: StartAgentInput): Promise<AgentSnapsh
     History: (input.history ?? []).map((message) => ({
       role: message.role,
       content: message.content,
+      ...(message.images?.length ? { images: message.images } : {}),
     })),
+    Images: input.images ?? [],
   })) as AgentSnapshot
 }
 
@@ -180,6 +198,18 @@ export async function releaseAgentRun(runId: string): Promise<void> {
   }
   const { AIAgentRelease } = await import('../../bindings/changeme/internal/app/service')
   await AIAgentRelease(runId)
+}
+
+export async function getRememberedAgentTools(): Promise<string[]> {
+  if (!hasWailsRuntime()) return []
+  const { AIAgentApprovedTools } = await import('../../bindings/changeme/internal/app/service')
+  return ((await AIAgentApprovedTools()) ?? []) as string[]
+}
+
+export async function clearRememberedAgentTools(): Promise<void> {
+  if (!hasWailsRuntime()) return
+  const { AIAgentForgetApprovedTools } = await import('../../bindings/changeme/internal/app/service')
+  await AIAgentForgetApprovedTools()
 }
 
 class MemoryAgent {

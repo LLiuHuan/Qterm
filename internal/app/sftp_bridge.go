@@ -138,6 +138,10 @@ func (d *appFileDialogs) ChooseLocalDirectory() (string, error) {
 	return d.manager.OpenFile().SetTitle("打开本地目录").SetButtonText("打开").CanChooseDirectories(true).CanChooseFiles(false).PromptForSingleSelection()
 }
 
+func (d *appFileDialogs) ChooseBackupDirectory() (string, error) {
+	return d.manager.OpenFile().SetTitle("选择备份目录").SetButtonText("选择").CanChooseDirectories(true).CanChooseFiles(false).PromptForSingleSelection()
+}
+
 func (d *appFileDialogs) OpenPath(path string) error {
 	if d == nil || d.environment == nil {
 		return errors.New("environment manager is not ready")

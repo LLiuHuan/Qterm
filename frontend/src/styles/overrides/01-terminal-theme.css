@@ -483,3 +483,67 @@
   font-family: var(--qt-font-mono);
   white-space: nowrap;
 }
+
+.qterm-shell.has-page-background [data-ai-composer-control] .ai-composer-group {
+  background-color: var(--qt-background-control) !important;
+}
+
+.qterm-shell.has-page-background [data-ai-attach-menu-panel] {
+  background-color: var(--qt-background-control) !important;
+  border-color: var(--qt-background-border) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+
+.qterm-shell.has-page-background [data-ai-attach-menu-panel] [role='menuitem']:hover {
+  background-color: var(--qt-background-hover) !important;
+}
+
+.qterm-shell.has-page-background [data-ai-attach-menu-panel],
+.qterm-dialog.has-page-background [data-ai-attach-menu-panel] {
+  background-color: var(--qt-background-control) !important;
+  border-color: var(--qt-background-border) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+
+.qterm-shell.has-page-background [data-ai-attach-menu-panel] [role='menuitem']:hover,
+.qterm-dialog.has-page-background [data-ai-attach-menu-panel] [role='menuitem']:hover {
+  background-color: var(--qt-background-hover) !important;
+}
+
+.qterm-shell.has-page-background [data-ai-conversation-search],
+.qterm-dialog.has-page-background [data-ai-conversation-search] {
+  background-color: var(--qt-background-control) !important;
+  border-color: var(--qt-background-border) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+
+:is(.qterm-shell, .qterm-dialog) .icon-button[data-ai-chat-search].is-active:not(:disabled) {
+  background-color: var(--qt-active) !important;
+  color: var(--qt-text) !important;
+  box-shadow: inset 0 0 0 1px var(--qt-border);
+}
+
+:is(.qterm-shell, .qterm-dialog).has-page-background .icon-button[data-ai-chat-search].is-active:not(:disabled) {
+  background-color: var(--qt-background-selected) !important;
+  color: var(--qt-text) !important;
+  box-shadow: inset 0 0 0 1px var(--qt-background-border);
+}
+
+[data-ai-toolbar].ai-tabs {
+  position: relative;
+}
+
+[data-ai-toolbar].ai-tabs::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--qt-border);
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+  pointer-events: none;
+}

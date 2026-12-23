@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	maxImageCount = 4
+	maxImageCount = 10
 
 	maxImageBytes = 4 << 20
 )
@@ -103,6 +103,40 @@ func messageImages(message Message) ([]ImageInput, error) {
 		images = append(images, image)
 	}
 	return images, nil
+}
+
+func validateAgentImages(history []AgentMessage, promptImages []string) error {
+	check := func(raw string) error {
+		_, err := messageImages(Message{Role: "user", Images: []string{raw}})
+		return err
+	}
+	if len(promptImages) > maxImageCount {
+		return imageInvalid(fmt.Sprintf("at most %d images per request", maxImageCount))
+	}
+	for _, raw := range promptImages {
+		if err := check(raw); err != nil {
+			return err
+		}
+	}
+	total := len(promptImages)
+	for _, message := range history {
+		if len(message.Images) == 0 {
+			continue
+		}
+		if message.Role != "user" {
+			return imageInvalid("images are only allowed on user messages")
+		}
+		if total+len(message.Images) > maxImageCount {
+			return imageInvalid(fmt.Sprintf("at most %d images per request", maxImageCount))
+		}
+		for _, raw := range message.Images {
+			if err := check(raw); err != nil {
+				return err
+			}
+		}
+		total += len(message.Images)
+	}
+	return nil
 }
 
 func openAIChatMessages(messages []Message) ([]map[string]any, error) {

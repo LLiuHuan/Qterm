@@ -30,7 +30,10 @@ const { t } = useI18n()
       <slot name="icon" />
     </span>
     <div class="dialog-header-content">
-      <DialogTitle>{{ title }}</DialogTitle>
+      <div class="flex min-w-0 items-center gap-1.5">
+        <DialogTitle>{{ title }}</DialogTitle>
+        <slot name="title-suffix" />
+      </div>
       <DialogDescription v-if="description">{{ description }}</DialogDescription>
     </div>
     <span v-if="badge" class="shrink-0 rounded-md bg-qt-hover px-2 py-1 text-xs text-qt-muted">{{ badge }}</span>

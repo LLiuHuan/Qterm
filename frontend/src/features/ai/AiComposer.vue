@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ArrowUp,
-  ImagePlus,
+  Layers,
+  Plus,
   Paperclip,
   Bot,
   Check,
@@ -55,6 +56,8 @@ const emit = defineEmits<{
   context: []
   'add-images': [dataUrls: string[]]
   'remove-image': [index: number]
+
+  files: [files: File[]]
 }>()
 const { t } = useI18n()
 const approvalModes: AIApprovalMode[] = ['strict', 'balanced', 'review', 'automatic']
@@ -65,6 +68,13 @@ const providerLabel = computed(() =>
 )
 
 const currentLogo = computed(() => providerLogo(props.provider))
+
+const composerRoot = ref<HTMLElement | null>(null)
+const attachMenuOpen = ref(false)
+const attachLocked = computed(() => Boolean(props.busy || props.locked || props.disabled))
+
+const ATTACH_ACCEPT =
+  'image/png,image/jpeg,image/webp,image/gif,text/*,.md,.txt,.json,.log,.yaml,.yml,.xml,.csv,.go,.ts,.tsx,.vue,.sh,.py,.sql,.html,.css'
 
 function readImageFile(file: File): Promise<string | null> {
   return new Promise((resolve) => {
@@ -83,17 +93,65 @@ async function addImageFiles(files: File[]): Promise<void> {
   if (dataUrls.length) emit('add-images', dataUrls)
 }
 
-function pickImages(): void {
-  if (!props.imagesEnabled || props.disabled || props.busy || props.locked) return
+function handlePickedFiles(files: File[]): void {
+  if (!files.length) return
+  const images: File[] = []
+  const documents: File[] = []
+  for (const file of files) {
+    if (file.type.startsWith('image/')) images.push(file)
+    else documents.push(file)
+  }
+  if (images.length) void addImageFiles(images)
+  if (documents.length) emit('files', documents)
+}
+
+function pickFiles(): void {
+  attachMenuOpen.value = false
+  if (attachLocked.value) return
   const input = document.createElement('input')
   input.type = 'file'
-  input.accept = 'image/png,image/jpeg,image/webp,image/gif'
+  input.accept = ATTACH_ACCEPT
   input.multiple = true
   input.addEventListener('change', () => {
-    if (input.files) void addImageFiles(Array.from(input.files))
+    if (input.files) handlePickedFiles(Array.from(input.files))
   })
   input.click()
 }
+
+function toggleAttachMenu(): void {
+  if (attachLocked.value) return
+  attachMenuOpen.value = !attachMenuOpen.value
+}
+
+function openContextFromMenu(): void {
+  attachMenuOpen.value = false
+  emit('context')
+}
+
+function onDocumentPointerDown(event: PointerEvent): void {
+  const target = event.target
+  if (target instanceof Node && composerRoot.value?.contains(target)) return
+  attachMenuOpen.value = false
+}
+
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') attachMenuOpen.value = false
+}
+
+watch(attachMenuOpen, (open) => {
+  if (open) {
+    document.addEventListener('pointerdown', onDocumentPointerDown, true)
+    document.addEventListener('keydown', onDocumentKeydown)
+  } else {
+    document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+    document.removeEventListener('keydown', onDocumentKeydown)
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  document.removeEventListener('keydown', onDocumentKeydown)
+})
 
 function onPaste(event: ClipboardEvent): void {
   if (!props.imagesEnabled) return
@@ -115,12 +173,16 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="@container/ai-composer w-full min-w-0" data-ai-composer-control>
+  <div ref="composerRoot" class="relative @container/ai-composer w-full min-w-0" data-ai-composer-control>
     <InputGroup
       class="ai-composer-group overflow-hidden rounded-xl border-qt-border bg-qt-panel shadow-none has-disabled:opacity-100!"
     >
       <slot name="scope" />
-      <div v-if="props.images?.length" class="flex flex-wrap gap-1.5 px-2 pt-2" data-ai-composer-images>
+      <div
+        v-if="props.images?.length"
+        class="flex w-full flex-wrap justify-start gap-1.5 px-2 pt-2"
+        data-ai-composer-images
+      >
         <div
           v-for="(image, index) in props.images"
           :key="index"
@@ -151,30 +213,22 @@ function onKeydown(event: KeyboardEvent): void {
       <InputGroupAddon align="block-end" class="gap-1 px-2 py-2">
         <InputGroupButton
           size="icon-sm"
-          class="size-7 shrink-0 rounded-md text-qt-muted"
-          :class="props.contextCount ? 'text-qt-accent' : ''"
-          :disabled="props.busy || props.locked || props.disabled"
-          :aria-label="t('shell.aiChat.contextSources.title')"
-          :title="t('shell.aiChat.contextSources.title')"
-          data-ai-context-open
-          @click="emit('context')"
-        >
-          <Paperclip class="size-3.5" aria-hidden="true" />
-          <span v-if="props.contextCount" class="text-[10px] tabular-nums">{{ props.contextCount }}</span>
-        </InputGroupButton>
-        <InputGroupButton
-          v-if="props.imagesEnabled"
-          size="icon-sm"
-          class="size-7 shrink-0 rounded-md text-qt-muted"
-          :class="props.images?.length ? 'text-qt-accent' : ''"
-          :disabled="props.busy || props.locked || props.disabled"
-          :aria-label="t('shell.aiChat.composer.attachImage')"
-          :title="t('shell.aiChat.composer.attachImage')"
+          class="size-7 shrink-0 rounded-full text-qt-muted transition-colors"
+          :class="
+            attachMenuOpen || props.contextCount || props.images?.length
+              ? 'bg-qt-hover text-qt-text'
+              : 'hover:bg-qt-hover'
+          "
+          :disabled="attachLocked"
+          :aria-label="t('shell.aiChat.composer.addMenuTitle')"
+          :title="t('shell.aiChat.composer.addMenuTitle')"
+          aria-haspopup="menu"
+          :aria-expanded="attachMenuOpen"
+          data-ai-attach-menu
           data-ai-attach-image
-          @click="pickImages"
+          @click="toggleAttachMenu"
         >
-          <ImagePlus class="size-3.5" aria-hidden="true" />
-          <span v-if="props.images?.length" class="text-[10px] tabular-nums">{{ props.images.length }}</span>
+          <Plus class="size-4" aria-hidden="true" />
         </InputGroupButton>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
@@ -321,6 +375,44 @@ function onKeydown(event: KeyboardEvent): void {
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>
+
+    <div
+      v-if="attachMenuOpen"
+      class="absolute end-0 bottom-[calc(100%+0.375rem)] start-0 z-40 overflow-hidden rounded-xl border border-qt-border bg-qt-panel p-1.5 shadow-lg"
+      data-ai-attach-menu-panel
+      role="menu"
+      :aria-label="t('shell.aiChat.composer.addMenuTitle')"
+    >
+      <p class="m-0 px-2 pt-0.5 pb-1 text-[11px] font-medium text-qt-muted">
+        {{ t('shell.aiChat.composer.addMenuTitle') }}
+      </p>
+      <button
+        type="button"
+        role="menuitem"
+        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-qt-text hover:bg-qt-hover"
+        data-ai-attach-file
+        @click="pickFiles"
+      >
+        <Paperclip class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate">{{ t('shell.aiChat.composer.addFile') }}</span>
+        <span v-if="props.images?.length" class="shrink-0 text-[10px] tabular-nums text-qt-accent">
+          {{ props.images.length }}
+        </span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-qt-text hover:bg-qt-hover"
+        data-ai-context-open
+        @click="openContextFromMenu"
+      >
+        <Layers class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate">{{ t('shell.aiChat.composer.addContext') }}</span>
+        <span v-if="props.contextCount" class="shrink-0 text-[10px] tabular-nums text-qt-accent">
+          {{ props.contextCount }}
+        </span>
+      </button>
+    </div>
   </div>
 </template>
 

@@ -1,6 +1,8 @@
 import { ProviderType } from '../../bindings/changeme/internal/ai/models'
 import type { AIProviderType, AIUsage } from './ai'
 
+import { AI_CONTEXT_MAX_WINDOW_TOKENS, AI_CONTEXT_MIN_WINDOW_TOKENS } from './aiContextSources'
+
 export interface AIProvider {
   id: string
   name: string
@@ -12,6 +14,8 @@ export interface AIProvider {
   model: string
 
   models: string[]
+
+  contextWindowTokens?: number
 
   enabled: boolean
 }
@@ -134,7 +138,7 @@ export function readProviders(): AIProvider[] {
       ) {
         continue
       }
-      providers.push({
+      const record: AIProvider = {
         id: provider.id,
         name: provider.name,
         preset: typeof provider.preset === 'string' ? provider.preset : 'custom',
@@ -144,7 +148,18 @@ export function readProviders(): AIProvider[] {
         models: provider.models.filter((value): value is string => typeof value === 'string'),
 
         enabled: provider.enabled !== false,
-      })
+      }
+      if (
+        typeof provider.contextWindowTokens === 'number' &&
+        Number.isFinite(provider.contextWindowTokens) &&
+        provider.contextWindowTokens > 0
+      ) {
+        record.contextWindowTokens = Math.min(
+          AI_CONTEXT_MAX_WINDOW_TOKENS,
+          Math.max(AI_CONTEXT_MIN_WINDOW_TOKENS, Math.round(provider.contextWindowTokens)),
+        )
+      }
+      providers.push(record)
     }
     return providers
   } catch {
@@ -229,6 +244,10 @@ export interface StoredMessage {
 export interface ArchivedChat {
   modelLabel?: string
   legacy?: boolean
+
+  branch?: boolean
+
+  parentId?: string
   id: string
   title: string
   updatedAt: number

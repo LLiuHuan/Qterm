@@ -29,6 +29,7 @@ func (m *Manager) snapshotLocked(state *agentRunState, since int) AgentSnapshot 
 	}
 	run := state.run
 	run.Steps = cloneSteps(state.run.Steps)
+	run.Plan = cloneAgentPlan(state.run.Plan)
 
 	run.AllowedTools = append([]string(nil), state.run.AllowedTools...)
 

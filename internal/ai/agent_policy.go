@@ -183,7 +183,29 @@ func ToolApproval(effect ToolSideEffect, kind StepKind, remembered bool) Approva
 		return ApprovalRequirement{Required: true, Rememberable: false}
 	default:
 
-		rememberable := kind != StepKindCommand
+		rememberable := kind != StepKindCommand && kind != StepKindMcpCall
 		return ApprovalRequirement{Required: !(rememberable && remembered), Rememberable: rememberable}
 	}
+}
+
+func RememberableToolKind(kind StepKind) bool {
+	effect, ok := ToolSideEffectFor(kind)
+	if !ok {
+		return false
+	}
+	return ToolApproval(effect, kind, false).Rememberable
+}
+
+const maxAgentParallelToolCalls = 4
+
+func ParallelToolKind(kind StepKind) bool {
+	effect, ok := ToolSideEffectFor(kind)
+	if !ok || effect != SideEffectReadOnly {
+		return false
+	}
+	switch kind {
+	case StepKindAnswer, StepKindUpdatePlan, StepKindAskUser:
+		return false
+	}
+	return !ToolApproval(effect, kind, false).Required
 }

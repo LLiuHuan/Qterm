@@ -541,6 +541,12 @@ export const settingsAssetsEn: Record<string, string> = {
   'settings.ai.providerDialogTitle': 'Provider settings',
   'settings.ai.providerDialogHint':
     'Name, preset, protocol and endpoint. The API key is stored only in the system keychain.',
+  'settings.ai.contextWindowLabel': 'Context window (tokens, optional)',
+  'settings.ai.contextWindowPlaceholder': 'Auto-estimate when empty (about {window})',
+  'settings.ai.contextWindowHelp':
+    'Used to estimate the manual context budget (25% of the window, 4K–48K tokens). Set the real window for custom models or gateways.',
+  'settings.ai.contextWindowAutoHint': 'Currently estimated from the model name: {window}',
+  'settings.ai.contextWindowRange': 'Context window must be between {min} and {max}.',
   'settings.ai.providerName': 'Name',
   'settings.ai.providerNamePlaceholder': 'e.g. DeepSeek (main)',
   'settings.ai.preset': 'Preset',
@@ -577,6 +583,19 @@ export const settingsAssetsEn: Record<string, string> = {
   'settings.ai.agent.execution.background': 'Background',
   'settings.ai.agent.execution.terminal': 'Terminal',
   'settings.ai.agent.inlineLines': 'Inline output lines',
+  'settings.ai.agent.terminalContextLines': 'Default terminal context lines',
+  'settings.ai.agent.terminalContextLinesHelp':
+    'Session AI attaches the last N lines of terminal output automatically. 0 disables it; you can always remove it from the composer.',
+  'settings.ai.agent.rememberedTools': 'Remembered tool approvals',
+  'settings.ai.agent.rememberedToolsHelp':
+    'Tools you chose not to ask about again in future runs. Clearing them makes the next run ask each time again. Commands and destructive actions are never remembered.',
+  'settings.ai.agent.rememberedToolsNone': 'None',
+  'settings.ai.agent.rememberedToolsClear': 'Clear memory',
+  'settings.ai.agent.rememberedToolsCleared': 'Remembered tool approvals cleared',
+  'settings.ai.agent.rememberedToolsClearFailed': 'Could not clear remembered tool approvals',
+  'settings.ai.agent.rememberedTool.sftpWriteFile': 'Write file',
+  'settings.ai.agent.rememberedTool.sftpUploadFile': 'Upload file',
+  'settings.ai.agent.rememberedTool.sftpDownloadFile': 'Download file',
   'settings.ai.agent.displayLevelLabel': 'Conversation detail',
   'settings.ai.agent.displayLevel.concise': 'Concise',
   'settings.ai.agent.displayLevel.standard': 'Standard',
@@ -1216,4 +1235,396 @@ export const settingsBaseEn: Record<string, string> = {
     'Preferences are stored in local application data and are not part of the host database. Browser previews use local cache.',
   'settings.close': 'Close settings',
   'settings.title.suffix': ' settings',
+  'settings.ai.mcp.title': 'MCP servers',
+  'settings.ai.mcp.description':
+    'Let the AI assistant call external MCP tools (stdio subprocess or Streamable HTTP). Every external tool call still asks for your approval.',
+  'settings.ai.mcp.hint':
+    'Server configs are stored in local preferences. Only saved and enabled servers are exposed to the AI; commands, environment variables, and headers are never sent to the model.',
+  'settings.ai.mcp.add': 'Add server',
+  'settings.ai.mcp.refresh': 'Refresh',
+  'settings.ai.mcp.loading': 'Loading MCP servers…',
+  'settings.ai.mcp.emptyTitle': 'No MCP servers yet',
+  'settings.ai.mcp.empty':
+    'Add an MCP server to let the AI assistant use its tools (files, databases, search, and more).',
+  'settings.ai.mcp.limitReached': 'You can add up to 20 MCP servers.',
+  'settings.ai.mcp.createTitle': 'Add MCP server',
+  'settings.ai.mcp.editTitle': 'Edit MCP server',
+  'settings.ai.mcp.dialogHint': 'After saving, you can enable, test, or inspect its tools from the list.',
+  'settings.ai.mcp.name': 'Name',
+  'settings.ai.mcp.namePlaceholder': 'e.g. Filesystem',
+  'settings.ai.mcp.transport': 'Transport',
+  'settings.ai.mcp.transportStdio': 'stdio (local process)',
+  'settings.ai.mcp.transportHttp': 'Streamable HTTP',
+  'settings.ai.mcp.command': 'Command',
+  'settings.ai.mcp.commandPlaceholder': 'e.g. npx or /usr/local/bin/mcp-server',
+  'settings.ai.mcp.args': 'Arguments',
+  'settings.ai.mcp.argsHelp': 'One argument per line; never parsed by a shell.',
+  'settings.ai.mcp.argsPlaceholder': 'One argument per line',
+  'settings.ai.mcp.env': 'Environment variables',
+  'settings.ai.mcp.envHelp': 'Passed only to this MCP process; never logged or sent to the model.',
+  'settings.ai.mcp.envKey': 'Variable',
+  'settings.ai.mcp.envValue': 'Value',
+  'settings.ai.mcp.addRow': 'Add',
+  'settings.ai.mcp.removeRow': 'Remove row',
+  'settings.ai.mcp.url': 'Server URL',
+  'settings.ai.mcp.urlPlaceholder': 'https://example.com/mcp',
+  'settings.ai.mcp.headers': 'Headers',
+  'settings.ai.mcp.headersHelp': 'Sent with each request; useful for auth tokens. Never sent to the model.',
+  'settings.ai.mcp.headerKey': 'Name',
+  'settings.ai.mcp.headerValue': 'Value',
+  'settings.ai.mcp.enabled': 'Enabled',
+  'settings.ai.mcp.enabledHelp': 'Disabled servers keep their config, but the AI cannot see or call their tools.',
+  'settings.ai.mcp.disabledBadge': 'Disabled',
+  'settings.ai.mcp.save': 'Save',
+  'settings.ai.mcp.saving': 'Saving…',
+  'settings.ai.mcp.cancel': 'Cancel',
+  'settings.ai.mcp.saved': 'MCP server saved',
+  'settings.ai.mcp.updated': 'MCP server updated',
+  'settings.ai.mcp.deleted': 'MCP server deleted',
+  'settings.ai.mcp.deleteConfirm': 'Delete this server?',
+  'settings.ai.mcp.delete': 'Delete',
+  'settings.ai.mcp.edit': 'Edit',
+  'settings.ai.mcp.test': 'Test connection',
+  'settings.ai.mcp.testing': 'Testing…',
+  'settings.ai.mcp.testOk': 'Connected; {count} tools available',
+  'settings.ai.mcp.testFailed': 'Connection test failed',
+  'settings.ai.mcp.discover': 'View tools',
+  'settings.ai.mcp.toolsTitle': 'MCP tools',
+  'settings.ai.mcp.toolsDescription': '{server} · protocol {protocol}',
+  'settings.ai.mcp.toolsEmpty': 'This server exposes no tools',
+  'settings.ai.mcp.toolReadOnly': 'Read-only',
+  'settings.ai.mcp.toolDestructive': 'Destructive',
+  'settings.ai.mcp.toolNoDescription': 'No description',
+  'settings.ai.mcp.copy': 'Copy',
+  'settings.ai.mcp.copied': 'Copied',
+  'settings.ai.mcp.copyFailed': 'Copy failed',
+  'settings.ai.mcp.close': 'Close',
+  'settings.ai.mcp.externalTitle': 'Use Qterm from external agents',
+  'settings.ai.mcp.externalDescription':
+    'Connect the qterm-cli MCP service to Claude Code, Codex, or any MCP-capable agent. They never receive your saved passwords and can only use the tools exposed by qterm-cli.',
+  'settings.ai.mcp.externalCommand': 'qterm-cli command',
+  'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (read-write)',
+  'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (read-only)',
+  'settings.ai.mcp.externalJSONReadWrite': 'Generic MCP JSON (read-write)',
+  'settings.ai.mcp.externalJSONReadOnly': 'Generic MCP JSON (read-only)',
+  'settings.ai.mcp.errorLoad': 'Failed to load MCP servers',
+  'settings.ai.mcp.errorSave': 'Failed to save the MCP server',
+  'settings.ai.mcp.errorDelete': 'Failed to delete the MCP server',
+  'settings.ai.mcp.errorDiscover': 'Failed to read the tool list',
+  'settings.ai.promptLibrary.title': 'Local rules & skills',
+  'settings.ai.promptLibrary.description':
+    'Extend the AI with local Markdown files: rules apply automatically, skills are picked from `/`.',
+  'settings.ai.promptLibrary.hint':
+    'Files live under the ai/ folder in the data directory. Missing folders show as empty; create files and refresh. Rules and skills stay on this machine and are not uploaded or synced.',
+  'settings.ai.promptLibrary.loading': 'Loading…',
+  'settings.ai.promptLibrary.rules': 'Rule files',
+  'settings.ai.promptLibrary.rulesCount': '{count} files',
+  'settings.ai.promptLibrary.rulesDescription':
+    'ai/rules/*.md files are appended to the system prompt in every AI run (Ask and Agent). Use them for project conventions, output style and boundaries.',
+  'settings.ai.promptLibrary.rulesEmpty': 'No rule files yet. Create a .md file in the folder below, then refresh.',
+  'settings.ai.promptLibrary.skillTemplates': 'Skill templates',
+  'settings.ai.promptLibrary.skillsCount': '{count} skills',
+  'settings.ai.promptLibrary.skillsDescription':
+    'ai/skills/*.md files appear in the Skills group of the `/` menu. The first heading is the name, the first body line the summary, and selecting one fills the whole file into the composer.',
+  'settings.ai.promptLibrary.skillsEmpty':
+    'No skill templates yet. Create a .md file in the folder below, then refresh.',
+  'settings.ai.promptLibrary.copyPath': 'Copy path',
+  'settings.ai.promptLibrary.copied': 'Copied',
+  'settings.ai.promptLibrary.copyFailed': 'Copy failed',
+  'settings.ai.promptLibrary.refresh': 'Refresh rules and skills',
+  'settings.category.backup': 'Backup & restore',
+  'settings.category.backup.description': 'End-to-end encrypted local or WebDAV backups',
+  'settings.backup.cancel': 'Cancel',
+  'settings.backup.loadFailed': 'Failed to load backup settings.',
+  'settings.backup.loading': 'Loading backup settings…',
+  'settings.backup.retry': 'Retry',
+  'settings.backup.status.title': 'Backup status',
+  'settings.backup.status.description':
+    'End-to-end encrypted backup of hosts, groups, snippets, proxies, prompt rules and settings. Credentials are optional.',
+  'settings.backup.status.configured': 'Configured',
+  'settings.backup.status.notConfigured': 'Not configured',
+  'settings.backup.status.notConfiguredHint':
+    'No backup target yet. Choose a local folder, WebDAV or S3-compatible storage below and save to get started.',
+  'settings.backup.status.notConfiguredRunHint': 'Configure a backup target first.',
+  'settings.backup.status.targetLocal': 'Local folder',
+  'settings.backup.status.targetWebdav': 'WebDAV',
+  'settings.backup.status.lastSuccess': 'Last successful backup',
+  'settings.backup.status.lastAttempt': 'Last attempt',
+  'settings.backup.status.never': 'Never',
+  'settings.backup.status.retentionLabel': 'Retention policy',
+  'settings.backup.status.retention': 'Keep the latest {keep} snapshots',
+  'settings.backup.status.revealUnavailable':
+    'The recovery key cannot be shown right now. Unlock this device and make sure it still holds the key record for this backup. If the local record is gone, choose the same backup target on a new device and use your saved recovery key with “Take over existing backup”.',
+  'settings.backup.status.lastError': 'Last backup failed: {message}',
+  'settings.backup.status.consecutiveFailures': '{count} consecutive failures',
+  'settings.backup.status.errorCode': 'Error code: {code}',
+  'settings.backup.status.httpWarning':
+    'This WebDAV URL uses unencrypted HTTP. Anyone on the network can see backup metadata and encrypted contents; use HTTPS whenever possible.',
+  'settings.backup.status.run': 'Back up now',
+  'settings.backup.status.running': 'Backing up…',
+  'settings.backup.status.runSuccess': 'Backup completed.',
+  'settings.backup.status.runFailed': 'Backup failed. Check the error details and try again.',
+  'settings.backup.status.reveal': 'View recovery key',
+  'settings.backup.status.revealing': 'Loading key…',
+  'settings.backup.status.revealFailed': 'Could not retrieve the recovery key. Make sure this device is unlocked.',
+  'settings.backup.config.title': 'Backup target & schedule',
+  'settings.backup.config.description':
+    'Choose the backup target, mode, number of snapshots to keep, what to include, and the automatic backup schedule.',
+  'settings.backup.config.target': 'Backup target',
+  'settings.backup.config.targetLocal': 'Local folder',
+  'settings.backup.config.targetLocalDescription':
+    'Save encrypted snapshots to a folder on this computer or a mounted drive.',
+  'settings.backup.config.targetWebdav': 'WebDAV server',
+  'settings.backup.config.targetWebdavDescription':
+    'Upload encrypted snapshots to a WebDAV server such as your own Nextcloud.',
+  'settings.backup.config.localPath': 'Folder path',
+  'settings.backup.config.localPathPlaceholder': 'e.g. /Users/you/QtermBackup',
+  'settings.backup.config.localPathHint':
+    'The app stores backups in a qterm-backup/v1 subfolder. Use an absolute path on this computer or a mounted drive.',
+  'settings.backup.config.chooseDirectory': 'Choose folder',
+  'settings.backup.config.choosingDirectory': 'Opening…',
+  'settings.backup.config.chooseFailed': 'Could not open the folder picker.',
+  'settings.backup.config.webdavUrl': 'WebDAV URL',
+  'settings.backup.config.webdavUrlPlaceholder': 'https://example.com/remote.php/dav/files/you/',
+  'settings.backup.config.webdavUsername': 'Username',
+  'settings.backup.config.webdavUsernamePlaceholder': 'WebDAV username',
+  'settings.backup.config.webdavPassword': 'Password',
+  'settings.backup.config.webdavPasswordPlaceholder': 'Enter the WebDAV password',
+  'settings.backup.config.webdavPasswordKeptPlaceholder': 'Saved — leave blank to keep the current password',
+  'settings.backup.config.webdavPasswordHint':
+    'The saved password will be reused because the URL and username are unchanged. Leave blank to keep it.',
+  'settings.backup.config.webdavPasswordHintNew':
+    'The password never appears after saving. It is stored locally and only sent to the WebDAV server.',
+  'settings.backup.config.httpWarning':
+    'HTTP sends credentials and data in plain text. Use an HTTPS URL so the connection is encrypted.',
+  'settings.backup.config.includeCredentials': 'Include credentials in backups',
+  'settings.backup.config.includeCredentialsDescription':
+    'Hosts, groups, snippets, proxies, prompt rules and settings are always included. Credentials are optional.',
+  'settings.backup.config.includeCredentialsOnWarning':
+    'Passwords, private keys and proxy credentials will be encrypted and uploaded to the backup target. Anyone who can decrypt the backup can read them — keep the target and recovery key safe.',
+  'settings.backup.config.includeCredentialsOffHint':
+    'Credentials are left out. After restoring, credentials are cleared and must be re-entered or re-linked, and password prompts may appear again.',
+  'settings.backup.config.autoBackup': 'Automatic backups',
+  'settings.backup.config.autoBackupDescription': 'Run a scheduled backup in the background while the app is open.',
+  'settings.backup.config.interval': 'Backup interval',
+  'settings.backup.config.intervalUnit': 'min',
+  'settings.backup.config.saving': 'Saving…',
+  'settings.backup.config.save': 'Save configuration',
+  'settings.backup.config.saved': 'Backup settings saved.',
+  'settings.backup.config.savedAndRecovered':
+    'Backup settings saved and the existing backup was taken over with your recovery key.',
+  'settings.backup.config.saveFailed': 'Could not save backup settings.',
+  'settings.backup.config.recoverExisting': 'Take over existing backup',
+  'settings.backup.config.recoverExistingHint':
+    'Already have an encrypted backup? Enter the recovery key to reconnect this device.',
+  'settings.backup.recovery.title': 'Backup recovery key',
+  'settings.backup.recovery.label': 'Recovery key',
+  'settings.backup.recovery.lostWarning':
+    'It is not your device unlock password and is never uploaded with the backup. If your local key record is lost and you did not save it, no one can decrypt the backup — keep it somewhere safe outside the backup target.',
+  'settings.backup.recovery.copy': 'Copy key',
+  'settings.backup.recovery.copied': 'Copied',
+  'settings.backup.recovery.copyFailed': 'Could not copy automatically. Select the key and copy it manually.',
+  'settings.backup.recovery.savedCheckbox': 'I have written down or safely stored this recovery key',
+  'settings.backup.recovery.saved': 'Done',
+  'settings.backup.recover.title': 'Take over backup with recovery key',
+  'settings.backup.recover.description':
+    'The target already contains an encrypted backup. Enter the recovery key for that backup to connect this device while keeping its existing data.',
+  'settings.backup.recover.target': 'Target',
+  'settings.backup.recover.label': 'Recovery key',
+  'settings.backup.recover.placeholder': 'QTRK-XXXX-XXXX-XXXX-…',
+  'settings.backup.recover.hint':
+    'Spaces and letter case are ignored. The key stays in this dialog only and is cleared when it closes.',
+  'settings.backup.recover.submit': 'Unlock backup',
+  'settings.backup.recover.submitting': 'Unlocking…',
+  'settings.backup.recover.empty': 'Enter the recovery key of the existing backup.',
+  'settings.backup.recover.failed':
+    'Could not take over the backup. Check the recovery key and target, then try again.',
+  'settings.backup.snapshots.title': 'Snapshots & restore',
+  'settings.backup.snapshots.description':
+    'Review remote snapshots and local rollback snapshots. Both can be restored; a new local rollback snapshot is saved before each restore.',
+  'settings.backup.snapshots.loading': 'Loading snapshots…',
+  'settings.backup.snapshots.loadFailed': 'Failed to load snapshots.',
+  'settings.backup.snapshots.remote': 'Remote snapshots',
+  'settings.backup.snapshots.remoteEmpty':
+    'No remote snapshots yet. Run a backup now or wait for the next scheduled one.',
+  'settings.backup.snapshots.rollback': 'Local rollback snapshots',
+  'settings.backup.snapshots.rollbackHint':
+    'Before each restore, the current state is encrypted and saved as a local rollback snapshot. After restoring, you can also pick a newer rollback snapshot to undo that restore. These snapshots stay on this device, are never uploaded, and up to 5 are kept.',
+  'settings.backup.snapshots.rollbackEmpty':
+    'No local rollback snapshots yet. One is created automatically before the first restore.',
+  'settings.backup.snapshots.kind.manual': 'Manual',
+  'settings.backup.snapshots.kind.scheduled': 'Scheduled',
+  'settings.backup.snapshots.kind.preRestore': 'Before rollback',
+  'settings.backup.snapshots.kind.unknown': 'Snapshot',
+  'settings.backup.snapshots.counts':
+    '{hosts} hosts · {groups} groups · {credentials} credentials · {snippets} snippets · {snippetGroups} snippet groups · {proxies} proxies · {promptRules} prompt rules',
+  'settings.backup.snapshots.includesCredentials': 'Contains credentials',
+  'settings.backup.snapshots.excludesCredentials': 'No credentials',
+  'settings.backup.snapshots.appVersion': 'App {version}',
+  'settings.backup.snapshots.restore': 'Restore this snapshot',
+  'settings.backup.snapshots.restoreTitle': 'Restore this snapshot?',
+  'settings.backup.snapshots.restoreDescription': 'Review what will be replaced on this device.',
+  'settings.backup.snapshots.restoreWarning':
+    'Restoring will use this snapshot to overwrite all hosts, groups, snippets, proxies, prompt rules, and related settings on this device. Before changing anything, the app saves the current state as an encrypted local rollback snapshot. It is not uploaded and can be used later to undo this restore.',
+  'settings.backup.snapshots.restoreWithCredentials':
+    'This snapshot contains credentials. Passwords, private keys and proxy credentials are overwritten too — make sure you want to replace the current ones.',
+  'settings.backup.snapshots.restoreNoCredentials':
+    'This snapshot was saved without credentials. Restoring clears the current credentials and you will need to re-enter or re-link them.',
+  'settings.backup.snapshots.restoreConfirm': 'Overwrite and restore',
+  'settings.backup.snapshots.restoring': 'Restoring…',
+  'settings.backup.snapshots.restoreFailed':
+    'Restore failed. The current data has not been changed unless the message says otherwise.',
+  'settings.backup.snapshots.restored': 'Restored the backup from {time}.',
+  'settings.backup.validation.pathRequired': 'Enter a folder path.',
+  'settings.backup.validation.pathAbsolute': 'Use an absolute path (for example /Users/you/Backup or D:\\Backup).',
+  'settings.backup.validation.urlRequired': 'Enter the WebDAV URL.',
+  'settings.backup.validation.urlInvalid':
+    'Enter a valid http:// or https:// URL with a host, without credentials, query, or fragment.',
+  'settings.backup.validation.usernameRequired': 'Enter the WebDAV username.',
+  'settings.backup.validation.passwordRequired': 'Enter the WebDAV password.',
+  'settings.backup.validation.passwordRequiredAfterChange':
+    'The URL or username changed, so the saved password cannot be reused. Enter the password again.',
+  'settings.backup.validation.interval': 'Backup interval must be a whole number of minutes between 1 and 10080.',
+  'settings.backup.error.invalidRecoveryKey': 'That recovery key is not valid. Check for typos and try again.',
+  'settings.backup.error.keyringMismatch':
+    'This recovery key does not match the backup target, or this device already has a different backup key.',
+  'settings.backup.error.recoveryRequired':
+    'This target already contains an encrypted backup. Enter its recovery key to connect this device.',
+  'settings.backup.error.integrity': 'The backup failed an integrity check and may be damaged.',
+  'settings.backup.error.unsupportedVersion': 'This backup was created by a newer version and cannot be read here.',
+  'settings.backup.error.tooLarge': 'The backup or snapshot is too large to process.',
+  'settings.backup.error.invalidInput': 'Check the backup target and settings — some values are not accepted.',
+  'settings.backup.error.notConfigured': 'Backup is not configured yet.',
+  'settings.backup.error.recoveryUnavailable':
+    'The recovery key is not available on this device. Unlock the app or take over the backup with your recovery key.',
+  'settings.backup.error.snapshotNotFound':
+    'That snapshot no longer exists on the target. Refresh the list and try again.',
+  'settings.backup.error.busy': 'Another backup operation is already running. Wait for it to finish and try again.',
+  'settings.backup.error.targetAuth':
+    'The backup target rejected the credentials. Check the WebDAV username and password, or the S3 access key ID and secret access key.',
+  'settings.backup.error.targetTransport': 'Could not reach the backup target. Check the path or network connection.',
+  'settings.backup.error.targetRejected':
+    'The backup target refused the request. Check its permissions and available space.',
+  'settings.backup.error.failed': 'The backup operation failed. Check the target and try again.',
+  'settings.backup.error.dialogUnavailable':
+    'The folder picker is unavailable in this environment. Enter the path manually.',
+  'settings.backup.error.cancelled': 'The operation was cancelled.',
+  'settings.backup.error.timeout': 'The operation timed out. Try again.',
+  'settings.backup.error.unknown': 'Something went wrong while handling the backup. Try again.',
+  'settings.backup.config.mode': 'Backup method',
+  'settings.backup.config.modeVersioned': 'Keep version history',
+  'settings.backup.config.modeVersionedRecommended': 'Recommended',
+  'settings.backup.config.modeVersionedDescription':
+    'Each backup adds a new snapshot, and older snapshots are cleaned up automatically according to the number of snapshots to keep.',
+  'settings.backup.config.modeLatest': 'Keep only the latest',
+  'settings.backup.config.modeLatestDescription':
+    'After each successful backup, older snapshots are deleted so only the most recent one remains. Suited to cases where only the latest state is needed.',
+  'settings.backup.config.modeLatestNote':
+    'Takes effect and cleans up old snapshots after the next successful backup. The number of snapshots to keep is not used in this mode.',
+  'settings.backup.status.modeLabel': 'Backup method',
+  'settings.backup.status.modeVersioned': 'Keep version history',
+  'settings.backup.status.modeLatest': 'Keep only the latest',
+  'settings.backup.status.retentionLatest': 'Keep only the latest',
+  'settings.backup.status.recoveryKeyHint':
+    'The recovery key lets you decrypt and take over your backup on a new device. Keep it safe in advance; it is not your device unlock password and is never uploaded with backups.',
+  'settings.backup.snapshots.restoredRollback':
+    'Restored the local rollback snapshot from {time}. The state before restoring was saved as a new rollback snapshot.',
+  'settings.backup.snapshots.localOnly': 'On this device only',
+  'settings.backup.snapshots.restoreRollbackTitle': 'Restore from a local rollback snapshot?',
+  'settings.backup.snapshots.restoreRollbackDescription':
+    'This rollback snapshot is stored only on this device and includes credentials. Before restoring, the current state is saved as a new local rollback snapshot.',
+  'settings.backup.snapshots.restoreRollbackWarning':
+    'Restoring will use this local rollback snapshot to overwrite all hosts, groups, snippets, proxies, prompt rules, and related settings on this device. Before restoring, the app first saves the current state as a new encrypted local rollback snapshot. If the result is not what you expected, use that new rollback snapshot to undo this restore.',
+  'settings.backup.snapshots.restoreRollbackCredentials':
+    'Local rollback snapshots always include credentials and stay on this device without being uploaded. Restoring will bring back their passwords, private keys, and proxy credentials.',
+  'settings.backup.snapshots.restoreRollbackConfirm': 'Restore from rollback snapshot',
+  'settings.backup.recovery.help':
+    'After switching devices, reinstalling, or losing local data, use it on a new device to take over and decrypt the backup. You can come back to view it anytime while this device stays unlocked.',
+  'settings.backup.recovery.warningTitle': 'Keep your recovery key safe',
+  'settings.backup.config.retention': 'Snapshots to keep',
+  'settings.backup.config.retentionDescription':
+    'Keeps the most recent remote snapshots and removes the oldest ones automatically. Setting this to 0 deletes all remote snapshots when the configuration is saved and keeps none afterward.',
+  'settings.backup.config.retentionUnit': 'snapshots',
+  'settings.backup.validation.retention':
+    'Snapshots to keep must be a whole number between 0 and 365. Setting it to 0 deletes all remote snapshots.',
+  'settings.backup.status.retentionNone': 'Keep no remote snapshots (0)',
+  'settings.backup.status.targetS3': 'S3-compatible storage',
+  'settings.backup.status.nextRetry': 'Next automatic retry: {time}',
+  'settings.backup.status.retryNow': 'Retry now',
+  'settings.backup.status.retryDisabledHint':
+    'Automatic backup is off. When it is on, failed backups are retried automatically.',
+  'settings.backup.status.s3HttpWarning':
+    'This S3 endpoint uses unencrypted HTTP; credentials and backup data travel in plaintext. Use an HTTPS endpoint instead.',
+  'settings.backup.config.targetS3': 'S3-compatible storage',
+  'settings.backup.config.targetS3Description':
+    'Upload encrypted snapshots to S3-compatible object storage such as self-hosted MinIO or another S3-compatible service.',
+  'settings.backup.config.s3Endpoint': 'S3 endpoint',
+  'settings.backup.config.s3EndpointPlaceholder': 'e.g. https://s3.example.com',
+  'settings.backup.config.s3EndpointHint':
+    'Enter the S3-compatible endpoint (http/https); it must not include user info, query parameters or fragments.',
+  'settings.backup.config.s3Region': 'Region',
+  'settings.backup.config.s3RegionPlaceholder': 'e.g. us-east-1',
+  'settings.backup.config.s3Bucket': 'Bucket',
+  'settings.backup.config.s3BucketPlaceholder': 'e.g. qterm-backups',
+  'settings.backup.config.s3BucketHint':
+    '3–63 lowercase letters, digits, dots or hyphens; must start and end with a letter or digit and must not contain consecutive dots.',
+  'settings.backup.config.s3Prefix': 'Object prefix (optional)',
+  'settings.backup.config.s3PrefixPlaceholder': 'e.g. backups/qterm',
+  'settings.backup.config.s3PrefixHint':
+    'Backups are stored under this prefix; leave empty for the bucket root. Leading and trailing slashes are removed automatically.',
+  'settings.backup.config.s3AccessKeyId': 'Access key ID',
+  'settings.backup.config.s3AccessKeyIdPlaceholder': 'Enter the S3 access key ID',
+  'settings.backup.config.s3SecretAccessKey': 'Secret access key',
+  'settings.backup.config.s3SecretAccessKeyPlaceholder': 'Enter the S3 secret access key',
+  'settings.backup.config.s3SecretAccessKeyKeptPlaceholder': 'Saved — leave blank to keep the current secret',
+  'settings.backup.config.s3SecretAccessKeyHint':
+    'The endpoint, region, bucket, prefix and access key ID are unchanged, so the saved secret will be reused. Leave blank to keep it.',
+  'settings.backup.config.s3SecretAccessKeyHintNew':
+    'The secret is never shown again after saving. It is stored only on this device and sent only to the S3 storage.',
+  'settings.backup.config.s3HttpWarning':
+    'This S3 endpoint uses unencrypted HTTP; credentials and backup data travel in plaintext. Use HTTPS whenever possible.',
+  'settings.backup.config.notifyOnFailure': 'Send a system notification when automatic backup fails',
+  'settings.backup.config.notifyOnFailureDescription':
+    'A system notification is sent only on the first failure of an automatic backup failure streak; manual backup failures are shown in the app and do not notify.',
+  'settings.backup.validation.s3EndpointRequired': 'Enter the S3 endpoint.',
+  'settings.backup.validation.s3EndpointInvalid':
+    'Enter a valid http:// or https:// endpoint with a host name and no user info, query parameters or fragments.',
+  'settings.backup.validation.s3RegionRequired': 'Enter the S3 region.',
+  'settings.backup.validation.s3RegionInvalid':
+    'The region must be 1–64 letters, digits or hyphens and must start and end with a letter or digit.',
+  'settings.backup.validation.s3BucketRequired': 'Enter the S3 bucket name.',
+  'settings.backup.validation.s3BucketInvalid':
+    'The bucket must be 3–63 lowercase letters, digits, dots or hyphens, start and end with a letter or digit, and not contain consecutive dots.',
+  'settings.backup.validation.s3PrefixInvalid':
+    'Each prefix segment may contain only letters, digits, dots, underscores or hyphens, cannot be . or .., and the total length must not exceed 512.',
+  'settings.backup.validation.s3AccessKeyRequired': 'Enter the S3 access key ID.',
+  'settings.backup.validation.s3AccessKeyInvalid':
+    'The access key ID must be 1–256 characters and must not contain line breaks or null characters.',
+  'settings.backup.validation.s3SecretRequired': 'Enter the S3 secret access key.',
+  'settings.backup.validation.s3SecretRequiredAfterChange':
+    'The S3 endpoint, region, bucket, prefix or access key ID has changed, so the saved secret cannot be reused. Enter it again.',
+  'settings.backup.validation.s3SecretInvalid':
+    'The secret access key must be 1–1024 characters and must not contain line breaks or null characters.',
+  'settings.backup.snapshots.drill': 'Restore drill',
+  'settings.backup.snapshots.drilling': 'Running drill…',
+  'settings.backup.snapshots.drillHint':
+    'Download and verify the newest remote snapshot without changing any current data.',
+  'settings.backup.snapshots.drillDisabledHint': 'Complete a backup first to run a restore drill.',
+  'settings.backup.snapshots.drillSuccess':
+    'Restore drill passed: verified the backup from {time} ({objects} objects) without changing current data.',
+  'settings.backup.snapshots.drillFailed': 'The restore drill failed. Current data was not changed.',
+  'settings.backup.snapshots.drillNever':
+    'A restore drill only downloads and verifies the newest backup; it never changes current data.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Last restore drill passed · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Last restore drill failed · {time} · {message}',
+  'settings.backup.notifications.failureTitle': 'Qterm automatic backup failed',
+  'settings.backup.notifications.failureBodyWithRetry':
+    'Automatic backup has failed {failures} times in a row. It will retry automatically at {time}. Open Settings → Backup & Restore for details.',
+  'settings.backup.notifications.failureBodyNoRetry':
+    'Automatic backup has failed {failures} times in a row. Open Settings → Backup & Restore for details.',
+  'settings.backup.error.rollbackDetected':
+    "The remote backup is older than this device's record or was emptied, possibly rolled back or replaced. The operation was refused. Check that nobody else changed the backup target, then try again.",
+  'settings.backup.error.notificationUnavailable':
+    'System notifications are unavailable in this environment, possibly unsupported or missing permission.',
+  'settings.backup.error.notificationFailed': 'Failed to send the system notification.',
 }

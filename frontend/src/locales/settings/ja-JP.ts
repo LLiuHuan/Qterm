@@ -540,6 +540,12 @@ export const settingsAssetsJa: Record<string, string> = {
   'settings.ai.providerDialogTitle': 'プロバイダー設定',
   'settings.ai.providerDialogHint':
     '名前・プリセット・プロトコル・エンドポイントを入力します。API キーはシステムキーチェーンにのみ保存されます。',
+  'settings.ai.contextWindowLabel': 'コンテキストウィンドウ（tokens、任意）',
+  'settings.ai.contextWindowPlaceholder': '空欄なら自動見積もり（約 {window}）',
+  'settings.ai.contextWindowHelp':
+    '手動コンテキスト予算（ウィンドウの25%、4K–48K tokens）の見積もりに使用します。カスタムモデルやゲートウェイでは実際のウィンドウを入力してください。',
+  'settings.ai.contextWindowAutoHint': '現在のモデル名からの見積もり：{window}',
+  'settings.ai.contextWindowRange': 'コンテキストウィンドウは {min}–{max} の範囲で指定してください。',
   'settings.ai.providerName': '名前',
   'settings.ai.providerNamePlaceholder': '例: DeepSeek メイン',
   'settings.ai.preset': 'プリセット',
@@ -576,6 +582,19 @@ export const settingsAssetsJa: Record<string, string> = {
   'settings.ai.agent.execution.background': 'バックグラウンド',
   'settings.ai.agent.execution.terminal': 'ターミナル',
   'settings.ai.agent.inlineLines': 'インライン出力行数',
+  'settings.ai.agent.terminalContextLines': '既定で添付するターミナル出力行数',
+  'settings.ai.agent.terminalContextLinesHelp':
+    'セッション AI の送信時に直近 N 行のターミナル出力を自動で添付します。0 で無効になり、入力欄からいつでも削除できます。',
+  'settings.ai.agent.rememberedTools': '記憶されたツール承認',
+  'settings.ai.agent.rememberedToolsHelp':
+    '今後の実行で確認しないよう選択したツールです。消去すると次回の実行から毎回確認します。コマンドと破壊的操作は決して記憶されません。',
+  'settings.ai.agent.rememberedToolsNone': 'なし',
+  'settings.ai.agent.rememberedToolsClear': '記憶を消去',
+  'settings.ai.agent.rememberedToolsCleared': '実行をまたぐツール承認を消去しました',
+  'settings.ai.agent.rememberedToolsClearFailed': 'ツール承認を消去できませんでした',
+  'settings.ai.agent.rememberedTool.sftpWriteFile': 'ファイル書き込み',
+  'settings.ai.agent.rememberedTool.sftpUploadFile': 'ファイルアップロード',
+  'settings.ai.agent.rememberedTool.sftpDownloadFile': 'ファイルダウンロード',
   'settings.ai.agent.displayLevelLabel': '表示レベル',
   'settings.ai.agent.displayLevel.concise': '簡潔',
   'settings.ai.agent.displayLevel.standard': '標準',
@@ -1219,4 +1238,405 @@ export const settingsBaseJa: Record<string, string> = {
     '環境設定はローカルのアプリケーションデータに保存され、ホストデータベースには含まれません。ブラウザープレビューではローカルキャッシュが使用されます。',
   'settings.close': '設定を閉じる',
   'settings.title.suffix': 'の設定',
+  'settings.ai.mcp.title': 'MCP サーバー',
+  'settings.ai.mcp.description':
+    'AI アシスタントが外部 MCP ツール（stdio サブプロセスまたは Streamable HTTP）を呼び出せるようにします。外部ツールの呼び出しは毎回確認が必要です。',
+  'settings.ai.mcp.hint':
+    'サーバー設定はローカルの環境設定に保存されます。保存済みで有効なサーバーのみ AI に公開され、コマンド・環境変数・ヘッダーはモデルに送信されません。',
+  'settings.ai.mcp.add': 'サーバーを追加',
+  'settings.ai.mcp.refresh': '更新',
+  'settings.ai.mcp.loading': 'MCP サーバーを読み込み中…',
+  'settings.ai.mcp.emptyTitle': 'MCP サーバーがまだありません',
+  'settings.ai.mcp.empty':
+    'MCP サーバーを追加すると、AI アシスタントがそのツール（ファイル、データベース、検索など）を利用できます。',
+  'settings.ai.mcp.limitReached': 'MCP サーバーは最大 20 個まで追加できます。',
+  'settings.ai.mcp.createTitle': 'MCP サーバーを追加',
+  'settings.ai.mcp.editTitle': 'MCP サーバーを編集',
+  'settings.ai.mcp.dialogHint': '保存後、一覧から有効化・接続テスト・ツール確認ができます。',
+  'settings.ai.mcp.name': '名前',
+  'settings.ai.mcp.namePlaceholder': '例：ファイルシステム',
+  'settings.ai.mcp.transport': '転送方式',
+  'settings.ai.mcp.transportStdio': 'stdio（ローカルプロセス）',
+  'settings.ai.mcp.transportHttp': 'Streamable HTTP（HTTP 転送）',
+  'settings.ai.mcp.command': '起動コマンド',
+  'settings.ai.mcp.commandPlaceholder': '例：npx または /usr/local/bin/mcp-server',
+  'settings.ai.mcp.args': '起動引数',
+  'settings.ai.mcp.argsHelp': '1 行に 1 引数。シェルによる解析は行いません。',
+  'settings.ai.mcp.argsPlaceholder': '1 行に 1 引数',
+  'settings.ai.mcp.env': '環境変数',
+  'settings.ai.mcp.envHelp': 'この MCP プロセスにのみ渡されます。ログ出力やモデルへの送信は行いません。',
+  'settings.ai.mcp.envKey': '変数名',
+  'settings.ai.mcp.envValue': '値',
+  'settings.ai.mcp.addRow': '追加',
+  'settings.ai.mcp.removeRow': '行を削除',
+  'settings.ai.mcp.url': 'サーバー URL',
+  'settings.ai.mcp.urlPlaceholder': 'https://example.com/mcp（例）',
+  'settings.ai.mcp.headers': 'リクエストヘッダー',
+  'settings.ai.mcp.headersHelp': '各リクエストに付与され、認証トークンに適しています。モデルには送信されません。',
+  'settings.ai.mcp.headerKey': '名前',
+  'settings.ai.mcp.headerValue': '値',
+  'settings.ai.mcp.enabled': '有効',
+  'settings.ai.mcp.enabledHelp': '無効にしても設定は保持されますが、AI はツールを閲覧・呼び出しできません。',
+  'settings.ai.mcp.disabledBadge': '無効',
+  'settings.ai.mcp.save': '保存',
+  'settings.ai.mcp.saving': '保存中…',
+  'settings.ai.mcp.cancel': 'キャンセル',
+  'settings.ai.mcp.saved': 'MCP サーバーを保存しました',
+  'settings.ai.mcp.updated': 'MCP サーバーを更新しました',
+  'settings.ai.mcp.deleted': 'MCP サーバーを削除しました',
+  'settings.ai.mcp.deleteConfirm': '削除しますか？',
+  'settings.ai.mcp.delete': '削除',
+  'settings.ai.mcp.edit': '編集',
+  'settings.ai.mcp.test': '接続テスト',
+  'settings.ai.mcp.testing': 'テスト中…',
+  'settings.ai.mcp.testOk': '接続成功、{count} 個のツールが見つかりました',
+  'settings.ai.mcp.testFailed': '接続テストに失敗しました',
+  'settings.ai.mcp.discover': 'ツールを表示',
+  'settings.ai.mcp.toolsTitle': 'MCP ツール',
+  'settings.ai.mcp.toolsDescription': '{server} · プロトコル {protocol}',
+  'settings.ai.mcp.toolsEmpty': 'このサーバーはツールを公開していません',
+  'settings.ai.mcp.toolReadOnly': '読み取り専用',
+  'settings.ai.mcp.toolDestructive': '破壊的',
+  'settings.ai.mcp.toolNoDescription': '説明なし',
+  'settings.ai.mcp.copy': 'コピー',
+  'settings.ai.mcp.copied': 'コピーしました',
+  'settings.ai.mcp.copyFailed': 'コピーに失敗しました',
+  'settings.ai.mcp.close': '閉じる',
+  'settings.ai.mcp.externalTitle': '外部 Agent から Qterm を使う',
+  'settings.ai.mcp.externalDescription':
+    'qterm-cli の MCP サービスを Claude Code、Codex などの MCP 対応 Agent に接続します。保存済みのパスワードは渡されず、qterm-cli のツールのみ利用できます。',
+  'settings.ai.mcp.externalCommand': 'qterm-cli コマンド',
+  'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code（読み書き）',
+  'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code（読み取り専用）',
+  'settings.ai.mcp.externalJSONReadWrite': '汎用 MCP JSON（読み書き）',
+  'settings.ai.mcp.externalJSONReadOnly': '汎用 MCP JSON（読み取り専用）',
+  'settings.ai.mcp.errorLoad': 'MCP サーバーの読み込みに失敗しました',
+  'settings.ai.mcp.errorSave': 'MCP サーバーの保存に失敗しました',
+  'settings.ai.mcp.errorDelete': 'MCP サーバーの削除に失敗しました',
+  'settings.ai.mcp.errorDiscover': 'ツール一覧の読み込みに失敗しました',
+  'settings.ai.promptLibrary.title': 'ローカルルールとスキル',
+  'settings.ai.promptLibrary.description':
+    'ローカルの Markdown ファイルで AI を拡張します。ルールは自動で適用され、スキルは `/` から選びます。',
+  'settings.ai.promptLibrary.hint':
+    'ファイルはデータディレクトリの ai/ フォルダに置きます。フォルダがなければ空として表示され、ファイル作成後に更新してください。ルールとスキルはこのマシン内だけで使われ、アップロードや同期・バックアップはされません。',
+  'settings.ai.promptLibrary.loading': '読み込み中…',
+  'settings.ai.promptLibrary.rules': 'ルールファイル',
+  'settings.ai.promptLibrary.rulesCount': '{count} 件',
+  'settings.ai.promptLibrary.rulesDescription':
+    'ai/rules/*.md は AI 実行（質問と Agent）ごとにシステムプロンプトへ追記されます。プロジェクトの規約、出力の癖、境界に向いています。',
+  'settings.ai.promptLibrary.rulesEmpty':
+    'ルールファイルはありません。下のフォルダに .md ファイルを作成して更新してください。',
+  'settings.ai.promptLibrary.skillTemplates': 'スキルテンプレート',
+  'settings.ai.promptLibrary.skillsCount': '{count} 件',
+  'settings.ai.promptLibrary.skillsDescription':
+    'ai/skills/*.md は `/` メニューのスキルグループに表示されます。最初の見出しが名前、最初の本文行が説明で、選ぶと全文が入力欄に入ります。',
+  'settings.ai.promptLibrary.skillsEmpty':
+    'スキルテンプレートはありません。下のフォルダに .md ファイルを作成して更新してください。',
+  'settings.ai.promptLibrary.copyPath': 'パスをコピー',
+  'settings.ai.promptLibrary.copied': 'コピーしました',
+  'settings.ai.promptLibrary.copyFailed': 'コピーに失敗しました',
+  'settings.ai.promptLibrary.refresh': 'ルールとスキルを更新',
+  'settings.category.backup': 'バックアップと復元',
+  'settings.category.backup.description': 'エンドツーエンド暗号化されたローカルまたは WebDAV バックアップ',
+  'settings.backup.cancel': 'キャンセル',
+  'settings.backup.loadFailed': 'バックアップ設定を読み込めませんでした。',
+  'settings.backup.loading': 'バックアップ設定を読み込み中…',
+  'settings.backup.retry': '再試行',
+  'settings.backup.status.title': 'バックアップの状態',
+  'settings.backup.status.description':
+    'ホスト、グループ、スニペット、プロキシ、プロンプトルール、設定をエンドツーエンド暗号化でバックアップします。認証情報は任意です。',
+  'settings.backup.status.configured': '設定済み',
+  'settings.backup.status.notConfigured': '未設定',
+  'settings.backup.status.notConfiguredHint':
+    'バックアップ先がまだありません。下でローカルフォルダー、WebDAV、S3 互換ストレージのいずれかを選んで保存すると開始できます。',
+  'settings.backup.status.notConfiguredRunHint': '先にバックアップ先を設定してください。',
+  'settings.backup.status.targetLocal': 'ローカルフォルダー',
+  'settings.backup.status.targetWebdav': 'WebDAV',
+  'settings.backup.status.lastSuccess': '前回の成功',
+  'settings.backup.status.lastAttempt': '前回の試行',
+  'settings.backup.status.never': 'なし',
+  'settings.backup.status.retentionLabel': '保持ポリシー',
+  'settings.backup.status.retention': '最新 {keep} 件を保持',
+  'settings.backup.status.revealUnavailable':
+    '現在、復旧キーを表示できません。この端末のロックを解除し、このバックアップのキー記録が端末に残っている必要があります。ローカルの記録を失った場合は、新しい端末で同じバックアップ先を選び、保管しておいた復旧キーで「既存のバックアップを引き継ぐ」を実行してください。',
+  'settings.backup.status.lastError': '前回のバックアップに失敗しました: {message}',
+  'settings.backup.status.consecutiveFailures': '{count} 回連続で失敗',
+  'settings.backup.status.errorCode': 'エラーコード: {code}',
+  'settings.backup.status.httpWarning':
+    'この WebDAV URL は暗号化されていない HTTP を使用しています。ネットワーク上の誰でもバックアップのメタデータと暗号化された内容を確認できます。できるだけ HTTPS を使用してください。',
+  'settings.backup.status.run': '今すぐバックアップ',
+  'settings.backup.status.running': 'バックアップ中…',
+  'settings.backup.status.runSuccess': 'バックアップが完了しました。',
+  'settings.backup.status.runFailed': 'バックアップに失敗しました。エラーの詳細を確認して再試行してください。',
+  'settings.backup.status.reveal': '復旧キーを表示',
+  'settings.backup.status.revealing': '読み込み中…',
+  'settings.backup.status.revealFailed':
+    '復旧キーを取得できませんでした。このデバイスがロック解除されているか確認してください。',
+  'settings.backup.config.title': 'バックアップ先とスケジュール',
+  'settings.backup.config.description':
+    'バックアップ先、バックアップ方式、保持件数、含める内容、自動バックアップのスケジュールを選択します。',
+  'settings.backup.config.target': 'バックアップ先',
+  'settings.backup.config.targetLocal': 'ローカルフォルダー',
+  'settings.backup.config.targetLocalDescription':
+    '暗号化されたスナップショットをこのコンピューターまたはマウント済みドライブのフォルダーに保存します。',
+  'settings.backup.config.targetWebdav': 'WebDAV サーバー',
+  'settings.backup.config.targetWebdavDescription':
+    '暗号化されたスナップショットを、自前の Nextcloud などの WebDAV サーバーにアップロードします。',
+  'settings.backup.config.localPath': 'フォルダーのパス',
+  'settings.backup.config.localPathPlaceholder': '例: /Users/you/QtermBackup',
+  'settings.backup.config.localPathHint':
+    'アプリはこのパスの qterm-backup/v1 サブフォルダーにバックアップを保存します。このコンピューターまたはマウント済みドライブの絶対パスを入力してください。',
+  'settings.backup.config.chooseDirectory': 'フォルダーを選択',
+  'settings.backup.config.choosingDirectory': '開いています…',
+  'settings.backup.config.chooseFailed': 'フォルダー選択画面を開けませんでした。',
+  'settings.backup.config.webdavUrl': 'WebDAV URL',
+  'settings.backup.config.webdavUrlPlaceholder': 'https://example.com/remote.php/dav/files/ユーザー/',
+  'settings.backup.config.webdavUsername': 'ユーザー名',
+  'settings.backup.config.webdavUsernamePlaceholder': 'WebDAV ユーザー名',
+  'settings.backup.config.webdavPassword': 'パスワード',
+  'settings.backup.config.webdavPasswordPlaceholder': 'WebDAV パスワードを入力',
+  'settings.backup.config.webdavPasswordKeptPlaceholder':
+    '保存済み — 現在のパスワードを維持するには空欄のままにしてください',
+  'settings.backup.config.webdavPasswordHint':
+    'URL とユーザー名が変わっていないため、保存済みのパスワードを引き続き使用します。空欄のままにすると維持されます。',
+  'settings.backup.config.webdavPasswordHintNew':
+    'パスワードは保存後に表示されません。このマシンにのみ保存され、WebDAV サーバーにだけ送信されます。',
+  'settings.backup.config.httpWarning':
+    'HTTP では認証情報とデータが平文で送信されます。接続を暗号化するため HTTPS URL を使用してください。',
+  'settings.backup.config.includeCredentials': 'バックアップに認証情報を含める',
+  'settings.backup.config.includeCredentialsDescription':
+    'ホスト、グループ、スニペット、プロキシ、プロンプトルール、設定は常に含まれます。認証情報は任意です。',
+  'settings.backup.config.includeCredentialsOnWarning':
+    'パスワード、秘密鍵、プロキシの認証情報は暗号化されてバックアップ先にアップロードされます。バックアップを復号できる人は誰でも読めるため、バックアップ先と復旧キーを安全に保管してください。',
+  'settings.backup.config.includeCredentialsOffHint':
+    '認証情報は含まれません。復元後は認証情報が消去されるため再入力または再リンクが必要で、パスワード入力が再び求められる場合があります。',
+  'settings.backup.config.autoBackup': '自動バックアップ',
+  'settings.backup.config.autoBackupDescription':
+    'アプリを開いている間に、予定されたバックアップをバックグラウンドで実行します。',
+  'settings.backup.config.interval': 'バックアップ間隔',
+  'settings.backup.config.intervalUnit': '分',
+  'settings.backup.config.saving': '保存中…',
+  'settings.backup.config.save': '設定を保存',
+  'settings.backup.config.saved': 'バックアップ設定を保存しました。',
+  'settings.backup.config.savedAndRecovered':
+    'バックアップ設定を保存し、復旧キーで既存のバックアップを引き継ぎました。',
+  'settings.backup.config.saveFailed': 'バックアップ設定を保存できませんでした。',
+  'settings.backup.config.recoverExisting': '既存のバックアップを引き継ぐ',
+  'settings.backup.config.recoverExistingHint':
+    '暗号化されたバックアップがすでにありますか？復旧キーを入力してこのデバイスを再接続します。',
+  'settings.backup.recovery.title': 'バックアップ復旧キー',
+  'settings.backup.recovery.label': '復旧キー',
+  'settings.backup.recovery.lostWarning':
+    '端末のロック解除パスワードではなく、バックアップと一緒にアップロードされることもありません。この端末のキー記録が失われ、保存もしていない場合、誰もバックアップを復号できません。バックアップ先の外の安全な場所に保存してください。',
+  'settings.backup.recovery.copy': 'キーをコピー',
+  'settings.backup.recovery.copied': 'コピーしました',
+  'settings.backup.recovery.copyFailed': '自動でコピーできませんでした。キーを選択して手動でコピーしてください。',
+  'settings.backup.recovery.savedCheckbox': 'この復旧キーを書き留めるか安全に保管しました',
+  'settings.backup.recovery.saved': '保存しました',
+  'settings.backup.recover.title': '復旧キーでバックアップを引き継ぐ',
+  'settings.backup.recover.description':
+    'バックアップ先にはすでに暗号化されたバックアップがあります。このデバイスを接続して既存のデータを保つには、そのバックアップの復旧キーを入力してください。',
+  'settings.backup.recover.target': 'バックアップ先',
+  'settings.backup.recover.label': '復旧キー',
+  'settings.backup.recover.placeholder': 'QTRK-XXXX-XXXX-XXXX-…（例）',
+  'settings.backup.recover.hint':
+    '空白と大文字・小文字は区別されません。キーはこのダイアログ内にのみ保持され、閉じると消去されます。',
+  'settings.backup.recover.submit': 'バックアップのロックを解除',
+  'settings.backup.recover.submitting': 'ロック解除中…',
+  'settings.backup.recover.empty': '既存のバックアップの復旧キーを入力してください。',
+  'settings.backup.recover.failed':
+    'バックアップを引き継げませんでした。復旧キーとバックアップ先を確認して再試行してください。',
+  'settings.backup.snapshots.title': 'スナップショットと復元',
+  'settings.backup.snapshots.description':
+    'リモートのスナップショットとローカルのロールバックスナップショットを確認できます。どちらも復元に使え、復元の前に新しいローカルのロールバックスナップショットが保存されます。',
+  'settings.backup.snapshots.loading': 'スナップショットを読み込み中…',
+  'settings.backup.snapshots.loadFailed': 'スナップショット一覧を読み込めませんでした。',
+  'settings.backup.snapshots.remote': 'リモートのスナップショット',
+  'settings.backup.snapshots.remoteEmpty':
+    'リモートのスナップショットはまだありません。今すぐバックアップするか、次の自動バックアップをお待ちください。',
+  'settings.backup.snapshots.rollback': 'ローカルのロールバックスナップショット',
+  'settings.backup.snapshots.rollbackHint':
+    '復元のたびに、アプリはその時点の現在の状態を暗号化してローカルのロールバックスナップショットとして保存します。復元後は、新しいロールバックスナップショットを選んで今回の復元を取り消すこともできます。これらのスナップショットはこの端末にのみ残り、アップロードされず、最大 5 つまで保持されます。',
+  'settings.backup.snapshots.rollbackEmpty':
+    'ローカルのロールバックスナップショットはまだありません。最初の復元前に自動作成されます。',
+  'settings.backup.snapshots.kind.manual': '手動',
+  'settings.backup.snapshots.kind.scheduled': '定期',
+  'settings.backup.snapshots.kind.preRestore': 'ロールバック前',
+  'settings.backup.snapshots.kind.unknown': 'スナップショット',
+  'settings.backup.snapshots.counts':
+    'ホスト {hosts} · グループ {groups} · 認証情報 {credentials} · スニペット {snippets} · スニペットグループ {snippetGroups} · プロキシ {proxies} · プロンプトルール {promptRules}',
+  'settings.backup.snapshots.includesCredentials': '認証情報を含む',
+  'settings.backup.snapshots.excludesCredentials': '認証情報なし',
+  'settings.backup.snapshots.appVersion': 'アプリ {version}',
+  'settings.backup.snapshots.restore': 'このスナップショットを復元',
+  'settings.backup.snapshots.restoreTitle': 'このスナップショットを復元しますか?',
+  'settings.backup.snapshots.restoreDescription': 'このデバイスで何が置き換わるか確認してください。',
+  'settings.backup.snapshots.restoreWarning':
+    '復元すると、このスナップショットでこの端末のすべてのホスト、グループ、スニペット、プロキシ、プロンプトルールと関連設定が上書きされます。変更の前に、アプリは現在の状態を暗号化されたローカルのロールバックスナップショットとして自動保存します。このスナップショットはアップロードされず、後で今回の復元を取り消すのに使えます。',
+  'settings.backup.snapshots.restoreWithCredentials':
+    'このスナップショットには認証情報が含まれます。パスワード、秘密鍵、プロキシの認証情報も上書きされるため、現在の値を置き換えてよいか確認してください。',
+  'settings.backup.snapshots.restoreNoCredentials':
+    'このスナップショットは認証情報なしで保存されています。復元すると現在の認証情報が消去され、再入力または再リンクが必要になります。',
+  'settings.backup.snapshots.restoreConfirm': '上書きして復元',
+  'settings.backup.snapshots.restoring': '復元中…',
+  'settings.backup.snapshots.restoreFailed':
+    '復元に失敗しました。メッセージに別段の記載がない限り、現在のデータは変更されていません。',
+  'settings.backup.snapshots.restored': '{time} のバックアップから復元しました。',
+  'settings.backup.validation.pathRequired': 'フォルダーのパスを入力してください。',
+  'settings.backup.validation.pathAbsolute': '絶対パスを使用してください（例: /Users/you/Backup または D:\\Backup）。',
+  'settings.backup.validation.urlRequired': 'WebDAV URL を入力してください。',
+  'settings.backup.validation.urlInvalid':
+    '有効な http:// または https:// の URL を、ホスト名を含み、認証情報・クエリ・フラグメントなしで入力してください。',
+  'settings.backup.validation.usernameRequired': 'WebDAV ユーザー名を入力してください。',
+  'settings.backup.validation.passwordRequired': 'WebDAV パスワードを入力してください。',
+  'settings.backup.validation.passwordRequiredAfterChange':
+    'URL またはユーザー名が変わったため、保存済みのパスワードは再利用できません。パスワードを再入力してください。',
+  'settings.backup.validation.interval': 'バックアップ間隔は 1 から 10080 までの整数（分）で指定してください。',
+  'settings.backup.error.invalidRecoveryKey':
+    '復旧キーが正しくありません。入力ミスがないか確認して再試行してください。',
+  'settings.backup.error.keyringMismatch':
+    'この復旧キーはバックアップ先と一致しないか、このデバイスにすでに別のバックアップキーがあります。',
+  'settings.backup.error.recoveryRequired':
+    'このバックアップ先にはすでに暗号化されたバックアップがあります。このデバイスを接続するには復旧キーを入力してください。',
+  'settings.backup.error.integrity':
+    'バックアップの整合性チェックに失敗しました。データが破損している可能性があります。',
+  'settings.backup.error.unsupportedVersion':
+    'このバックアップはより新しいバージョンで作成されたため、ここでは読み取れません。',
+  'settings.backup.error.tooLarge': 'バックアップまたはスナップショットが大きすぎて処理できません。',
+  'settings.backup.error.invalidInput': 'バックアップ先と設定を確認してください。受け付けられない値があります。',
+  'settings.backup.error.notConfigured': 'バックアップはまだ設定されていません。',
+  'settings.backup.error.recoveryUnavailable':
+    'このデバイスでは復旧キーを利用できません。アプリのロックを解除するか、復旧キーでバックアップを引き継いでください。',
+  'settings.backup.error.snapshotNotFound':
+    'そのスナップショットはバックアップ先にもう存在しません。一覧を更新して再試行してください。',
+  'settings.backup.error.busy': '別のバックアップ操作が実行中です。完了してから再試行してください。',
+  'settings.backup.error.targetAuth':
+    'バックアップ先に認証情報が拒否されました。WebDAV のユーザー名とパスワード、または S3 アクセスキー ID とシークレットアクセスキーを確認してください。',
+  'settings.backup.error.targetTransport':
+    'バックアップ先に接続できませんでした。パスまたはネットワーク接続を確認してください。',
+  'settings.backup.error.targetRejected':
+    'バックアップ先がリクエストを拒否しました。権限と空き容量を確認してください。',
+  'settings.backup.error.failed': 'バックアップ操作に失敗しました。バックアップ先を確認して再試行してください。',
+  'settings.backup.error.dialogUnavailable':
+    'この環境ではフォルダー選択画面を開けません。パスを手動で入力してください。',
+  'settings.backup.error.cancelled': '操作をキャンセルしました。',
+  'settings.backup.error.timeout': '操作がタイムアウトしました。再試行してください。',
+  'settings.backup.error.unknown': 'バックアップの処理中に問題が発生しました。再試行してください。',
+  'settings.backup.config.mode': 'バックアップ方式',
+  'settings.backup.config.modeVersioned': '履歴バージョンを保持',
+  'settings.backup.config.modeVersionedRecommended': 'おすすめ',
+  'settings.backup.config.modeVersionedDescription':
+    'バックアップのたびに新しいスナップショットを追加し、保持件数に従って古いスナップショットを自動的に整理します。',
+  'settings.backup.config.modeLatest': '最新の 1 つのみ保持',
+  'settings.backup.config.modeLatestDescription':
+    'バックアップが成功するたびに古いスナップショットを削除し、最新の 1 つだけを残します。最新の状態だけが必要な場合に適しています。',
+  'settings.backup.config.modeLatestNote':
+    '保存後、次回のバックアップ成功時に反映され、古いスナップショットが整理されます。このモードでは保持件数は使用されません。',
+  'settings.backup.status.modeLabel': 'バックアップ方式',
+  'settings.backup.status.modeVersioned': '履歴バージョンを保持',
+  'settings.backup.status.modeLatest': '最新の 1 つのみ保持',
+  'settings.backup.status.retentionLatest': '最新の 1 つのみ保持',
+  'settings.backup.status.recoveryKeyHint':
+    '復旧キーは新しい端末でバックアップを復号して引き継ぐためのものです。前もって安全に保管してください。端末のロック解除パスワードではなく、バックアップと一緒にアップロードされることもありません。',
+  'settings.backup.snapshots.restoredRollback':
+    '{time} のローカルロールバックスナップショットから復元しました。復元前の状態は新しいロールバックスナップショットとして保存されました。',
+  'settings.backup.snapshots.localOnly': 'この端末のみ',
+  'settings.backup.snapshots.restoreRollbackTitle': 'ローカルのロールバックスナップショットから復元しますか？',
+  'settings.backup.snapshots.restoreRollbackDescription':
+    'このロールバックスナップショットはこの端末にのみ保存され、資格情報を含みます。復元の前に、現在の状態を新しいローカルのロールバックスナップショットとして保存します。',
+  'settings.backup.snapshots.restoreRollbackWarning':
+    '復元すると、このローカルのロールバックスナップショットで、この端末のすべてのホスト、グループ、スニペット、プロキシ、プロンプトルールと関連設定が上書きされます。復元の前に、アプリは現在の状態を新しい暗号化されたローカルのロールバックスナップショットとして保存します。復元結果が想定と異なる場合は、その新しいロールバックスナップショットで今回の復元を取り消せます。',
+  'settings.backup.snapshots.restoreRollbackCredentials':
+    'ローカルのロールバックスナップショットには常に資格情報が含まれ、この端末にのみ保存されてアップロードされません。復元すると、そのパスワード、秘密鍵、プロキシの資格情報が戻ります。',
+  'settings.backup.snapshots.restoreRollbackConfirm': 'ロールバックスナップショットから復元',
+  'settings.backup.recovery.help':
+    '機種変更、再インストール、ローカルデータの消失後に、新しい端末でバックアップを引き継いで復号するために使います。この端末のロックが解除されている間は、いつでも戻って確認できます。',
+  'settings.backup.recovery.warningTitle': '復旧キーを安全に保管してください',
+  'settings.backup.config.retention': '保持件数',
+  'settings.backup.config.retentionDescription':
+    '最新のリモートスナップショットを指定件数まで保持し、超えた分は古いものから自動的に削除します。0 にすると設定の保存時にすべてのリモートスナップショットが削除され、以後も保持しません。',
+  'settings.backup.config.retentionUnit': '件',
+  'settings.backup.validation.retention':
+    '保持件数は 0 から 365 までの整数で指定してください。0 にするとすべてのリモートスナップショットが削除されます。',
+  'settings.backup.status.retentionNone': 'リモートスナップショットを保持しない（0 件）',
+  'settings.backup.status.targetS3': 'S3 互換ストレージ',
+  'settings.backup.status.nextRetry': '次回の自動再試行: {time}',
+  'settings.backup.status.retryNow': '今すぐ再試行',
+  'settings.backup.status.retryDisabledHint':
+    '自動バックアップはオフです。オンにすると、失敗したバックアップは自動的に再試行されます。',
+  'settings.backup.status.s3HttpWarning':
+    'この S3 エンドポイントは暗号化されていない HTTP を使用しているため、認証情報とバックアップデータが平文で流れます。HTTPS のエンドポイントを使用してください。',
+  'settings.backup.config.targetS3': 'S3 互換ストレージ',
+  'settings.backup.config.targetS3Description':
+    'セルフホストの MinIO など、S3 互換のオブジェクトストレージに暗号化スナップショットをアップロードします。',
+  'settings.backup.config.s3Endpoint': 'S3 エンドポイント',
+  'settings.backup.config.s3EndpointPlaceholder': '例: https://s3.example.com',
+  'settings.backup.config.s3EndpointHint':
+    'S3 互換サービスのエンドポイント（http/https）を入力してください。ユーザー情報、クエリパラメータ、フラグメントは指定できません。',
+  'settings.backup.config.s3Region': 'リージョン',
+  'settings.backup.config.s3RegionPlaceholder': '例: us-east-1',
+  'settings.backup.config.s3Bucket': 'バケット',
+  'settings.backup.config.s3BucketPlaceholder': '例: qterm-backups',
+  'settings.backup.config.s3BucketHint':
+    '小文字、数字、ピリオド、ハイフンの 3〜63 文字で、先頭と末尾は英数字にし、連続するピリオドは使えません。',
+  'settings.backup.config.s3Prefix': 'オブジェクトプレフィックス（任意）',
+  'settings.backup.config.s3PrefixPlaceholder': '例: backups/qterm',
+  'settings.backup.config.s3PrefixHint':
+    'バックアップはこのプレフィックスの下に保存されます。空欄ならバケットのルートに保存され、先頭と末尾のスラッシュは自動的に取り除かれます。',
+  'settings.backup.config.s3AccessKeyId': 'アクセスキー ID',
+  'settings.backup.config.s3AccessKeyIdPlaceholder': 'S3 アクセスキー ID を入力',
+  'settings.backup.config.s3SecretAccessKey': 'シークレットアクセスキー',
+  'settings.backup.config.s3SecretAccessKeyPlaceholder': 'S3 シークレットアクセスキーを入力',
+  'settings.backup.config.s3SecretAccessKeyKeptPlaceholder':
+    '保存済み — 空欄のままにすると現在のシークレットを継続使用します',
+  'settings.backup.config.s3SecretAccessKeyHint':
+    'エンドポイント、リージョン、バケット、プレフィックス、アクセスキー ID が変わっていないため、保存済みのシークレットを引き続き使用します。空欄のままで構いません。',
+  'settings.backup.config.s3SecretAccessKeyHintNew':
+    'シークレットは保存後に再表示されません。このデバイスにのみ保存され、S3 ストレージにのみ送信されます。',
+  'settings.backup.config.s3HttpWarning':
+    'この S3 エンドポイントは暗号化されていない HTTP を使用しており、認証情報とバックアップデータが平文で流れます。できるだけ HTTPS を使用してください。',
+  'settings.backup.config.notifyOnFailure': '自動バックアップの失敗時にシステム通知を送る',
+  'settings.backup.config.notifyOnFailureDescription':
+    'システム通知は、自動バックアップが連続して失敗した最初の失敗時にのみ送信されます。手動バックアップの失敗はアプリ内にエラーが表示され、通知は送信されません。',
+  'settings.backup.validation.s3EndpointRequired': 'S3 エンドポイントを入力してください。',
+  'settings.backup.validation.s3EndpointInvalid':
+    'ホスト名を含み、ユーザー情報・クエリパラメータ・フラグメントを含まない有効な http:// または https:// エンドポイントを入力してください。',
+  'settings.backup.validation.s3RegionRequired': 'S3 リージョンを入力してください。',
+  'settings.backup.validation.s3RegionInvalid':
+    'リージョンは英数字とハイフンの 1〜64 文字で、先頭と末尾は英数字にしてください。',
+  'settings.backup.validation.s3BucketRequired': 'S3 バケット名を入力してください。',
+  'settings.backup.validation.s3BucketInvalid':
+    'バケットは小文字・数字・ピリオド・ハイフンの 3〜63 文字で、先頭と末尾は英数字にし、連続するピリオドは使えません。',
+  'settings.backup.validation.s3PrefixInvalid':
+    'プレフィックスの各セグメントは英数字、ピリオド、アンダースコア、ハイフンのみで、"." や ".." は使用できず、全体で 512 文字以内にしてください。',
+  'settings.backup.validation.s3AccessKeyRequired': 'S3 アクセスキー ID を入力してください。',
+  'settings.backup.validation.s3AccessKeyInvalid':
+    'アクセスキー ID は 1〜256 文字で、改行やヌル文字を含めることはできません。',
+  'settings.backup.validation.s3SecretRequired': 'S3 シークレットアクセスキーを入力してください。',
+  'settings.backup.validation.s3SecretRequiredAfterChange':
+    'S3 エンドポイント、リージョン、バケット、プレフィックス、アクセスキー ID のいずれかが変更されたため、保存済みのシークレットは再利用できません。もう一度入力してください。',
+  'settings.backup.validation.s3SecretInvalid':
+    'シークレットアクセスキーは 1〜1024 文字で、改行やヌル文字を含めることはできません。',
+  'settings.backup.snapshots.drill': '復元ドリル',
+  'settings.backup.snapshots.drilling': 'ドリルを実行中…',
+  'settings.backup.snapshots.drillHint':
+    '最新のリモートスナップショットをダウンロードして検証します。現在のデータは変更しません。',
+  'settings.backup.snapshots.drillDisabledHint': 'まずバックアップを 1 回完了してから復元ドリルを実行してください。',
+  'settings.backup.snapshots.drillSuccess':
+    '復元ドリル合格：{time} のバックアップ（{objects} 個のオブジェクト）を検証しました。現在のデータは変更していません。',
+  'settings.backup.snapshots.drillFailed': '復元ドリルに失敗しました。現在のデータは変更されていません。',
+  'settings.backup.snapshots.drillNever':
+    '復元ドリルは最新のバックアップをダウンロードして検証するだけで、現在のデータは変更しません。',
+  'settings.backup.snapshots.lastDrillSuccess': '前回の復元ドリル合格 · {time}',
+  'settings.backup.snapshots.lastDrillFailed': '前回の復元ドリル失敗 · {time} · {message}',
+  'settings.backup.notifications.failureTitle': 'Qterm 自動バックアップ失敗',
+  'settings.backup.notifications.failureBodyWithRetry':
+    '自動バックアップが {failures} 回連続で失敗しました。{time} に自動的に再試行します。詳細は「設定 → バックアップと復元」で確認してください。',
+  'settings.backup.notifications.failureBodyNoRetry':
+    '自動バックアップが {failures} 回連続で失敗しました。詳細は「設定 → バックアップと復元」で確認してください。',
+  'settings.backup.error.rollbackDetected':
+    'リモートバックアップがこのデバイスの記録より古いか空になっているため、ロールバックや置き換えの可能性があります。操作を拒否しました。他の人がバックアップ先を変更していないか確認してから再試行してください。',
+  'settings.backup.error.notificationUnavailable':
+    'この環境ではシステム通知を送信できません。未対応か、通知の権限が不足している可能性があります。',
+  'settings.backup.error.notificationFailed': 'システム通知の送信に失敗しました。',
 }

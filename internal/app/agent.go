@@ -57,6 +57,10 @@ func (s *Service) AIAgentStart(ctx context.Context, input ai.StartInput) (ai.Age
 			input.SnippetIndex = snippetIndex
 		}
 	}
+
+	input.CustomPrompt = combineAICustomPrompt(input.CustomPrompt, loadAIPromptLibrary(s.dataRoot).RulesPrompt)
+
+	input.RememberedTools = s.loadRememberedAITools(ctx)
 	s.agentLog("", "start.request", fmt.Sprintf(
 		"provider=%s type=%s model=%s mode=%s channel=%s kind=%s session=%s promptBytes=%d history=%d",
 		input.ProviderID, input.ProviderType, input.Model, input.ApprovalMode,
@@ -109,6 +113,13 @@ func (s *Service) AIAgentDecide(input ai.DecideInput) (ai.AgentSnapshot, error) 
 	if err != nil {
 		s.agentLog(input.RunID, "decide.error", err.Error())
 		return ai.AgentSnapshot{}, publicError(err)
+	}
+
+	if input.Approve && input.Remember {
+		if rememberErr := s.rememberApprovedAITools(context.Background(), snapshot.Run.AllowedTools); rememberErr != nil {
+			s.agentLog(input.RunID, "decide.remember_error", rememberErr.Error())
+			slog.Warn("ai remembered tools save failed", "runId", input.RunID, "error", rememberErr)
+		}
 	}
 	s.agentLog(input.RunID, "decide.ok", fmt.Sprintf("approve=%v step=%s", input.Approve, input.StepID))
 	return snapshot, nil
@@ -175,6 +186,11 @@ func (executor sessionAgentExecutor) ExecuteTool(ctx context.Context, request ai
 		return executor.executeLocalTool(ctx, request)
 	case ai.StepKindWebFetch:
 		return executor.executeWebTool(ctx, request)
+	case ai.StepKindMcpListServers, ai.StepKindMcpListTools,
+		ai.StepKindMcpListResources, ai.StepKindMcpReadResource,
+		ai.StepKindMcpListPrompts, ai.StepKindMcpGetPrompt,
+		ai.StepKindMcpCall:
+		return executor.executeMcpTool(ctx, request)
 	default:
 
 		return ai.StepResult{}, errno.New(errno.CodeInvalidArg, "ai.agent.tool_unrouted", string(request.Kind))

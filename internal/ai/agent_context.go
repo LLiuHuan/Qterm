@@ -6,11 +6,14 @@ import (
 )
 
 const (
-	defaultAgentPromptBytes      = 96 << 10
-	minAgentPromptBytes          = 4 << 10
-	compressedObservationBytes   = 1 << 10
-	maxAgentContextInjectedBytes = 8 << 10
-	truncatedObservationMarker   = "\n[observation truncated to fit the context budget]"
+	defaultAgentPromptBytes    = 96 << 10
+	minAgentPromptBytes        = 4 << 10
+	compressedObservationBytes = 1 << 10
+
+	maxAgentContextInjectedBytes = 512 << 10
+
+	maxAgentPromptWithContextBytes = 640 << 10
+	truncatedObservationMarker     = "\n[observation truncated to fit the context budget]"
 )
 
 var (

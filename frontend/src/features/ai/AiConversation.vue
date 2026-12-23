@@ -4,7 +4,9 @@ import {
   ArrowDown,
   Check,
   ChevronDown,
+  ChevronUp,
   Copy,
+  Database,
   Clock,
   History,
   Pencil,
@@ -15,9 +17,16 @@ import {
   SquarePen,
   Terminal,
   Archive,
+  CheckCircle2,
+  Circle,
+  GitFork,
+  ListChecks,
+  LoaderCircle,
+  Paperclip,
+  Search,
   Undo2,
 } from '@lucide/vue'
-import { IconButton, QtermButton } from '../../components/common'
+import { IconButton, QtermButton, QtermInput } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { ScrollArea } from '../../components/common/control-primitives'
 import {
@@ -27,6 +36,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Message,
   MessageContent,
@@ -61,11 +71,17 @@ import {
   type AIExecutionChannel,
 } from '../../services/aiApproval'
 import { applyCustomPrompt, loadAIContextSettings } from '../../services/aiContext'
+import {
+  combineAIContextPrompt,
+  loadAIPromptLibrary,
+  toSlashSkillItems,
+  type AIPromptSkill,
+} from '../../services/aiPromptLibrary'
 import { translateErrorKey } from '../../services/errors'
 import { recordAudit } from '../../services/aiAudit'
 import { clearAILaunch, useAILaunch } from '../../services/aiAgentLaunch'
 import { runCommandInSession } from '../sessions/terminalInput'
-import { readTerminalTail } from '../sessions/terminalTail'
+import { readTerminalTail, TERMINAL_TAIL_LINES } from '../sessions/terminalTail'
 import { captureCommandOutput } from '../../services/aiCommandCapture'
 import { createSessionGateway, type SessionState } from '../../services/sessions'
 import AiCommandCard from './AiCommandCard.vue'
@@ -75,10 +91,9 @@ import AiContextSourcesDialog from './AiContextSourcesDialog.vue'
 import {
   addContextSource,
   buildContext,
-  byteLength,
+  inferContextWindowTokens,
   readContextFile,
-  truncateUtf8Tail,
-  AI_CONTEXT_BUDGET_BYTES,
+  resolveContextBudget,
   type AiContextSource,
   type ContextSourceInput,
   type ContextSourceErrorCode,
@@ -91,7 +106,9 @@ import { Task } from '../../components/ai-elements/task'
 import AiToolCard from './AiToolCard.vue'
 import AiToolConfirmation from './AiToolConfirmation.vue'
 import AiUserQuestion from './AiUserQuestion.vue'
+import AiMcpCallConfirmation from './AiMcpCallConfirmation.vue'
 import AiHostMentionMenu, { type MentionHost } from './AiHostMentionMenu.vue'
+import AiSlashMenu, { type SlashMenuItem } from './AiSlashMenu.vue'
 import AiHistoryDialog from '../../components/dialogs/AiHistoryDialog.vue'
 import {
   findProvider,
@@ -123,6 +140,7 @@ import {
 } from '../../services/aiConversationStore'
 import { useAiAgentTurn, type AiAgentTurnIdentity } from '../../composables/useAiAgentTurn'
 import { requestSnippetCreator } from '../../services/snippetCreator'
+import { createSnippetGateway, type Snippet } from '../../services/snippets'
 import {
   extractThinkContent,
   looksLikeStructuredReply,
@@ -131,6 +149,7 @@ import {
 } from '../../services/aiStructuredOutput'
 import {
   AGENT_SETTINGS_CHANGED_EVENT,
+  AgentPlanStatus,
   readAgentSettings,
   writeAgentSettings,
   RunState,
@@ -199,7 +218,7 @@ const contextCompacting = ref(false)
 const selectedHosts = ref<MentionHost[]>([])
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024
-const MAX_IMAGE_COUNT = 4
+const MAX_IMAGE_COUNT = 10
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const pendingImages = ref<string[]>([])
 
@@ -241,6 +260,9 @@ interface QueuedMessage {
 const queuedMessages = ref<QueuedMessage[]>([])
 
 const displayLevel = ref(readAgentSettings().displayLevel)
+
+const terminalContextLines = ref(readAgentSettings().terminalContextLines)
+const autoTerminalActive = ref(false)
 const mentionOpen = ref(false)
 const selectedHostIds = computed(() => selectedHosts.value.map((host) => host.id))
 
@@ -287,6 +309,7 @@ const backgroundCancel = ref<(() => void) | null>(null)
 const captureCancel = ref<(() => void) | null>(null)
 const scroll = ref<InstanceType<typeof ScrollArea> | null>(null)
 const scrollViewport = ref<HTMLElement | null>(null)
+const conversationRoot = ref<HTMLElement | null>(null)
 const showScrollToLatest = ref(false)
 const isNearBottom = ref(true)
 
@@ -296,6 +319,13 @@ const historyOpen = ref(false)
 const viewingLegacyHistory = ref(false)
 
 const activeArchiveId = ref('')
+
+const searchOpen = ref(false)
+const searchQuery = ref('')
+const searchIndex = ref(0)
+let searchOpenToken = 0
+
+const forkConfirmIndex = ref<number | null>(null)
 
 const streamSession = ref<{ stop: () => void } | null>(null)
 let streamGeneration = 0
@@ -344,24 +374,31 @@ function agentReplyContent(run: AgentRun): string {
   return run.draft || (run.notes ?? []).join('\n')
 }
 
+function branchTitle(base: string): string {
+  const suffix = t('shell.aiChat.forkTitleSuffix')
+  const title = base.trim() || t('shell.aiChat.historyUntitled')
+  return title.endsWith(suffix) ? title : `${title}${suffix}`
+}
+
 function persistUnifiedConversation(): boolean {
   const record = conversation.value
   if (!record) return false
   if (viewingLegacyHistory.value) return true
 
   if (messages.value.length && messages.value.every((message) => message.legacy)) return true
+  const derivedTitle = messages.value[0]?.compacted
+    ? record.title
+    : messages.value
+        .find((message) => message.role === 'user' && !message.legacy)
+        ?.content.trim()
+        .slice(0, 60) || record.title
   const next: AiConversationRecord = {
     ...record,
     providerId: provider.value?.id,
     model: provider.value?.model,
     updatedAt: Date.now(),
 
-    title: messages.value[0]?.compacted
-      ? record.title
-      : messages.value
-          .find((message) => message.role === 'user' && !message.legacy)
-          ?.content.trim()
-          .slice(0, 60) || record.title,
+    title: record.branch ? branchTitle(derivedTitle) : derivedTitle,
     messages: messages.value
       .filter((message): message is ChatMessage & { id: string } => Boolean(message.id))
       .map((message) => ({
@@ -411,6 +448,8 @@ function refreshArchivedChats(): void {
     title: record.title,
     updatedAt: record.updatedAt,
     messages: record.messages,
+    branch: record.branch,
+    parentId: record.parentId,
     legacy: Boolean(props.hostId && !record.hostId),
     modelLabel: [
       record.providerId ? readProviders().find((item) => item.id === record.providerId)?.name : '',
@@ -491,8 +530,16 @@ function isAskUserStep(step: AgentStep): boolean {
   return step.kind === StepKind.StepKindAskUser
 }
 
+function isMcpCallStep(step: AgentStep): boolean {
+  return step.kind === StepKind.StepKindMcpCall
+}
+
 function isRememberableTool(step: AgentStep): boolean {
-  return step.kind === StepKind.StepKindSftpWriteFile
+  return (
+    step.kind === StepKind.StepKindSftpWriteFile ||
+    step.kind === StepKind.StepKindSftpUploadFile ||
+    step.kind === StepKind.StepKindSftpDownloadFile
+  )
 }
 
 function structuredReply(message: ChatMessage): StructuredReply | null {
@@ -592,8 +639,25 @@ function agentRunSeconds(message: ChatMessage): number | null {
 function agentAutomaticSteps(message: ChatMessage): AgentStep[] {
   if (displayLevel.value === 'concise') return []
   return (message.agentRun?.steps ?? []).filter(
-    (step) => step.kind !== StepKind.StepKindAnswer && !shouldRenderAgentApproval(step),
+    (step) =>
+      step.kind !== StepKind.StepKindAnswer &&
+      step.kind !== StepKind.StepKindUpdatePlan &&
+      !shouldRenderAgentApproval(step),
   )
+}
+
+function agentStepCount(message: ChatMessage): number {
+  return (message.agentRun?.steps ?? []).filter((step) => step.kind !== StepKind.StepKindUpdatePlan).length
+}
+
+function agentPlanDone(message: ChatMessage): number {
+  return (message.agentRun?.plan ?? []).filter((item) => item.status === AgentPlanStatus.AgentPlanCompleted).length
+}
+
+function agentPlanStatusLabel(status: AgentPlanStatus): string {
+  if (status === AgentPlanStatus.AgentPlanCompleted) return t('shell.aiChat.agent.planStatusCompleted')
+  if (status === AgentPlanStatus.AgentPlanInProgress) return t('shell.aiChat.agent.planStatusInProgress')
+  return t('shell.aiChat.agent.planStatusPending')
 }
 
 function agentReasoningRounds(message: ChatMessage): Array<{ round: number; text: string }> {
@@ -647,21 +711,30 @@ const SCROLL_BOTTOM_THRESHOLD = 48
 
 function selectChannel(value: string): void {
   if (composerBusy.value || executing.value || reviewBusy.value) return
+  if (value === 'background' && props.sessionId && !backgroundAvailable.value) return
   executionChannel.value = value === 'terminal' ? 'terminal' : 'background'
   writeAgentSettings({ ...readAgentSettings(), executionChannel: executionChannel.value })
 }
 
-const channelOptions = computed(() => [
-  {
-    value: 'background',
-    label:
-      props.sessionId && !backgroundAvailable.value
-        ? `${t('shell.aiChat.background')} · ${t('shell.aiChat.backgroundSSHOnly')}`
-        : t('shell.aiChat.background'),
-  },
-  { value: 'terminal', label: t('shell.aiChat.terminalExecution') },
-])
+const channelOptions = computed(() => {
+  const backgroundDisabled = Boolean(props.sessionId) && !backgroundAvailable.value
+  return [
+    {
+      value: 'background',
+      label: t('shell.aiChat.background'),
+      disabled: backgroundDisabled,
+      title: backgroundDisabled ? t('shell.aiChat.backgroundSSHOnly') : undefined,
+    },
+    {
+      value: 'terminal',
+      label: t('shell.aiChat.terminalExecution'),
+      disabled: false,
+      title: undefined,
+    },
+  ]
+})
 
+const roundCount = computed(() => messages.value.filter((message) => message.role === 'user').length)
 const agentBusy = computed(() => agentTurn.live.value || agentTurn.starting.value)
 const composerBusy = computed(() => busy.value || agentBusy.value)
 const agentDeciding = computed(() => agentTurn.deciding.value)
@@ -685,6 +758,53 @@ const latestRequestContext = computed<{ breakdown: AIContextBreakdown; mode: 'as
   }
   return null
 })
+
+const sessionUsage = computed<AIUsage | null>(() => {
+  const values = messages.value.map((message) => message.usage).filter((value): value is AIUsage => Boolean(value))
+  if (!values.length) return null
+  return values.reduce<AIUsage>(
+    (total, value) => ({
+      ...(total.inputTokens !== undefined || value.inputTokens !== undefined
+        ? { inputTokens: (total.inputTokens ?? 0) + (value.inputTokens ?? 0) }
+        : {}),
+      ...(total.outputTokens !== undefined || value.outputTokens !== undefined
+        ? { outputTokens: (total.outputTokens ?? 0) + (value.outputTokens ?? 0) }
+        : {}),
+      ...(total.totalTokens !== undefined || value.totalTokens !== undefined
+        ? { totalTokens: (total.totalTokens ?? 0) + (value.totalTokens ?? 0) }
+        : {}),
+      ...(total.cacheReadTokens !== undefined || value.cacheReadTokens !== undefined
+        ? { cacheReadTokens: (total.cacheReadTokens ?? 0) + (value.cacheReadTokens ?? 0) }
+        : {}),
+      ...(total.cacheWriteTokens !== undefined || value.cacheWriteTokens !== undefined
+        ? { cacheWriteTokens: (total.cacheWriteTokens ?? 0) + (value.cacheWriteTokens ?? 0) }
+        : {}),
+    }),
+    {},
+  )
+})
+const usageRoundCount = computed(
+  () => messages.value.filter((message) => message.role === 'assistant' && Boolean(message.usage)).length,
+)
+
+const tokenSummary = computed(() => {
+  const summary = sessionUsage.value
+  if (!summary) return t('shell.aiChat.providerUsageUnavailable')
+  const rounds = t('shell.aiChat.usageRounds', { count: usageRoundCount.value, total: roundCount.value })
+  const total =
+    summary.totalTokens === undefined
+      ? t('shell.aiChat.totalTokensUnavailable')
+      : `${formatCount(summary.totalTokens)} tok`
+  return `${total} · ${rounds}`
+})
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat().format(Math.max(0, Math.round(value)))
+}
+
+function formatOptionalCount(value: number | undefined): string {
+  return value === undefined ? t('shell.aiChat.providerUsageUnavailable') : `${formatCount(value)} tok`
+}
 
 function updateUsage(value: unknown): void {
   if (!value || typeof value !== 'object') return
@@ -730,43 +850,75 @@ function addSource(input: ContextSourceInput): void {
     sourceError(result.error.code)
     return
   }
-  const built = buildContext(result.sources)
-  if (built.error) {
-    sourceError(built.error.code)
-    return
-  }
   contextSources.value = result.sources
   contextSourcesError.value = ''
+}
+
+function readCurrentTerminalTail(lines: number): string {
+  const limit = lines > 0 ? lines : TERMINAL_TAIL_LINES
+  const live = props.sessionId ? readTerminalTail(props.sessionId, limit) : ''
+  if (live.trim()) return live
+  return props.terminalContext ?? ''
+}
+
+interface TerminalSourceResult {
+  sources?: AiContextSource[]
+  error?: ContextSourceErrorCode
+}
+
+function terminalSourceFor(raw: string, existing: AiContextSource[]): TerminalSourceResult {
+  if (!raw.trim()) return { error: 'source_empty' }
+  const label = t('shell.aiChat.contextSources.kind.terminal')
+
+  const result = addContextSource(existing, { kind: 'terminal', label, text: raw })
+  if (result.error) return { error: result.error.code }
+  return { sources: result.sources }
 }
 
 function addTerminalSource(): void {
   if (composerBusy.value || contextReading.value || !connectionAvailable.value || viewingLegacyHistory.value) return
   const existing = contextSources.value.filter((item) => item.kind !== 'terminal')
-  const label = t('shell.aiChat.contextSources.kind.terminal')
-  const raw = props.terminalContext ?? readTerminalTail(props.sessionId ?? '')
-  if (!raw.trim()) {
-    sourceError('source_empty')
-    return
-  }
-  const remaining = AI_CONTEXT_BUDGET_BYTES - buildContext(existing).bytes - byteLength(`[${label}]\n\n`)
-  const marker = '[terminal context truncated]\n'
-  if (remaining <= byteLength(marker)) {
-    sourceError('context_budget')
-    return
-  }
-  const tail = truncateUtf8Tail(raw, byteLength(raw) > remaining ? remaining - byteLength(marker) : remaining)
-  const result = addContextSource(existing, {
-    kind: 'terminal',
-    label,
-    text: (tail.truncated ? marker : '') + tail.text,
-    truncated: tail.truncated,
-  })
+  const result = terminalSourceFor(readCurrentTerminalTail(terminalContextLines.value), existing)
   if (result.error) {
-    sourceError(result.error.code)
+    sourceError(result.error)
     return
   }
-  contextSources.value = result.sources
+  contextSources.value = result.sources!
   contextSourcesError.value = ''
+}
+
+function autoTerminalEligible(): boolean {
+  return (
+    terminalContextLines.value > 0 &&
+    !globalMode.value &&
+    connectionAvailable.value &&
+    !viewingLegacyHistory.value &&
+    !composerBusy.value &&
+    !contextReading.value
+  )
+}
+
+function refreshAutoTerminalSource(force = false): void {
+  if (!autoTerminalActive.value) return
+  const existing = contextSources.value.filter((item) => item.kind !== 'terminal')
+  if (!autoTerminalEligible()) {
+    contextSources.value = existing
+    return
+  }
+
+  if (!force && !draft.value.trim()) return
+  const result = terminalSourceFor(readCurrentTerminalTail(terminalContextLines.value), existing)
+  if (result.error) {
+    contextSources.value = existing
+    return
+  }
+  contextSources.value = result.sources!
+  contextSourcesError.value = ''
+}
+
+function resetAutoTerminalContext(): void {
+  autoTerminalActive.value = autoTerminalEligible()
+  refreshAutoTerminalSource()
 }
 
 async function addFiles(files: File[]): Promise<void> {
@@ -784,9 +936,8 @@ async function addFiles(files: File[]): Promise<void> {
       }
       if (!result.source) continue
       const added = addContextSource(contextSources.value, result.source)
-      const built = buildContext(added.sources)
-      if (added.error || built.error) {
-        sourceError((added.error ?? built.error)!.code)
+      if (added.error) {
+        sourceError(added.error.code)
         break
       }
       contextSources.value = added.sources
@@ -800,13 +951,176 @@ async function addFiles(files: File[]): Promise<void> {
 
 function removeSource(id: string): void {
   if (composerBusy.value || contextReading.value) return
+  const removed = contextSources.value.find((item) => item.id === id)
   contextSources.value = contextSources.value.filter((item) => item.id !== id)
+
+  if (removed?.kind === 'terminal') autoTerminalActive.value = false
   contextSourcesError.value = ''
 }
 function clearSourceItems(): void {
   if (composerBusy.value || contextReading.value) return
+  if (contextSources.value.some((item) => item.kind === 'terminal')) autoTerminalActive.value = false
   contextSources.value = []
   contextSourcesError.value = ''
+}
+
+function continueSource(id: string): void {
+  if (composerBusy.value || contextReading.value || viewingLegacyHistory.value) return
+  const source = contextSources.value.find((item) => item.id === id)
+  if (!source?.fullText) return
+  const truncation = contextBuilt.value.truncations.find((entry) => entry.sourceId === id)
+  if (!truncation?.nextOffset || truncation.nextOffset <= (source.offset ?? 0)) return
+  const updated: AiContextSource = {
+    ...source,
+    text: source.fullText.slice(truncation.nextOffset),
+    offset: truncation.nextOffset,
+    part: (source.part ?? 1) + 1,
+  }
+  delete updated.truncated
+  contextSources.value = contextSources.value.map((item) => (item.id === id ? updated : item))
+  contextSourcesError.value = ''
+}
+
+const slashDismissed = ref(false)
+const slashActiveIndex = ref(0)
+const slashSnippets = ref<Snippet[]>([])
+const slashSkills = ref<AIPromptSkill[]>([])
+const composerAreaRef = ref<HTMLElement | null>(null)
+
+const slashQuery = computed<string | null>(() => {
+  if (!draft.value.startsWith('/')) return null
+  if (viewingLegacyHistory.value || !connectionAvailable.value) return null
+  return draft.value.slice(1)
+})
+
+const slashTemplateItems = computed<SlashMenuItem[]>(() => {
+  const ids = ['explainError', 'resource', 'logs', 'ports'] as const
+  return ids.map((id) => ({
+    id: `template-${id}`,
+    kind: 'template' as const,
+    label: t(`shell.aiChat.slash.templates.${id}.label`),
+    description: t(`shell.aiChat.slash.templates.${id}.prompt`),
+    content: t(`shell.aiChat.slash.templates.${id}.prompt`),
+  }))
+})
+
+const slashSnippetItems = computed<SlashMenuItem[]>(() =>
+  slashSnippets.value
+    .filter((snippet) => snippet.content.trim())
+    .map((snippet) => {
+      const command = snippet.content.trim()
+      const prompt =
+        props.chatMode === 'agent'
+          ? t('shell.aiChat.slash.snippetAgent', { command })
+          : t('shell.aiChat.slash.snippetAsk', { command })
+      return {
+        id: `snippet-${snippet.id}`,
+        kind: 'snippet' as const,
+        label: snippet.name || command,
+        description: command,
+        content: prompt,
+      }
+    }),
+)
+
+const slashSkillItems = computed<SlashMenuItem[]>(() => toSlashSkillItems(slashSkills.value))
+
+const slashMatches = computed<SlashMenuItem[]>(() => {
+  if (slashQuery.value === null) return []
+  const keyword = slashQuery.value.trim().toLowerCase()
+  const parts = keyword ? keyword.split(/\s+/) : []
+  return [...slashTemplateItems.value, ...slashSkillItems.value, ...slashSnippetItems.value].filter((item) => {
+    if (!parts.length) return true
+    const haystack = `${item.label} ${item.description}`.toLowerCase()
+    return parts.every((part) => haystack.includes(part))
+  })
+})
+
+const slashMenuOpen = computed(
+  () => slashQuery.value !== null && !slashDismissed.value && slashMatches.value.length > 0,
+)
+
+async function loadSlashSnippets(): Promise<void> {
+  const [snippets, library] = await Promise.all([
+    createSnippetGateway()
+      .list()
+      .catch(() => null),
+    loadAIPromptLibrary(),
+  ])
+  if (snippets) slashSnippets.value = snippets
+  slashSkills.value = library.skills
+}
+
+watch(draft, () => {
+  slashDismissed.value = false
+
+  if (draft.value.trim()) refreshAutoTerminalSource()
+})
+
+let slashSnippetsLoaded = false
+watch(slashQuery, (query) => {
+  if (query === null) {
+    slashSnippetsLoaded = false
+    return
+  }
+  if (slashSnippetsLoaded) return
+  slashSnippetsLoaded = true
+  void loadSlashSnippets()
+})
+
+watch(slashMenuOpen, (open) => {
+  if (!open) return
+  slashActiveIndex.value = 0
+})
+
+watch(slashMatches, (items) => {
+  if (slashActiveIndex.value >= items.length) slashActiveIndex.value = 0
+})
+
+function onSlashHover(index: number): void {
+  slashActiveIndex.value = index
+}
+
+function closeSlashMenu(): void {
+  slashDismissed.value = true
+}
+
+function chooseSlashItem(item: SlashMenuItem): void {
+  draft.value = item.content
+  slashDismissed.value = true
+  void nextTick(() => {
+    composerAreaRef.value?.querySelector('textarea')?.focus()
+  })
+}
+
+function onSlashKeydown(event: KeyboardEvent): void {
+  if (!slashMenuOpen.value) return
+  if (event.isComposing || event.keyCode === 229) return
+  const items = slashMatches.value
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    event.stopPropagation()
+    slashActiveIndex.value = (slashActiveIndex.value + 1) % items.length
+    return
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    event.stopPropagation()
+    slashActiveIndex.value = (slashActiveIndex.value - 1 + items.length) % items.length
+    return
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    event.preventDefault()
+    event.stopPropagation()
+    const item = items[slashActiveIndex.value] ?? items[0]
+    if (item) chooseSlashItem(item)
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    slashDismissed.value = true
+  }
 }
 function openContextDetails(): void {
   contextSourcesOpen.value = false
@@ -814,12 +1128,13 @@ function openContextDetails(): void {
 }
 
 function captureContext(): string | null {
-  const built = buildContext(contextSources.value)
+  const built = buildContext(contextSources.value, { windowTokens: contextBudget.value.windowTokens })
   if (built.error) {
     sourceError(built.error.code)
     contextSourcesOpen.value = true
     return null
   }
+  requestContextText.value = built.text
   return built.text
 }
 
@@ -917,7 +1232,255 @@ function scrollToLatest(behavior: ScrollBehavior = 'auto'): void {
   showScrollToLatest.value = false
 }
 
+function searchableMessageText(message: ChatMessage): string {
+  const parts: string[] = []
+  const append = (value: unknown) => {
+    if (typeof value === 'string' && value.trim()) parts.push(value)
+  }
+  append(message.content)
+  append(message.reasoning)
+  append(message.output)
+  for (const execution of message.executions ?? []) {
+    append(execution.command)
+    append(execution.output)
+    append(execution.target)
+  }
+  if (message.agentRun) {
+    for (const note of message.agentRun.notes ?? []) append(note)
+    for (const item of message.agentRun.plan ?? []) append(item.title)
+    for (const step of message.agentRun.steps ?? []) {
+      append(step.title)
+      append(step.command)
+      append(step.observation)
+    }
+  }
+  return parts.join('\n')
+}
+
+interface ConversationSearchMatch {
+  messageIndex: number
+  snippet: string
+}
+
+const searchQueryTrimmed = computed(() => searchQuery.value.trim())
+const searchMatches = computed<ConversationSearchMatch[]>(() => {
+  const query = searchQueryTrimmed.value
+  if (!query) return []
+  const needle = query.toLocaleLowerCase()
+  const matches: ConversationSearchMatch[] = []
+  messages.value.forEach((message, messageIndex) => {
+    const text = searchableMessageText(message)
+    if (!text) return
+    const position = text.toLocaleLowerCase().indexOf(needle)
+    if (position < 0) return
+    const start = Math.max(0, position - 24)
+    const end = Math.min(text.length, position + query.length + 48)
+    const snippet = text.slice(start, end).replace(/\s+/g, ' ').trim()
+    matches.push({
+      messageIndex,
+      snippet: `${start > 0 ? '…' : ''}${snippet}${end < text.length ? '…' : ''}`,
+    })
+  })
+  return matches
+})
+const activeSearchMatch = computed(() => searchMatches.value[searchIndex.value] ?? null)
+const activeSearchMessageIndex = computed(() => activeSearchMatch.value?.messageIndex ?? -1)
+
+function highlightSegments(text: string, query: string): Array<{ text: string; hit: boolean }> {
+  const needle = query.toLocaleLowerCase()
+  if (!needle) return [{ text, hit: false }]
+  const lower = text.toLocaleLowerCase()
+  const parts: Array<{ text: string; hit: boolean }> = []
+  let cursor = 0
+  for (;;) {
+    const position = lower.indexOf(needle, cursor)
+    if (position < 0) break
+    if (position > cursor) parts.push({ text: text.slice(cursor, position), hit: false })
+    parts.push({ text: text.slice(position, position + needle.length), hit: true })
+    cursor = position + needle.length
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor), hit: false })
+  return parts.length ? parts : [{ text, hit: false }]
+}
+
+function searchHighlightQuery(index: number): string {
+  return searchOpen.value && activeSearchMessageIndex.value === index ? searchQueryTrimmed.value : ''
+}
+
+function searchSegments(text: string | undefined, index: number): Array<{ text: string; hit: boolean }> {
+  const value = text ?? ''
+  const query = searchHighlightQuery(index)
+  return query ? highlightSegments(value, query) : [{ text: value, hit: false }]
+}
+
+const branchParentId = computed(() => {
+  const current = conversation.value
+  if (!current?.branch) return ''
+  if (current.parentId && readConversation(current.parentId, conversationScope())) return current.parentId
+  const suffix = t('shell.aiChat.forkTitleSuffix')
+  const base = current.title.endsWith(suffix) ? current.title.slice(0, -suffix.length) : current.title
+  const parent = archivedChats.value.find(
+    (chat) =>
+      chat.id !== current.id && !chat.branch && base && (chat.title === base || chat.title === `${base}${suffix}`),
+  )
+  return parent?.id ?? ''
+})
+
+function scrollToActiveSearchMatch(): void {
+  const index = activeSearchMessageIndex.value
+  if (!searchOpen.value || index < 0) return
+  void nextTick(() => {
+    if (!searchOpen.value || activeSearchMessageIndex.value !== index) return
+    const message = conversationRoot.value?.querySelector<HTMLElement>(`[data-ai-message-index="${index}"]`)
+
+    const mark = message?.querySelector<HTMLElement>('[data-ai-search-mark]') ?? null
+    const markVisible = mark && typeof mark.getClientRects === 'function' && mark.getClientRects().length > 0
+    const target = (markVisible ? mark : null) ?? message
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+  })
+}
+
+function openSearch(): void {
+  if (!messages.value.length) return
+  const token = ++searchOpenToken
+  searchOpen.value = true
+  void nextTick(() => {
+    if (!searchOpen.value || token !== searchOpenToken) return
+    conversationRoot.value?.querySelector<HTMLInputElement>('[data-ai-search-input]')?.focus()
+  })
+}
+
+function closeSearch(): void {
+  searchOpenToken += 1
+  searchOpen.value = false
+  searchQuery.value = ''
+  searchIndex.value = 0
+}
+
+function toggleSearch(): void {
+  if (searchOpen.value) closeSearch()
+  else openSearch()
+}
+
+function stepSearch(delta: number): void {
+  const total = searchMatches.value.length
+  if (!total) return
+  searchIndex.value = (searchIndex.value + delta + total) % total
+}
+
+function onSearchKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    stepSearch(event.shiftKey ? -1 : 1)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    closeSearch()
+  }
+}
+
+watch(searchQueryTrimmed, () => {
+  searchIndex.value = 0
+})
+watch(searchMatches, (matches) => {
+  if (!matches.length || searchIndex.value >= matches.length) searchIndex.value = 0
+})
+watch([searchOpen, activeSearchMessageIndex, searchQueryTrimmed], () => {
+  if (searchOpen.value) scrollToActiveSearchMatch()
+})
+
+function requestFork(index: number): void {
+  if (!provider.value || viewingLegacyHistory.value || !connectionAvailable.value) return
+  if (composerBusy.value || executing.value || reviewBusy.value) return
+  const source = messages.value[index]
+  if (!source) return
+  if (source.role === 'assistant' && source.compacted) return
+  forkConfirmIndex.value = index
+}
+
+function confirmFork(): void {
+  const index = forkConfirmIndex.value
+  forkConfirmIndex.value = null
+  if (index !== null) performFork(index)
+}
+
+function performFork(index: number): void {
+  if (!provider.value || viewingLegacyHistory.value || !connectionAvailable.value) return
+  if (composerBusy.value || executing.value || reviewBusy.value) return
+  const source = messages.value[index]
+  if (!source) return
+  if (source.role === 'assistant' && source.compacted) return
+  const activeProvider = provider.value
+  const parentId = conversation.value?.id
+  if (!persistUnifiedConversation()) {
+    toast.error(t('shell.aiChat.historySaveFailed'))
+    return
+  }
+  const branchAtAssistant = source.role === 'assistant'
+  const forkMessages = (branchAtAssistant ? messages.value.slice(0, index + 1) : messages.value.slice(0, index)).map(
+    (message) => JSON.parse(JSON.stringify(message)) as ChatMessage,
+  )
+  const firstUser = forkMessages.find((message) => message.role === 'user' && !message.legacy)
+
+  const baseTitle =
+    (forkMessages[0]?.compacted ? conversation.value?.title : firstUser?.content.trim().slice(0, 60)) ||
+    conversation.value?.title ||
+    t('shell.aiChat.historyUntitled')
+  const next = createConversation(conversationScope(), branchTitle(baseTitle), {
+    providerId: activeProvider.id,
+    model: activeProvider.model,
+  })
+  next.branch = true
+
+  if (parentId) next.parentId = parentId
+  next.title = branchTitle(baseTitle)
+  next.messages = forkMessages as unknown as ConversationMessage[]
+  if (!saveConversation(next)) {
+    toast.error(t('shell.aiChat.historySaveFailed'))
+    return
+  }
+  void agentTurn.cancelAndClear()
+  clearContextSources()
+  viewingLegacyHistory.value = false
+  conversation.value = next
+  applyConversationProvider(next)
+  conversationId.value = next.id
+  messages.value = forkMessages
+  activeAgentMessageId.value = ''
+  activeArchiveId.value = next.id
+  editingIndex.value = -1
+  queuedMessages.value = []
+  resetRequestMetrics()
+  refreshArchivedChats()
+  resetAutoTerminalContext()
+  error.value = ''
+  draft.value = branchAtAssistant ? '' : source.content
+  pendingImages.value = branchAtAssistant ? [] : [...(source.images ?? [])]
+
+  closeSearch()
+  toast.success(t('shell.aiChat.forked'))
+  void nextTick(() => {
+    bindScrollViewport()
+    scrollToLatest('auto')
+    if (!branchAtAssistant) {
+      conversationRoot.value?.querySelector<HTMLElement>('[data-ai-composer-input]')?.focus()
+    }
+  })
+}
+
+function restoreBranchParent(): void {
+  if (!branchParentId.value) {
+    historyOpen.value = true
+    return
+  }
+  restoreConversation(branchParentId.value)
+}
+
 function loadConversation(): void {
+  closeSearch()
+  forkConfirmIndex.value = null
   queuedMessages.value = []
   error.value = ''
   busy.value = false
@@ -969,6 +1532,7 @@ function loadConversation(): void {
     }
   }
   refreshArchivedChats()
+  resetAutoTerminalContext()
   void nextTick(() => {
     bindScrollViewport()
     scrollToLatest('auto')
@@ -1007,7 +1571,20 @@ watch(
 )
 
 function reloadDisplayLevel(): void {
-  displayLevel.value = readAgentSettings().displayLevel
+  const settings = readAgentSettings()
+  displayLevel.value = settings.displayLevel
+  const nextLines = settings.terminalContextLines
+  const previousLines = terminalContextLines.value
+  terminalContextLines.value = nextLines
+  if (nextLines <= 0) {
+    autoTerminalActive.value = false
+    contextSources.value = contextSources.value.filter((item) => item.kind !== 'terminal')
+    return
+  }
+  if (nextLines === previousLines && autoTerminalActive.value) return
+
+  autoTerminalActive.value = !globalMode.value && connectionAvailable.value && !viewingLegacyHistory.value
+  refreshAutoTerminalSource()
 }
 
 window.addEventListener(AGENT_SETTINGS_CHANGED_EVENT, reloadDisplayLevel)
@@ -1461,6 +2038,20 @@ function confirmRunCommand(): void {
 
 const availableProviders = computed(() => readProviders().filter((item) => item.enabled))
 
+const contextWindowTokens = computed(() => {
+  const current = provider.value
+  if (current?.contextWindowTokens) return current.contextWindowTokens
+  return inferContextWindowTokens(current?.model ?? '')
+})
+const contextBudget = computed(() => resolveContextBudget({ windowTokens: contextWindowTokens.value }))
+const contextBuilt = computed(() =>
+  buildContext(contextSources.value, { windowTokens: contextBudget.value.windowTokens }),
+)
+function sourceTruncated(id: string): boolean {
+  if (contextBuilt.value.truncatedSourceIds.includes(id)) return true
+  return contextSources.value.some((entry) => entry.id === id && entry.truncated)
+}
+
 function switchProvider(providerId: string, model?: string): void {
   const next = availableProviders.value.find((item) => item.id === providerId)
   if (!next) return
@@ -1722,6 +2313,8 @@ function newConversation(): void {
     return
   }
   void agentTurn.cancelAndClear()
+  closeSearch()
+  forkConfirmIndex.value = null
   clearContextSources()
   viewingLegacyHistory.value = false
   conversation.value = nextConversation
@@ -1731,6 +2324,7 @@ function newConversation(): void {
   activeArchiveId.value = ''
   resetRequestMetrics()
   refreshArchivedChats()
+  resetAutoTerminalContext()
   draft.value = ''
   error.value = ''
   void nextTick(() => scrollToLatest('auto'))
@@ -1738,6 +2332,8 @@ function newConversation(): void {
 
 function restoreConversation(id: string): void {
   if (composerBusy.value || executing.value || reviewBusy.value || !provider.value) return
+  closeSearch()
+  forkConfirmIndex.value = null
   const unified = readConversation(id, conversationScope())
   if (unified) {
     if (!persistUnifiedConversation()) return
@@ -1757,6 +2353,7 @@ function restoreConversation(id: string): void {
     if (connectionAvailable.value) agentTurn.restore(currentConversationIdentity())
     activeArchiveId.value = id
     refreshArchivedChats()
+    resetAutoTerminalContext()
     resetRequestMetrics()
     draft.value = ''
     error.value = ''
@@ -1768,6 +2365,7 @@ function restoreConversation(id: string): void {
   void agentTurn.cancelAndClear()
   clearContextSources()
   viewingLegacyHistory.value = true
+  resetAutoTerminalContext()
   messages.value = restored.messages.map((message) => ({ ...message, id: undefined, legacy: true }))
   activeArchiveId.value = id
   draft.value = ''
@@ -1840,13 +2438,21 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
   if (contextReading.value) return
 
   applyPendingEdit()
+
+  refreshAutoTerminalSource(true)
   const attachedContext = captureContext()
   if (attachedContext === null) return
   requestContextText.value = attachedContext
+
+  const lastMessage = messages.value[messages.value.length - 1]
+  const attachedImages = reuseUser
+    ? [...(lastMessage?.role === 'user' ? (lastMessage.images ?? []) : [])]
+    : [...pendingImages.value]
   if (!presetText) draft.value = ''
+  pendingImages.value = []
   const origin = identityKeyForAgent(currentConversationIdentity())
 
-  const history = agentHistory()
+  const history = agentHistory(true)
   const user = reuseUser
     ? undefined
     : makeMessage({
@@ -1856,6 +2462,7 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
         targetTitle: props.sessionTitle || props.sessionId,
         providerId: provider.value.id,
         model: provider.value.model,
+        ...(attachedImages.length ? { images: attachedImages } : {}),
       })
   const assistant = makeMessage({
     role: 'assistant',
@@ -1880,7 +2487,7 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
       activeAgentMessageId.value !== assistant.id
     )
       return
-    await agentTurn.start(text, history)
+    await agentTurn.start(text, history, attachedImages)
   } catch (cause) {
     if (
       disposed ||
@@ -1899,7 +2506,16 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
 }
 
 function enqueueMessage(text: string): void {
-  queuedMessages.value = [...queuedMessages.value, { id: `queued-${Date.now()}-${queuedMessages.value.length}`, text }]
+  const images = [...pendingImages.value]
+  pendingImages.value = []
+  queuedMessages.value = [
+    ...queuedMessages.value,
+    {
+      id: `queued-${Date.now()}-${queuedMessages.value.length}`,
+      text,
+      ...(images.length ? { images } : {}),
+    },
+  ]
 }
 
 function removeQueued(id: string): void {
@@ -1922,8 +2538,7 @@ async function flushQueue(): Promise<void> {
   queuedMessages.value = queuedMessages.value.slice(1)
 
   draft.value = next.text
-
-  pendingImages.value = props.chatMode === 'agent' || !next.images ? [] : [...next.images]
+  pendingImages.value = next.images ? [...next.images] : []
   await send()
 }
 
@@ -1957,10 +2572,15 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
   applyPendingEdit()
 
   if (!presetText) await autoCompactIfNeeded()
+  refreshAutoTerminalSource(true)
   const attachedContext = captureContext()
   if (attachedContext === null) return
   requestContextText.value = attachedContext
-  const attachedImages = presetText || reuseUser ? [] : [...pendingImages.value]
+
+  const lastMessage = messages.value[messages.value.length - 1]
+  const attachedImages = reuseUser
+    ? [...(lastMessage?.role === 'user' ? (lastMessage.images ?? []) : [])]
+    : [...pendingImages.value]
   if (!presetText) draft.value = ''
   pendingImages.value = []
   const history = agentHistory(true)
@@ -2013,7 +2633,7 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
   try {
     if (!currentRequest()) return
 
-    const contextSettings = await loadAIContextSettings()
+    const [contextSettings, promptLibrary] = await Promise.all([loadAIContextSettings(), loadAIPromptLibrary()])
     const session = await startChatStream(
       {
         providerId: target.id,
@@ -2026,7 +2646,7 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
             role: 'system',
             content: applyCustomPrompt(
               `${t('shell.aiChat.systemPrompt')}\n\n${t('shell.aiChat.structuredFormat')}`,
-              contextSettings.customPrompt,
+              combineAIContextPrompt(contextSettings.customPrompt, promptLibrary.rulesPrompt),
             ),
           },
           ...requestHistory,
@@ -2107,8 +2727,12 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
 </script>
 
 <template>
-  <div class="@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-ai-conversation>
-    <div class="ai-tabs flex min-w-0 shrink-0 items-center gap-1 border-b border-qt-border px-2 py-1.5" data-ai-toolbar>
+  <div
+    ref="conversationRoot"
+    class="@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+    data-ai-conversation
+  >
+    <div class="ai-tabs flex min-w-0 shrink-0 items-center gap-1 px-2 py-1.5" data-ai-toolbar>
       <Terminal class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate text-xs text-qt-muted" :title="props.sessionTitle || props.sessionId">
         {{ props.sessionTitle || props.sessionId || t('shell.aiChat.agent.sessionRequired') }}
@@ -2130,8 +2754,13 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           </QtermButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" :collision-padding="8" class="max-w-[calc(100vw-1rem)]">
-          <DropdownMenuLabel>{{ t('shell.aiChat.executionChannel') }}</DropdownMenuLabel>
-          <DropdownMenuItem v-for="option in channelOptions" :key="option.value" @select="selectChannel(option.value)">
+          <DropdownMenuItem
+            v-for="option in channelOptions"
+            :key="option.value"
+            :disabled="option.disabled"
+            :title="option.title"
+            @select="selectChannel(option.value)"
+          >
             {{ option.label }}
             <Check v-if="option.value === executionChannel" class="ms-auto size-3.5" aria-hidden="true" />
           </DropdownMenuItem>
@@ -2139,6 +2768,18 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
       </DropdownMenu>
 
       <div class="ms-auto flex shrink-0 items-center">
+        <IconButton
+          class="size-7! min-h-7!"
+          :label="t('shell.aiChat.searchMessages')"
+          size="icon-sm"
+          :active="searchOpen"
+          :disabled="!messages.length"
+          :aria-expanded="searchOpen"
+          data-ai-chat-search
+          @click="toggleSearch"
+        >
+          <Search class="size-3.5" aria-hidden="true" />
+        </IconButton>
         <IconButton
           class="size-7! min-h-7!"
           :label="t('shell.aiChat.history')"
@@ -2161,7 +2802,89 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
         </IconButton>
       </div>
     </div>
+
+    <div
+      v-if="conversation?.branch"
+      class="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-qt-border bg-qt-accent/5 px-2 py-1.5 text-xs text-qt-muted"
+      data-ai-branch-banner
+    >
+      <GitFork class="size-3.5 shrink-0 text-qt-accent" aria-hidden="true" />
+      <span class="min-w-0 flex-1">{{ t('shell.aiChat.branchBanner') }}</span>
+      <QtermButton
+        variant="ghost"
+        size="xs"
+        class="h-7! min-h-7! shrink-0 gap-1 px-1.5 text-xs text-qt-accent"
+        data-ai-branch-back
+        @click="restoreBranchParent"
+      >
+        <Undo2 class="size-3.5" aria-hidden="true" />
+        {{ branchParentId ? t('shell.aiChat.branchBack') : t('shell.aiChat.branchOpenHistory') }}
+      </QtermButton>
+    </div>
+
     <div class="relative min-h-0 flex-1 overflow-hidden">
+      <div
+        v-if="searchOpen"
+        class="absolute inset-x-0 top-0 z-30 border-b border-qt-border bg-qt-panel/95 px-2 py-1.5 shadow-sm backdrop-blur-sm"
+        data-ai-conversation-search
+      >
+        <div class="mx-auto flex w-full max-w-[52rem] min-w-0 items-center gap-2">
+          <div class="relative min-w-0 flex-1">
+            <Search
+              class="pointer-events-none absolute inset-y-0 start-2.5 my-auto size-3.5 text-qt-muted"
+              aria-hidden="true"
+            />
+            <QtermInput
+              v-model="searchQuery"
+              class="h-7! min-h-7! w-full min-w-0 ps-8"
+              data-ai-search-input
+              :placeholder="t('shell.aiChat.searchPlaceholder')"
+              :aria-label="t('shell.aiChat.searchMessages')"
+              @keydown="onSearchKeydown"
+            />
+          </div>
+          <div class="flex shrink-0 items-center">
+            <span class="me-1 shrink-0 text-[11px] tabular-nums text-qt-muted" data-ai-search-count aria-live="polite">
+              {{
+                searchQueryTrimmed
+                  ? searchMatches.length
+                    ? t('shell.aiChat.searchCount', { current: searchIndex + 1, total: searchMatches.length })
+                    : t('shell.aiChat.searchNoMatch')
+                  : ''
+              }}
+            </span>
+            <IconButton
+              class="size-7! min-h-7!"
+              :label="t('shell.aiChat.searchPrevious')"
+              size="icon-sm"
+              :disabled="!searchMatches.length"
+              data-ai-search-prev
+              @click="stepSearch(-1)"
+            >
+              <ChevronUp class="size-3.5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              class="size-7! min-h-7!"
+              :label="t('shell.aiChat.searchNext')"
+              size="icon-sm"
+              :disabled="!searchMatches.length"
+              data-ai-search-next
+              @click="stepSearch(1)"
+            >
+              <ChevronDown class="size-3.5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              class="size-7! min-h-7!"
+              :label="t('shell.aiChat.searchClose')"
+              size="icon-sm"
+              data-ai-search-close
+              @click="closeSearch()"
+            >
+              <X class="size-3.5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        </div>
+      </div>
       <ScrollArea ref="scroll" type="hover" :scroll-hide-delay="600" class="ai-message-scroll h-full min-h-0 min-w-0">
         <div class="mx-auto flex w-full min-w-0 max-w-[52rem] flex-col gap-4 px-2 pt-3 pb-4" data-ai-messages>
           <div v-if="!messages.length" class="flex flex-col items-center gap-2 px-3 py-16 text-center sm:py-20">
@@ -2178,7 +2901,12 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
               v-for="(message, index) in messages"
               :key="message.id || index"
               :align="message.role === 'user' ? 'end' : 'start'"
-              class="flex-col gap-1 text-sm data-[align=end]:flex-col"
+              :class="[
+                'flex-col gap-1 text-sm data-[align=end]:flex-col',
+                searchOpen && activeSearchMessageIndex === index ? 'rounded-lg ring-1 ring-qt-accent/50' : '',
+              ]"
+              :data-ai-message-index="index"
+              :data-ai-message-search-active="searchOpen && activeSearchMessageIndex === index ? 'true' : undefined"
             >
               <MessageContent
                 :class="
@@ -2189,7 +2917,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
               >
                 <div
                   v-if="message.role === 'user' && message.images?.length"
-                  class="mb-1 flex flex-wrap gap-1.5"
+                  class="mb-1 flex w-full flex-wrap justify-start gap-1.5"
                   data-ai-message-images
                 >
                   <a
@@ -2211,7 +2939,16 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                     </TraceCollapsibleTrigger>
                     <TraceCollapsibleContent>
                       <p class="m-0 whitespace-pre-wrap break-words text-xs text-qt-muted">
-                        {{ message.reasoning || thinkText(message) }}
+                        <template
+                          v-for="(part, partIndex) in searchSegments(message.reasoning || thinkText(message), index)"
+                          :key="partIndex"
+                          ><mark
+                            v-if="part.hit"
+                            class="rounded-sm bg-qt-accent/30 px-0.5 text-inherit"
+                            data-ai-search-mark
+                            >{{ part.text }}</mark
+                          ><template v-else>{{ part.text }}</template></template
+                        >
                       </p>
                     </TraceCollapsibleContent>
                   </TraceCollapsible>
@@ -2242,6 +2979,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                       v-if="structuredReply(message)"
                       :text="displayText(message)"
                       :streaming="composerBusy && index === messages.length - 1"
+                      :highlight-query="searchHighlightQuery(index)"
                     />
                     <div
                       v-for="(card, cardIndex) in structuredReply(message)?.commandCards ?? []"
@@ -2314,6 +3052,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                       v-else-if="!structuredReply(message)"
                       :text="displayText(message)"
                       :streaming="composerBusy && index === messages.length - 1"
+                      :highlight-query="searchHighlightQuery(index)"
                     />
                   </template>
                   <div
@@ -2338,11 +3077,53 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                       <span v-if="agentRunSeconds(message) !== null"
                         >，{{ t('shell.aiChat.agent.elapsed', { seconds: agentRunSeconds(message) ?? 0 }) }}</span
                       >
-                      <span v-if="message.agentRun?.steps?.length">
-                        {{ t('shell.aiChat.agent.stepsSuffix', { count: message.agentRun.steps.length }) }}
+                      <span v-if="agentStepCount(message)">
+                        {{ t('shell.aiChat.agent.stepsSuffix', { count: agentStepCount(message) }) }}
                       </span>
                     </template>
                     <div class="flex flex-col gap-1 px-1 pb-1">
+                      <div
+                        v-if="message.agentRun.plan?.length"
+                        class="mt-1 rounded-lg border border-qt-border/70 bg-qt-subtle/40 px-2 py-1.5"
+                        data-ai-plan
+                      >
+                        <div class="flex items-center gap-1.5 text-xs font-medium text-qt-text">
+                          <ListChecks class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
+                          <span>{{ t('shell.aiChat.agent.planTitle') }}</span>
+                          <span class="ms-auto font-normal text-qt-muted" data-ai-plan-progress>
+                            {{
+                              t('shell.aiChat.agent.planProgress', {
+                                done: agentPlanDone(message),
+                                total: message.agentRun.plan.length,
+                              })
+                            }}
+                          </span>
+                        </div>
+                        <ol class="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+                          <li
+                            v-for="(item, planIndex) in message.agentRun.plan"
+                            :key="`plan-${planIndex}-${item.title}`"
+                            class="flex min-w-0 items-start gap-1.5 text-xs leading-5"
+                            :class="item.status === 'completed' ? 'text-qt-muted' : 'text-qt-text'"
+                            :data-ai-plan-step="item.status"
+                          >
+                            <LoaderCircle
+                              v-if="item.status === 'in_progress'"
+                              class="mt-0.5 size-3.5 shrink-0 animate-spin text-qt-accent"
+                              aria-hidden="true"
+                            />
+                            <CheckCircle2
+                              v-else-if="item.status === 'completed'"
+                              class="mt-0.5 size-3.5 shrink-0 text-qt-success"
+                              aria-hidden="true"
+                            />
+                            <Circle v-else class="mt-0.5 size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
+                            <span class="min-w-0 flex-1 break-words">{{ item.title }}</span>
+                            <span class="sr-only">{{ agentPlanStatusLabel(item.status) }}</span>
+                          </li>
+                        </ol>
+                      </div>
+
                       <template v-for="round in agentReasoningRounds(message)" :key="`agent-reasoning-${round.round}`">
                         <Reasoning :default-open="false">
                           <ReasoningTrigger
@@ -2426,6 +3207,19 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                           @confirm="decideAgentStep(step, true)"
                           @cancel="decideAgentStep(step, false)"
                         />
+                        <AiMcpCallConfirmation
+                          v-else-if="shouldRenderAgentApproval(step) && isMcpCallStep(step)"
+                          class="mt-1"
+                          :step="step"
+                          :disabled="
+                            viewingLegacyHistory ||
+                            !connectionAvailable ||
+                            agentDeciding ||
+                            activeAgentRunId !== message.agentRun?.id
+                          "
+                          @confirm="decideAgentStep(step, true)"
+                          @cancel="decideAgentStep(step, false)"
+                        />
                         <AiToolConfirmation
                           v-else-if="shouldRenderAgentApproval(step)"
                           class="mt-1"
@@ -2484,9 +3278,17 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                     class="mt-2"
                     :text="message.content"
                     :streaming="composerBusy && index === messages.length - 1"
+                    :highlight-query="searchHighlightQuery(index)"
                   />
                 </template>
-                <p v-else class="m-0 whitespace-pre-wrap break-words leading-6">{{ message.content }}</p>
+                <p v-else class="m-0 whitespace-pre-wrap break-words leading-6">
+                  <template v-for="(part, partIndex) in searchSegments(message.content, index)" :key="partIndex"
+                    ><mark v-if="part.hit" class="rounded-sm bg-qt-accent/30 px-0.5 text-inherit" data-ai-search-mark>{{
+                      part.text
+                    }}</mark
+                    ><template v-else>{{ part.text }}</template></template
+                  >
+                </p>
 
                 <Trace v-if="message.output" class="mt-1">
                   <TraceCollapsible>
@@ -2512,10 +3314,10 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
 
               <MessageFooter
                 v-if="!messageInFlight(message, index)"
-                class="group/footer w-full px-1"
+                class="w-full px-1"
                 :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
               >
-                <div class="invisible flex flex-nowrap items-center group-hover/footer:visible">
+                <div class="flex flex-nowrap items-center" data-ai-message-actions>
                   <IconButton
                     class="size-7! min-h-7!"
                     :label="t('shell.aiChat.copyMessage')"
@@ -2524,6 +3326,17 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                     @click="copyMessage(message.content)"
                   >
                     <Copy class="size-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    v-if="!(message.role === 'assistant' && message.compacted)"
+                    class="size-7! min-h-7!"
+                    :label="t('shell.aiChat.forkMessage')"
+                    size="icon-sm"
+                    data-ai-message-fork
+                    :disabled="viewingLegacyHistory || !connectionAvailable || composerBusy || executing || reviewBusy"
+                    @click="requestFork(index)"
+                  >
+                    <GitFork class="size-3.5" aria-hidden="true" />
                   </IconButton>
                   <IconButton
                     v-if="message.role === 'user'"
@@ -2597,7 +3410,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
       <button
         v-if="showScrollToLatest"
         type="button"
-        class="absolute bottom-3 left-1/2 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-qt-border bg-qt-panel text-qt-text shadow-md transition-colors hover:bg-qt-subtle focus-visible:ring-2 focus-visible:ring-qt-accent/50 focus-visible:outline-none"
+        class="absolute bottom-3 left-1/2 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-qt-border bg-qt-terminal text-qt-terminal-text shadow-md transition-colors hover:brightness-95 focus-visible:ring-2 focus-visible:ring-qt-accent/50 focus-visible:outline-none"
         :aria-label="t('shell.aiChat.scrollLatest')"
         data-ai-scroll-latest
         @click="scrollToLatest()"
@@ -2680,7 +3493,64 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           {{ t('shell.aiChat.compact') }}
         </button>
       </div>
-      <div class="relative">
+
+      <div
+        v-if="contextSources.length"
+        class="mb-1 flex min-w-0 flex-wrap items-center gap-1 px-1"
+        data-ai-context-chips
+      >
+        <span class="inline-flex items-center gap-1 text-xs text-qt-muted">
+          <Paperclip class="size-3 shrink-0" aria-hidden="true" />
+          {{ t('shell.aiChat.context') }}
+        </span>
+        <span
+          v-for="item in contextSources"
+          :key="item.id"
+          class="inline-flex h-6 max-w-64 min-w-0 items-center gap-1 rounded-md border border-qt-border bg-qt-subtle/50 ps-1.5 pe-1 text-xs leading-none text-qt-text"
+          :data-ai-context-chip="item.kind"
+          :title="
+            item.kind === 'terminal' && autoTerminalActive
+              ? t('shell.aiChat.contextSources.autoHint', { lines: terminalContextLines })
+              : item.text
+          "
+        >
+          <span class="min-w-0 truncate leading-none">{{ item.label }}</span>
+          <span
+            v-if="item.part && item.part > 1"
+            class="shrink-0 text-[11px] leading-none text-qt-muted"
+            data-ai-context-part
+            >{{ t('shell.aiChat.contextSources.part', { part: item.part }) }}</span
+          >
+          <span v-if="sourceTruncated(item.id)" class="shrink-0 text-[11px] leading-none text-qt-muted">
+            {{ t('shell.aiChat.contextSources.truncated') }}
+          </span>
+          <span
+            v-if="item.kind === 'terminal' && autoTerminalActive"
+            class="inline-flex h-4 shrink-0 items-center rounded bg-qt-accent/10 px-1 text-[10px] leading-none text-qt-accent"
+            data-ai-context-auto
+          >
+            {{ t('shell.aiChat.contextSources.autoBadge') }}
+          </span>
+          <button
+            type="button"
+            class="inline-flex size-4 shrink-0 items-center justify-center rounded p-0 leading-none text-qt-muted hover:bg-qt-hover hover:text-qt-danger"
+            :aria-label="`${t('shell.aiChat.contextSources.remove')}: ${item.label}`"
+            data-ai-context-chip-remove
+            @click="removeSource(item.id)"
+          >
+            <X class="size-3" aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      <div ref="composerAreaRef" class="relative" @keydown.capture="onSlashKeydown">
+        <AiSlashMenu
+          v-if="slashMenuOpen"
+          :items="slashMatches"
+          :active-index="slashActiveIndex"
+          @hover="onSlashHover"
+          @select="chooseSlashItem"
+          @close="closeSlashMenu"
+        />
         <AiHostMentionMenu
           v-if="globalMode"
           :open="mentionOpen"
@@ -2699,7 +3569,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           :locked="reviewBusy || contextReading || !connectionAvailable"
           :context-count="contextSources.length"
           :images="pendingImages"
-          :images-enabled="props.chatMode !== 'agent'"
+          :images-enabled="true"
           :disabled="!provider || !connectionAvailable || viewingLegacyHistory"
           :placeholder="t(props.chatMode === 'agent' ? 'shell.aiChat.agent.placeholder' : 'shell.aiChat.placeholder')"
           @update:mode="emit('update:mode', $event)"
@@ -2710,6 +3580,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           @stop="stopCurrentOperation"
           @add-images="addPendingImages"
           @remove-image="removePendingImage"
+          @files="addFiles"
         >
           <template v-if="globalMode && selectedHosts.length" #scope>
             <div class="ai-scope-row flex w-full min-w-0 items-center gap-1 overflow-x-auto px-2 pt-2" data-ai-scope>
@@ -2735,11 +3606,74 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           </template>
         </AiComposer>
       </div>
+
+      <div
+        v-if="sessionUsage"
+        class="flex min-w-0 items-center justify-end pt-1 text-xs text-qt-muted"
+        data-ai-usage-row
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <QtermButton
+              variant="ghost"
+              size="xs"
+              class="h-7! min-h-7! min-w-0 gap-1 rounded-md px-1 text-xs text-qt-muted"
+              data-ai-token-usage
+              :aria-label="`${t('shell.aiChat.tokenUsage')}: ${tokenSummary}`"
+              :title="tokenSummary"
+            >
+              <Database class="size-3.5" aria-hidden="true" />
+              <span class="truncate">{{
+                sessionUsage.totalTokens === undefined
+                  ? t('shell.aiChat.tokenUsage')
+                  : `${formatCount(sessionUsage.totalTokens)} tok`
+              }}</span>
+              <ChevronDown class="size-3.5" aria-hidden="true" />
+            </QtermButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="w-72" data-ai-token-usage-panel>
+            <DropdownMenuLabel class="flex items-center gap-2">
+              <Database :size="15" aria-hidden="true" />
+              <span>{{ t('shell.aiChat.tokenUsage') }}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <div class="grid gap-2 px-2 py-1 text-xs">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-qt-muted">{{ t('shell.aiChat.totalTokens') }}</span>
+                <span class="text-qt-text">{{ formatOptionalCount(sessionUsage.totalTokens) }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-qt-muted">{{ t('shell.aiChat.inputTokens') }}</span>
+                <span class="text-qt-text">{{ formatOptionalCount(sessionUsage.inputTokens) }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-qt-muted">{{ t('shell.aiChat.outputTokens') }}</span>
+                <span class="text-qt-text">{{ formatOptionalCount(sessionUsage.outputTokens) }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-qt-muted">{{ t('shell.aiChat.cacheReadTokens') }}</span>
+                <span class="text-qt-text">{{ formatOptionalCount(sessionUsage.cacheReadTokens) }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-qt-muted">{{ t('shell.aiChat.cacheWriteTokens') }}</span>
+                <span class="text-qt-text">{{ formatOptionalCount(sessionUsage.cacheWriteTokens) }}</span>
+              </div>
+              <p class="m-0 pt-1 text-xs leading-4 text-qt-muted">
+                {{ t('shell.aiChat.usageRounds', { count: usageRoundCount, total: roundCount }) }}
+              </p>
+              <p v-if="usageRoundCount < roundCount" class="m-0 text-xs leading-4 text-qt-muted">
+                {{ t('shell.aiChat.usageMissingHint') }}
+              </p>
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   </div>
   <AiContextSourcesDialog
     :open="contextSourcesOpen"
     :items="contextSources"
+    :window-tokens="contextBudget.windowTokens"
     :busy="composerBusy || contextReading"
     :error="contextSourcesError"
     @close="contextSourcesOpen = false"
@@ -2748,6 +3682,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
     @files="addFiles"
     @remove="removeSource"
     @clear="clearSourceItems"
+    @continue="continueSource"
     @details="openContextDetails"
   />
   <AiHistoryDialog
@@ -2788,6 +3723,22 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
         <QtermButton variant="destructive" data-ai-automatic-confirm @click="enableAutomaticMode">
           {{ t('shell.aiChat.enableAutomatic') }}
         </QtermButton>
+      </QtermDialogFooter>
+    </QtermDialogContent>
+  </QtermDialog>
+
+  <QtermDialog :open="forkConfirmIndex !== null" @update:open="(open) => !open && (forkConfirmIndex = null)">
+    <QtermDialogContent v-if="forkConfirmIndex !== null" class="max-w-[460px]" data-ai-fork-confirm>
+      <QtermDialogHeader :title="t('shell.aiChat.forkConfirmTitle')" />
+
+      <p class="m-0 px-4 pt-3 pb-1 text-sm leading-6 text-qt-muted" data-ai-fork-description>
+        {{ t('shell.aiChat.forkConfirmDescription') }}
+      </p>
+      <QtermDialogFooter>
+        <QtermButton variant="outline" data-ai-fork-cancel @click="forkConfirmIndex = null">{{
+          t('shell.aiChat.cancel')
+        }}</QtermButton>
+        <QtermButton data-ai-fork-ok @click="confirmFork">{{ t('shell.aiChat.forkConfirmOk') }}</QtermButton>
       </QtermDialogFooter>
     </QtermDialogContent>
   </QtermDialog>

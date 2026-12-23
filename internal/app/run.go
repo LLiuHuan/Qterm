@@ -201,6 +201,9 @@ func Run(assets embed.FS, dataDirectory string) error {
 		tmux.NewService(nil),
 	)
 
+	backupNotificationService := newBackupNotificationService()
+	service.backupNotifications = backupNotificationService
+
 	service.adhoc = adhocRegistry
 	service.memoryMaintenance = maintenanceManager
 	service.SetDataRoot(dataRoot, resolution.Portable)
@@ -225,7 +228,7 @@ func Run(assets embed.FS, dataDirectory string) error {
 		ErrorHandler: reportWailsError,
 
 		ShouldQuit: service.allowQuit,
-		Services:   []application.Service{application.NewService(service)},
+		Services:   []application.Service{application.NewService(service), application.NewService(backupNotificationService)},
 		Transport:  desktopTransport,
 
 		Assets: desktopRuntimeAssets(application.AssetFileServerFS(assets), desktopTransport),

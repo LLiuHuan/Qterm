@@ -1,9 +1,10 @@
-export { ApprovalMode, ProviderType, RunState, StepKind, StepState } from './models.js'
+export { AgentPlanStatus, ApprovalMode, ProviderType, RunState, StepKind, StepState } from './models.js'
 
 export type {
   AgentAuditEntry,
   AgentEvent,
   AgentMessage,
+  AgentPlanItem,
   AgentReasoning,
   AgentRun,
   AgentSnapshot,

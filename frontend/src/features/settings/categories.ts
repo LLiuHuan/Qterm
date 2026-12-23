@@ -11,6 +11,7 @@ export type SettingsCategory =
   | 'shortcuts'
   | 'history'
   | 'recordings'
+  | 'backup'
   | 'highlight'
   | 'credentialPrompt'
   | 'rdp'
@@ -35,6 +36,7 @@ export const SETTINGS_CATEGORY_GROUPS: readonly SettingsCategoryGroup[] = [
       'credentialPrompt',
       'history',
       'recordings',
+      'backup',
     ],
   },
   {

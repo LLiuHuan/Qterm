@@ -263,6 +263,9 @@ type agentSftpWritePreview struct {
 }
 
 func (executor sessionAgentExecutor) PrepareTool(ctx context.Context, request ai.ToolRequest) (ai.ToolPrep, error) {
+	if request.Kind == ai.StepKindMcpCall {
+		return executor.prepareMcpCall(ctx, request)
+	}
 	if request.Kind == ai.StepKindSftpUploadFile || request.Kind == ai.StepKindSftpDownloadFile {
 		return executor.prepareSftpTransfer(ctx, request)
 	}

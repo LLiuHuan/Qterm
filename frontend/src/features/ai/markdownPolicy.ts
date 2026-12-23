@@ -55,6 +55,11 @@ export function createMarkdownPolicy(messageId: string): ComarkPlugin {
       function clean(node: Node): Node {
         if (typeof node === 'string' || node[0] === null) return node
         const [tag, attrs, ...children] = node
+
+        if (tag === 'mark') {
+          if (attrs['data-ai-search-mark'] === undefined) return textContent(node)
+          return ['mark', { 'data-ai-search-mark': '' }, ...children.map(clean)]
+        }
         if (!tags.has(tag)) return textContent(node)
 
         if (tag === 'math' && (attrs.$ || !['math inline', 'math block'].includes(String(attrs.class))))

@@ -36,10 +36,27 @@ export interface AgentMessage {
   role: string
   content: string
 
+  images?: string[] | null
+
   toolCalls?: ToolCall[] | null
 
   toolCallId?: string
   name?: string
+}
+
+export interface AgentPlanItem {
+  title: string
+  status: AgentPlanStatus
+}
+
+export enum AgentPlanStatus {
+  $zero = '',
+
+  AgentPlanPending = 'pending',
+
+  AgentPlanInProgress = 'in_progress',
+
+  AgentPlanCompleted = 'completed',
 }
 
 export interface AgentReasoning {
@@ -57,6 +74,8 @@ export interface AgentRun {
   policyVersion: string
   state: RunState
   steps: AgentStep[] | null
+
+  plan?: AgentPlanItem[] | null
 
   draft?: string
 
@@ -103,6 +122,8 @@ export interface AgentStep {
   kind: StepKind
   state: StepState
   title?: string
+
+  parallel?: boolean
   command?: string
 
   args?: json$0.RawMessage
@@ -215,6 +236,8 @@ export interface StartInput {
 
   History: AgentMessage[] | null
 
+  Images: string[] | null
+
   ContextText: string
 
   customPrompt?: string
@@ -222,6 +245,8 @@ export interface StartInput {
   hostNote?: string
 
   snippetIndex?: string[] | null
+
+  rememberedTools?: string[] | null
 
   ExecutionChannel: string
 
@@ -258,7 +283,23 @@ export enum StepKind {
 
   StepKindWebFetch = 'web_fetch',
 
+  StepKindMcpListServers = 'mcp_list_servers',
+
+  StepKindMcpListTools = 'mcp_list_tools',
+
+  StepKindMcpListResources = 'mcp_list_resources',
+
+  StepKindMcpReadResource = 'mcp_read_resource',
+
+  StepKindMcpListPrompts = 'mcp_list_prompts',
+
+  StepKindMcpGetPrompt = 'mcp_get_prompt',
+
+  StepKindMcpCall = 'mcp_call',
+
   StepKindAskUser = 'ask_user',
+
+  StepKindUpdatePlan = 'update_plan',
 }
 
 export enum StepState {

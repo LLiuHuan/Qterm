@@ -92,6 +92,19 @@ func (s *Store) Set(ctx context.Context, key, value string) error {
 	return nil
 }
 
+func (s *Store) Delete(ctx context.Context, key string) error {
+	if err := validKey(key); err != nil {
+		return err
+	}
+	if s == nil || s.db == nil {
+		return errors.New("preference store is not ready")
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM settings WHERE key=?`, key); err != nil {
+		return fmt.Errorf("delete preference: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil

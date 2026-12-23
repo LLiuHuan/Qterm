@@ -1071,11 +1071,11 @@ function registerTerminalBridge(sessionId: string): void {
     if (connectedSessionID !== boundSessionID || streamStatus.value !== 'ready' || !channel) return false
     return channel.sendInput(payload) !== false
   })
-  registerTerminalTailReader(boundSessionID, () => {
+  registerTerminalTailReader(boundSessionID, (maxLines) => {
     const current = terminal?.buffer.active
     if (!current) return ''
     const end = Math.min(current.length, current.cursorY + current.baseY + 1)
-    const start = Math.max(0, end - 80)
+    const start = Math.max(0, end - Math.max(1, maxLines))
     const lines: string[] = []
     for (let index = start; index < end; index += 1) {
       lines.push(current.getLine(index)?.translateToString(true) ?? '')

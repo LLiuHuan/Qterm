@@ -10,6 +10,9 @@ import * as ai$0 from '../ai/models.js'
 import * as applock$0 from '../applock/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as backup$0 from '../backup/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as clitool$0 from '../clitool/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -64,6 +67,10 @@ import * as zmodem$0 from '../zmodem/models.js'
 // @ts-ignore: Unused imports
 import * as $models from './models.js'
 
+export function AIAgentApprovedTools(): $CancellablePromise<string[] | null> {
+  return $Call.ByID(2749655125)
+}
+
 export function AIAgentAudit(limit: number): $CancellablePromise<ai$0.AgentAuditEntry[] | null> {
   return $Call.ByID(3472399800, limit)
 }
@@ -78,6 +85,10 @@ export function AIAgentCancelAll(): $CancellablePromise<number> {
 
 export function AIAgentDecide(input: ai$0.DecideInput): $CancellablePromise<ai$0.AgentSnapshot> {
   return $Call.ByID(2664465425, input)
+}
+
+export function AIAgentForgetApprovedTools(): $CancellablePromise<void> {
+  return $Call.ByID(669734306)
 }
 
 export function AIAgentRelease(runID: string): $CancellablePromise<void> {
@@ -118,6 +129,34 @@ export function AICommandRules(): $CancellablePromise<model$0.AICommandRule[] | 
 
 export function AIContextSettings(): $CancellablePromise<model$0.AIContextSettings> {
   return $Call.ByID(3314631890)
+}
+
+export function AIExternalAgentAccess(): $CancellablePromise<model$0.AIExternalAgentAccess> {
+  return $Call.ByID(4073956362)
+}
+
+export function AIMcpDeleteServer(serverID: string): $CancellablePromise<void> {
+  return $Call.ByID(2553508584, serverID)
+}
+
+export function AIMcpSaveServer(input: model$0.AIMcpServer): $CancellablePromise<model$0.AIMcpServer> {
+  return $Call.ByID(93227642, input)
+}
+
+export function AIMcpServerTools(serverID: string): $CancellablePromise<model$0.AIMcpTestResult> {
+  return $Call.ByID(2913382450, serverID)
+}
+
+export function AIMcpServers(): $CancellablePromise<model$0.AIMcpServer[] | null> {
+  return $Call.ByID(3147223000)
+}
+
+export function AIMcpTestServer(input: model$0.AIMcpServer): $CancellablePromise<model$0.AIMcpTestResult> {
+  return $Call.ByID(1888444535, input)
+}
+
+export function AIPromptLibrary(): $CancellablePromise<model$0.AIPromptLibrary> {
+  return $Call.ByID(4117314317)
 }
 
 export function AIProviderKeyConfigured(providerID: string): $CancellablePromise<boolean> {
@@ -226,6 +265,10 @@ export function CompactAIConversation(
   priorSummary: string,
 ): $CancellablePromise<$models.AIConversationCompaction> {
   return $Call.ByID(419269662, input, keepRecent, priorSummary)
+}
+
+export function ConfigureBackup(input: backup$0.ConfigureInput): $CancellablePromise<backup$0.ConfigureResult> {
+  return $Call.ByID(2757523400, input)
 }
 
 export function ConfirmSFTPTransferOverwrite(id: string): $CancellablePromise<model$0.SFTPTransfer> {
@@ -661,6 +704,10 @@ export function GetAppLockStatus(): $CancellablePromise<applock$0.Status> {
   return $Call.ByID(3987772584)
 }
 
+export function GetBackupStatus(): $CancellablePromise<backup$0.Status> {
+  return $Call.ByID(3234109750)
+}
+
 export function GetPreference(key: string): $CancellablePromise<string> {
   return $Call.ByID(3832334539, key)
 }
@@ -779,6 +826,10 @@ export function ListAIModels(input: $models.AIModelListInput): $CancellablePromi
 
 export function ListAIModelsPreview(input: $models.AIProviderPreviewInput): $CancellablePromise<string[] | null> {
   return $Call.ByID(2378449630, input)
+}
+
+export function ListBackupSnapshots(): $CancellablePromise<backup$0.SnapshotList> {
+  return $Call.ByID(3245451425)
 }
 
 export function ListCommandHistory(hostID: string): $CancellablePromise<model$0.CommandHistory[] | null> {
@@ -914,6 +965,10 @@ export function NetConnections(sessionID: string): $CancellablePromise<model$0.N
 
 export function NotifyAppLockState(locked: boolean): $CancellablePromise<void> {
   return $Call.ByID(571225882, locked)
+}
+
+export function NotifyBackupFailure(title: string, body: string): $CancellablePromise<void> {
+  return $Call.ByID(3341114941, title, body)
 }
 
 export function OTPProvisioningURI(entry: model$0.OTPEntry): $CancellablePromise<string> {
@@ -1371,6 +1426,10 @@ export function ResolveZmodemDownload(token: string, action: string): $Cancellab
   return $Call.ByID(1293642878, token, action)
 }
 
+export function RestoreBackup(snapshotID: string): $CancellablePromise<backup$0.RestoreResult> {
+  return $Call.ByID(1796245890, snapshotID)
+}
+
 export function ResumeRecording(id: string): $CancellablePromise<model$0.TerminalRecording> {
   return $Call.ByID(2403291472, id)
 }
@@ -1381,6 +1440,10 @@ export function ResumeSFTPTransfer(id: string): $CancellablePromise<model$0.SFTP
 
 export function RetrySFTPTransfer(id: string): $CancellablePromise<model$0.SFTPTransfer> {
   return $Call.ByID(869503398, id)
+}
+
+export function RevealBackupRecoveryKey(): $CancellablePromise<string> {
+  return $Call.ByID(2881319785)
 }
 
 export function RevealCredential(id: string): $CancellablePromise<credential$0.RevealedCredential> {
@@ -1398,6 +1461,10 @@ export function RunAIBackgroundCommand(
   return $Call.ByID(4293626990, sessionID, command)
 }
 
+export function RunBackupNow(): $CancellablePromise<backup$0.RunResult> {
+  return $Call.ByID(4139242047)
+}
+
 export function RunProcessAction(
   sessionID: string,
   pid: number,
@@ -1405,6 +1472,10 @@ export function RunProcessAction(
   action: string,
 ): $CancellablePromise<void> {
   return $Call.ByID(1545066326, sessionID, pid, expectedStartTime, action)
+}
+
+export function RunRestoreDrill(): $CancellablePromise<backup$0.RestoreDrillResult> {
+  return $Call.ByID(1090592936)
 }
 
 export function RunServiceAction(sessionID: string, unit: string, action: string): $CancellablePromise<void> {
@@ -1436,6 +1507,10 @@ export function SaveTranslationProviderCredential(
   input: translate$0.CredentialInput,
 ): $CancellablePromise<void> {
   return $Call.ByID(3594716366, provider, input)
+}
+
+export function SelectBackupDirectory(): $CancellablePromise<string> {
+  return $Call.ByID(4284319011)
 }
 
 export function SelectRecordingDirectory(): $CancellablePromise<string> {

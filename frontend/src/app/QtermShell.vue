@@ -130,6 +130,7 @@ import {
 import type { ConflictChoice } from '../features/remoteedit/remoteEditModel'
 import { provideTerminalPaneCommandBus } from '../features/sessions/terminalPaneCommandBus'
 import { useI18n } from '@/locales'
+import { subscribeBackupFailureNotifications } from '../features/settings/backupFailureNotifications'
 import { requestAILaunch, useAILaunch } from '../services/aiAgentLaunch'
 import { registerSnippetCreator } from '../services/snippetCreator'
 import { syncAppLocked } from '../services/appLock'
@@ -532,6 +533,7 @@ function pushQuitConfirmLabels(): void {
 watch(appLocale, pushQuitConfirmLabels, { immediate: true })
 
 let stopQuitRequest: (() => void) | undefined
+let stopBackupFailureNotifications: (() => void) | undefined
 let stopTrayActions: (() => void) | undefined
 let stopLaunchIntent: (() => void) | undefined
 let stopHostsChanged: (() => void) | undefined
@@ -2527,6 +2529,7 @@ onMounted(() => {
       }
     })
 
+    stopBackupFailureNotifications = subscribeBackupFailureNotifications()
     stopQuitRequest = Events.On(QUIT_REQUEST_EVENT, (event: { data?: unknown }) =>
       handleQuitRequest(event?.data as QuitRequestPayload | undefined),
     )
@@ -2596,6 +2599,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleShortcut)
   window.removeEventListener('keydown', handleSettingsShortcut)
   stopNativeFileDrop?.()
+  stopBackupFailureNotifications?.()
+  stopBackupFailureNotifications = undefined
   stopQuitRequest?.()
   stopTrayActions?.()
   stopLaunchIntent?.()

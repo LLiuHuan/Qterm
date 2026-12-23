@@ -7,19 +7,23 @@ import { ScrollArea } from '../../components/common/control-primitives'
 import { useI18n } from '../../locales'
 import {
   buildContext,
-  byteLength,
-  AI_CONTEXT_BUDGET_BYTES,
+  estimateTokens,
+  formatContextTokens,
+  resolveContextBudget,
   type AiContextSource,
+  type ContextTruncation,
 } from '../../services/aiContextSources'
 
 const props = withDefaults(
   defineProps<{
     open: boolean
     items: AiContextSource[]
+
+    windowTokens?: number | null
     busy?: boolean
     error?: string
   }>(),
-  { busy: false, error: '' },
+  { windowTokens: null, busy: false, error: '' },
 )
 
 const emit = defineEmits<{
@@ -28,6 +32,7 @@ const emit = defineEmits<{
   selection: [text: string]
   files: [files: File[]]
   remove: [id: string]
+  continue: [id: string]
   clear: []
   close: []
   details: []
@@ -48,9 +53,31 @@ watch(
   },
 )
 
-const built = computed(() => buildContext(props.items))
-const usedBytes = computed(() => built.value.bytes)
-const usagePercent = computed(() => Math.min(100, Math.round((usedBytes.value / AI_CONTEXT_BUDGET_BYTES) * 100)))
+const budget = computed(() => resolveContextBudget({ windowTokens: props.windowTokens }))
+const built = computed(() => buildContext(props.items, { windowTokens: budget.value.windowTokens }))
+const usedTokens = computed(() => built.value.tokens)
+const usagePercent = computed(() =>
+  Math.min(100, Math.round((usedTokens.value / Math.max(1, budget.value.budgetTokens)) * 100)),
+)
+
+const MAX_PREVIEW_CHARS = 8000
+
+function previewText(item: AiContextSource): string {
+  if (item.text.length <= MAX_PREVIEW_CHARS) return item.text
+  return `${item.text.slice(0, MAX_PREVIEW_CHARS)}\n…`
+}
+
+function truncationFor(item: AiContextSource): ContextTruncation | undefined {
+  return built.value.truncations.find((entry) => entry.sourceId === item.id)
+}
+
+function isTruncated(item: AiContextSource): boolean {
+  return Boolean(item.truncated) || built.value.truncatedSourceIds.includes(item.id)
+}
+
+function canContinue(item: AiContextSource): boolean {
+  return Boolean(item.fullText && truncationFor(item)?.nextOffset)
+}
 
 function kindLabel(kind: AiContextSource['kind']): string {
   return t(`shell.aiChat.contextSources.kind.${kind}`)
@@ -62,14 +89,17 @@ function kindIcon(kind: AiContextSource['kind']): typeof Terminal {
   return Layers
 }
 
-function formatBytes(value: number): string {
-  if (value < 1024) return `${value} B`
-  return `${(value / 1024).toFixed(value < 10 * 1024 ? 1 : 0)} KB`
-}
-
 function toggleText(): void {
   textOpen.value = !textOpen.value
   emit('add-selection')
+}
+
+function attachSelection(): void {
+  const text = selectionText.value
+  if (!text.trim()) return
+  emit('selection', text)
+  selectionText.value = ''
+  textOpen.value = false
 }
 
 function openFilePicker(): void {
@@ -160,7 +190,7 @@ function onFileChange(event: Event): void {
             class="self-end"
             :disabled="props.busy || !selectionText.trim()"
             data-ai-context-add-text
-            @click="emit('selection', selectionText)"
+            @click="attachSelection"
             >{{ t('shell.aiChat.contextSources.addText') }}</QtermButton
           >
         </div>
@@ -172,11 +202,23 @@ function onFileChange(event: Event): void {
           class="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-qt-border/70 bg-qt-subtle/30 px-3 py-2 text-xs"
           data-ai-context-budget-summary
         >
-          <span class="min-w-0 truncate text-qt-muted">{{ t('shell.aiChat.contextSources.budget') }}</span>
-          <span class="shrink-0 tabular-nums text-qt-text"
-            >{{ formatBytes(usedBytes) }} / {{ formatBytes(AI_CONTEXT_BUDGET_BYTES) }} ({{ usagePercent }}%)</span
-          >
+          <span class="min-w-0 truncate text-qt-muted">
+            {{ t('shell.aiChat.contextSources.budget') }} ·
+            {{ t('shell.aiChat.contextSources.windowLabel', { window: formatContextTokens(budget.windowTokens) }) }}
+          </span>
+          <span class="shrink-0 tabular-nums text-qt-text" data-ai-context-budget-usage>
+            {{
+              t('shell.aiChat.contextSources.budgetUsage', {
+                used: formatContextTokens(usedTokens),
+                budget: formatContextTokens(budget.budgetTokens),
+              })
+            }}
+            ({{ usagePercent }}%)
+          </span>
         </div>
+        <p class="m-0 text-[11px] leading-4 text-qt-muted" data-ai-context-budget-hint>
+          {{ t('shell.aiChat.contextSources.budgetHint') }}
+        </p>
 
         <ScrollArea v-if="props.items.length" type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
           <div class="flex min-w-0 flex-col gap-2 pe-1">
@@ -187,20 +229,34 @@ function onFileChange(event: Event): void {
               :data-ai-context-source="item.id"
             >
               <summary
-                class="flex min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-2 text-start [&::-webkit-details-marker]:hidden"
+                class="flex min-h-10 min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-2 text-start [&::-webkit-details-marker]:hidden"
               >
                 <component :is="kindIcon(item.kind)" class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-xs text-qt-text" :title="item.label">{{ item.label }}</span>
-                <span class="shrink-0 text-[11px] text-qt-muted">{{ kindLabel(item.kind) }}</span>
-                <span class="shrink-0 font-mono text-[11px] text-qt-muted">{{
-                  formatBytes(byteLength(item.text))
-                }}</span>
                 <span
-                  v-if="item.truncated || built.truncatedSourceIds.includes(item.id)"
-                  class="shrink-0 text-[11px] text-qt-warning"
+                  v-if="item.part && item.part > 1"
+                  class="shrink-0 text-[11px] text-qt-muted"
+                  data-ai-context-part
+                  >{{ t('shell.aiChat.contextSources.part', { part: item.part }) }}</span
                 >
+                <span class="shrink-0 text-[11px] text-qt-muted">{{ kindLabel(item.kind) }}</span>
+                <span class="shrink-0 font-mono text-[11px] text-qt-muted" data-ai-context-source-tokens>
+                  {{ formatContextTokens(estimateTokens(item.text)) }} tokens
+                </span>
+                <span v-if="isTruncated(item)" class="shrink-0 text-[11px] text-qt-warning" data-ai-context-truncated>
                   {{ t('shell.aiChat.contextSources.truncated') }}
                 </span>
+                <QtermButton
+                  v-if="canContinue(item)"
+                  size="sm"
+                  variant="outline"
+                  class="h-6! min-h-6! shrink-0 px-2 text-[11px]"
+                  :disabled="props.busy"
+                  data-ai-context-continue
+                  @click.stop.prevent="emit('continue', item.id)"
+                >
+                  {{ t('shell.aiChat.contextSources.continue') }}
+                </QtermButton>
                 <QtermButton
                   size="icon-sm"
                   variant="ghost"
@@ -218,7 +274,8 @@ function onFileChange(event: Event): void {
                 <pre
                   data-qt-thin-scrollbar
                   class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5 text-qt-muted"
-                  >{{ item.text }}</pre>
+                  data-ai-context-preview
+                  >{{ previewText(item) }}</pre>
               </div>
             </details>
           </div>

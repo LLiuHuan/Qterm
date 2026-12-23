@@ -12,6 +12,7 @@ import (
 
 	"changeme/internal/ai"
 	"changeme/internal/applock"
+	"changeme/internal/backup"
 	"changeme/internal/cliapi"
 	"changeme/internal/credential"
 	"changeme/internal/diagnostics"
@@ -43,6 +44,10 @@ type Service struct {
 
 	assetMu sync.RWMutex
 
+	backups *backup.Manager
+
+	backupNotifications *backupNotificationService
+
 	ai *ai.Service
 
 	aiStreams *aiStreamStore
@@ -65,6 +70,10 @@ type Service struct {
 	globalShortcut globalShortcutState
 
 	commandRules aiCommandRulesState
+
+	aiRememberedMu sync.Mutex
+
+	aiMcpMu sync.Mutex
 
 	terminalReadOnly terminalReadOnlyState
 
@@ -406,6 +415,21 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 		return err
 	}
 
+	backups, err := backup.NewManager(s.security.Root(), s.security.DataKey, &appBackupProvider{service: s}, backup.WithFailureNotifier(s.onBackupFailure))
+	if err != nil {
+		_ = s.remoteEdits.Close()
+		_ = s.sftp.Close()
+		_ = s.sessions.Close()
+		_ = s.credentials.Close()
+		_ = s.hosts.Close()
+		_ = s.preferences.Close()
+		s.preferences = nil
+		_ = s.security.Close()
+		return err
+	}
+	s.backups = backups
+	backups.Start()
+
 	s.appLocked.Store(s.appLock != nil && s.appLock.Status().Enabled)
 
 	s.startMemoryMaintenance(ctx)
@@ -432,6 +456,11 @@ func (s *Service) ServiceShutdown() error {
 	var firstErr error
 
 	s.stopCLIServer()
+
+	if s.backups != nil {
+		s.backups.Close()
+		s.backups = nil
+	}
 	if s.memoryMaintenance != nil {
 		if err := s.memoryMaintenance.Close(); err != nil {
 			firstErr = err

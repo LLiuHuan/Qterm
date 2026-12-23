@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Check, ChevronRightIcon, Copy, FileText, FolderOpen, Server } from '@lucide/vue'
+import {
+  Check,
+  ChevronRightIcon,
+  Copy,
+  FileText,
+  FolderOpen,
+  MessageSquareText,
+  Plug,
+  Server,
+  Wrench,
+} from '@lucide/vue'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../components/common/control-primitives'
 import { Tool } from '../../components/ai-elements/tool'
 import { IconButton } from '../../components/common'
@@ -36,6 +46,20 @@ const title = computed(() => {
       return t('shell.aiChat.tool.localReadFile')
     case StepKind.StepKindWebFetch:
       return t('shell.aiChat.tool.webFetch')
+    case StepKind.StepKindMcpListServers:
+      return t('shell.aiChat.tool.mcpListServers')
+    case StepKind.StepKindMcpListTools:
+      return t('shell.aiChat.tool.mcpListTools')
+    case StepKind.StepKindMcpListResources:
+      return t('shell.aiChat.tool.mcpListResources')
+    case StepKind.StepKindMcpReadResource:
+      return t('shell.aiChat.tool.mcpReadResource')
+    case StepKind.StepKindMcpListPrompts:
+      return t('shell.aiChat.tool.mcpListPrompts')
+    case StepKind.StepKindMcpGetPrompt:
+      return t('shell.aiChat.tool.mcpGetPrompt')
+    case StepKind.StepKindMcpCall:
+      return t('shell.aiChat.tool.mcpCall')
     default:
       return props.step.title || props.step.kind
   }
@@ -43,7 +67,19 @@ const title = computed(() => {
 
 const detail = computed(() => {
   const args = props.step.args as
-    { query?: string; limit?: number; host_id?: string; path?: string; size?: number; url?: string } | undefined
+    | {
+        query?: string
+        limit?: number
+        host_id?: string
+        path?: string
+        size?: number
+        url?: string
+        server_id?: string
+        tool?: string
+        uri?: string
+        name?: string
+      }
+    | undefined
   switch (props.step.kind) {
     case StepKind.StepKindListHosts: {
       const parts: string[] = []
@@ -66,6 +102,44 @@ const detail = computed(() => {
       const url = (args as { url?: string } | undefined)?.url ?? ''
       return url
     }
+    case StepKind.StepKindMcpListServers:
+      return args?.query ? `query=${args.query}` : ''
+    case StepKind.StepKindMcpListTools: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.query) parts.push(`query=${args.query}`)
+      return parts.join(' ')
+    }
+    case StepKind.StepKindMcpListResources: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.query) parts.push(`query=${args.query}`)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindMcpReadResource: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.uri) parts.push(args.uri)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindMcpListPrompts: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.query) parts.push(`query=${args.query}`)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindMcpGetPrompt: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.name) parts.push(args.name)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindMcpCall: {
+      const parts: string[] = []
+      if (args?.server_id) parts.push(args.server_id)
+      if (args?.tool) parts.push(args.tool)
+      return parts.join(' · ')
+    }
     default:
       return ''
   }
@@ -77,6 +151,16 @@ const icon = computed(() => {
       return FolderOpen
     case StepKind.StepKindSftpReadFile:
       return FileText
+    case StepKind.StepKindMcpListTools:
+      return Wrench
+    case StepKind.StepKindMcpListResources:
+      return FolderOpen
+    case StepKind.StepKindMcpReadResource:
+      return FileText
+    case StepKind.StepKindMcpListPrompts:
+      return MessageSquareText
+    case StepKind.StepKindMcpCall:
+      return Plug
     default:
       return Server
   }
@@ -137,6 +221,13 @@ async function copyOutput(): Promise<void> {
       <component :is="icon" class="size-3.5 shrink-0" aria-hidden="true" />
       <span class="shrink-0">{{ title }}</span>
       <span v-if="detail" class="truncate font-mono text-qt-muted/80">{{ detail }}</span>
+      <span
+        v-if="props.step.parallel"
+        data-ai-tool-parallel
+        class="shrink-0 rounded-full border border-qt-accent/30 bg-qt-accent/10 px-1.5 text-[10px] leading-4 font-medium text-qt-accent"
+        :title="t('shell.aiChat.agent.parallelHint')"
+        >{{ t('shell.aiChat.agent.parallelBadge') }}</span
+      >
       <span class="shrink-0 text-qt-muted/70">{{ stateLabel }}</span>
       <ChevronRightIcon
         class="size-3.5 shrink-0 transition-transform group-data-[state=open]/tool:rotate-90"

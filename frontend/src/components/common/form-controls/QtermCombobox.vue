@@ -267,6 +267,7 @@ setSearchText(selectedLabel.value)
           :class="selectedLabel !== '' && !focused ? 'placeholder:text-qt-text!' : 'placeholder:text-qt-muted!'"
           :display-value="(value: unknown) => labelOf(value)"
           :placeholder="selectedLabel || props.placeholder"
+          :title="selectedLabel || props.placeholder"
           :aria-label="props.ariaLabel"
           :disabled="props.disabled"
           aria-haspopup="listbox"
@@ -312,7 +313,7 @@ setSearchText(selectedLabel.value)
             class="qterm-combobox-item py-1 pr-7 pl-2 text-xs"
           >
             <component :is="option.icon" v-if="option.icon" :size="14" class="flex-none" aria-hidden="true" />
-            <span class="truncate" :style="option.style">{{ option.label }}</span>
+            <span class="truncate" :style="option.style" :title="option.label">{{ option.label }}</span>
             <ComboboxItemIndicator class="ms-auto flex-none">
               <Check :size="14" aria-hidden="true" />
             </ComboboxItemIndicator>

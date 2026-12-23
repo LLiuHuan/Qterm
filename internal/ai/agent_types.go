@@ -52,8 +52,39 @@ const (
 
 	StepKindWebFetch StepKind = "web_fetch"
 
+	StepKindMcpListServers StepKind = "mcp_list_servers"
+
+	StepKindMcpListTools StepKind = "mcp_list_tools"
+
+	StepKindMcpListResources StepKind = "mcp_list_resources"
+
+	StepKindMcpReadResource StepKind = "mcp_read_resource"
+
+	StepKindMcpListPrompts StepKind = "mcp_list_prompts"
+
+	StepKindMcpGetPrompt StepKind = "mcp_get_prompt"
+
+	StepKindMcpCall StepKind = "mcp_call"
+
 	StepKindAskUser StepKind = "ask_user"
+
+	StepKindUpdatePlan StepKind = "update_plan"
 )
+
+type AgentPlanStatus string
+
+const (
+	AgentPlanPending AgentPlanStatus = "pending"
+
+	AgentPlanInProgress AgentPlanStatus = "in_progress"
+
+	AgentPlanCompleted AgentPlanStatus = "completed"
+)
+
+type AgentPlanItem struct {
+	Title  string          `json:"title"`
+	Status AgentPlanStatus `json:"status"`
+}
 
 type StepState string
 
@@ -101,6 +132,8 @@ type StartInput struct {
 
 	History []AgentMessage
 
+	Images []string
+
 	ContextText string
 
 	CustomPrompt string `json:"customPrompt,omitempty"`
@@ -108,6 +141,8 @@ type StartInput struct {
 	HostNote string `json:"hostNote,omitempty"`
 
 	SnippetIndex []string `json:"snippetIndex,omitempty"`
+
+	RememberedTools []string `json:"rememberedTools,omitempty"`
 
 	ExecutionChannel string
 
@@ -144,6 +179,8 @@ type StepSpec struct {
 	TargetSessionID string
 	Risk            string
 	RiskReason      string
+
+	Plan []AgentPlanItem
 }
 
 type StepResult struct {
@@ -186,6 +223,8 @@ type AgentStep struct {
 	State  StepState `json:"state"`
 	Title  string    `json:"title,omitempty"`
 
+	Parallel bool `json:"parallel,omitempty"`
+
 	Command string `json:"command,omitempty"`
 
 	Args json.RawMessage `json:"args,omitempty"`
@@ -218,6 +257,8 @@ type AgentRun struct {
 	PolicyVersion string      `json:"policyVersion"`
 	State         RunState    `json:"state"`
 	Steps         []AgentStep `json:"steps"`
+
+	Plan []AgentPlanItem `json:"plan,omitempty"`
 
 	Draft string `json:"draft,omitempty"`
 
