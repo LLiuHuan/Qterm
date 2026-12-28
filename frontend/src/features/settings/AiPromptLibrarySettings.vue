@@ -1,16 +1,49 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Copy, FileText, FolderOpen, Lightbulb, RefreshCw } from '@lucide/vue'
-import { IconButton, QtermButton, QtermSettingsSectionHeader } from '../../components/common'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { FileText, FolderOpen, Lightbulb, Pencil, Plus, Trash2 } from '@lucide/vue'
+import {
+  IconButton,
+  QtermButton,
+  QtermFormMessage,
+  QtermInput,
+  RefreshIconButton,
+  QtermSettingsSectionHeader,
+  QtermTextarea,
+} from '../../components/common'
+import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { useI18n } from '../../locales'
-import { loadAIPromptLibrary, type AIPromptLibrary } from '../../services/aiPromptLibrary'
-import { writeClipboardText } from '../../services/clipboard'
+import { aiErrorMessage } from '../../services/ai'
+import {
+  deleteAIPromptDocument,
+  loadAIPromptLibrary,
+  saveAIPromptDocument,
+  type AIPromptDocumentKind,
+  type AIPromptLibrary,
+} from '../../services/aiPromptLibrary'
 import { toast } from '../../services/toast'
 
 const { t } = useI18n()
 const library = ref<AIPromptLibrary>({ rulesDir: '', skillsDir: '', rules: [], skills: [], rulesPrompt: '' })
 const loading = ref(false)
-const copiedKey = ref('')
+
+const editorOpen = ref(false)
+const editorKind = ref<AIPromptDocumentKind>('rule')
+const editingName = ref('')
+const editor = reactive({ name: '', content: '' })
+const editorError = ref('')
+const saving = ref(false)
+
+const deleteOpen = ref(false)
+const deleteTarget = ref<{ kind: AIPromptDocumentKind; name: string; label: string } | null>(null)
+const deleteError = ref('')
+const deleting = ref(false)
+
+const editorTitle = computed(() => {
+  if (editingName.value) {
+    return t(editorKind.value === 'rule' ? 'settings.ai.promptLibrary.editRule' : 'settings.ai.promptLibrary.editSkill')
+  }
+  return t(editorKind.value === 'rule' ? 'settings.ai.promptLibrary.addRule' : 'settings.ai.promptLibrary.addSkill')
+})
 
 async function refresh(): Promise<void> {
   if (loading.value) return
@@ -22,18 +55,68 @@ async function refresh(): Promise<void> {
   }
 }
 
-async function copyPath(kind: 'rules' | 'skills'): Promise<void> {
-  const path = kind === 'rules' ? library.value.rulesDir : library.value.skillsDir
-  if (!path) return
+function openCreate(kind: AIPromptDocumentKind): void {
+  editorKind.value = kind
+  editingName.value = ''
+  editor.name = ''
+  editor.content = ''
+  editorError.value = ''
+  editorOpen.value = true
+}
+
+function openEdit(kind: AIPromptDocumentKind, name: string, content: string): void {
+  editorKind.value = kind
+  editingName.value = name
+  editor.name = name
+  editor.content = content
+  editorError.value = ''
+  editorOpen.value = true
+}
+
+function closeEditor(): void {
+  if (saving.value) return
+  editorOpen.value = false
+}
+
+async function submitEditor(): Promise<void> {
+  if (saving.value) return
+  saving.value = true
+  editorError.value = ''
   try {
-    await writeClipboardText(path)
-    copiedKey.value = kind
-    toast.success(t('settings.ai.promptLibrary.copied'))
-    window.setTimeout(() => {
-      if (copiedKey.value === kind) copiedKey.value = ''
-    }, 1500)
-  } catch {
-    toast.error(t('settings.ai.promptLibrary.copyFailed'))
+    library.value = await saveAIPromptDocument(editorKind.value, editingName.value || editor.name, editor.content)
+    editorOpen.value = false
+    toast.success(t('settings.ai.promptLibrary.saved'))
+  } catch (cause) {
+    editorError.value = aiErrorMessage(cause, t('settings.ai.promptLibrary.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function requestDelete(kind: AIPromptDocumentKind, name: string, label: string): void {
+  deleteTarget.value = { kind, name, label }
+  deleteError.value = ''
+  deleteOpen.value = true
+}
+
+function closeDelete(): void {
+  if (deleting.value) return
+  deleteOpen.value = false
+}
+
+async function confirmDelete(): Promise<void> {
+  const target = deleteTarget.value
+  if (!target || deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    library.value = await deleteAIPromptDocument(target.kind, target.name)
+    deleteOpen.value = false
+    toast.success(t('settings.ai.promptLibrary.deleted'))
+  } catch (cause) {
+    deleteError.value = aiErrorMessage(cause, t('settings.ai.promptLibrary.deleteFailed'))
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -50,15 +133,37 @@ onMounted(() => {
       :description="t('settings.ai.promptLibrary.description')"
     >
       <template #actions>
-        <IconButton
-          :label="t('settings.ai.promptLibrary.refresh')"
-          size="icon-sm"
-          :disabled="loading"
-          data-ai-prompt-refresh
-          @click="refresh"
-        >
-          <RefreshCw :size="14" />
-        </IconButton>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <QtermButton
+            size="xs"
+            variant="outline"
+            type="button"
+            class="gap-1"
+            data-ai-prompt-add-rule
+            @click="openCreate('rule')"
+          >
+            <Plus class="size-3" aria-hidden="true" />
+            {{ t('settings.ai.promptLibrary.addRule') }}
+          </QtermButton>
+          <QtermButton
+            size="xs"
+            variant="outline"
+            type="button"
+            class="gap-1"
+            data-ai-prompt-add-skill
+            @click="openCreate('skill')"
+          >
+            <Plus class="size-3" aria-hidden="true" />
+            {{ t('settings.ai.promptLibrary.addSkill') }}
+          </QtermButton>
+          <RefreshIconButton
+            :label="t('settings.ai.promptLibrary.refresh')"
+            :spinning="loading"
+            :disabled="loading"
+            data-ai-prompt-refresh
+            @click="refresh"
+          />
+        </div>
       </template>
     </QtermSettingsSectionHeader>
 
@@ -76,30 +181,8 @@ onMounted(() => {
           <span class="text-[11px] text-qt-muted" data-ai-prompt-rules-count>
             {{ t('settings.ai.promptLibrary.rulesCount', { count: library.rules.length }) }}
           </span>
-          <QtermButton
-            v-if="library.rulesDir"
-            type="button"
-            variant="ghost"
-            size="xs"
-            class="ms-auto h-6! min-h-6! gap-1 px-1.5 text-[11px] text-qt-muted"
-            data-ai-prompt-copy="rules"
-            :aria-label="`${t('settings.ai.promptLibrary.copyPath')}: ${library.rulesDir}`"
-            @click="copyPath('rules')"
-          >
-            <Copy class="size-3 shrink-0" aria-hidden="true" />
-            {{
-              copiedKey === 'rules' ? t('settings.ai.promptLibrary.copied') : t('settings.ai.promptLibrary.copyPath')
-            }}
-          </QtermButton>
         </div>
         <p class="m-0 text-[11px] leading-4 text-qt-muted">{{ t('settings.ai.promptLibrary.rulesDescription') }}</p>
-        <code
-          v-if="library.rulesDir"
-          class="block truncate rounded-md border border-qt-border bg-qt-panel/40 px-2 py-1 text-[11px] text-qt-muted"
-          :title="library.rulesDir"
-          data-ai-prompt-rules-dir
-          >{{ library.rulesDir }}</code
-        >
         <p
           v-if="!library.rules.length"
           class="m-0 rounded-md border border-dashed border-qt-border px-2 py-1.5 text-[11px] text-qt-muted"
@@ -115,7 +198,26 @@ onMounted(() => {
             data-ai-prompt-rule-row
           >
             <FileText class="size-3 shrink-0 text-qt-muted" aria-hidden="true" />
-            <span class="truncate" :title="rule.name">{{ rule.name }}</span>
+            <span class="min-w-0 flex-1 truncate" :title="rule.name">{{ rule.name }}</span>
+            <span class="inline-flex shrink-0 items-center">
+              <IconButton
+                :label="t('settings.ai.promptLibrary.edit')"
+                size="icon-xs"
+                data-ai-prompt-rule-edit
+                @click="openEdit('rule', rule.name, rule.content)"
+              >
+                <Pencil :size="12" />
+              </IconButton>
+              <IconButton
+                :label="t('settings.ai.promptLibrary.delete')"
+                size="icon-xs"
+                danger
+                data-ai-prompt-rule-delete
+                @click="requestDelete('rule', rule.name, rule.name)"
+              >
+                <Trash2 :size="12" />
+              </IconButton>
+            </span>
           </li>
         </ul>
       </section>
@@ -129,30 +231,8 @@ onMounted(() => {
           <span class="text-[11px] text-qt-muted" data-ai-prompt-skills-count>
             {{ t('settings.ai.promptLibrary.skillsCount', { count: library.skills.length }) }}
           </span>
-          <QtermButton
-            v-if="library.skillsDir"
-            type="button"
-            variant="ghost"
-            size="xs"
-            class="ms-auto h-6! min-h-6! gap-1 px-1.5 text-[11px] text-qt-muted"
-            data-ai-prompt-copy="skills"
-            :aria-label="`${t('settings.ai.promptLibrary.copyPath')}: ${library.skillsDir}`"
-            @click="copyPath('skills')"
-          >
-            <Copy class="size-3 shrink-0" aria-hidden="true" />
-            {{
-              copiedKey === 'skills' ? t('settings.ai.promptLibrary.copied') : t('settings.ai.promptLibrary.copyPath')
-            }}
-          </QtermButton>
         </div>
         <p class="m-0 text-[11px] leading-4 text-qt-muted">{{ t('settings.ai.promptLibrary.skillsDescription') }}</p>
-        <code
-          v-if="library.skillsDir"
-          class="block truncate rounded-md border border-qt-border bg-qt-panel/40 px-2 py-1 text-[11px] text-qt-muted"
-          :title="library.skillsDir"
-          data-ai-prompt-skills-dir
-          >{{ library.skillsDir }}</code
-        >
         <p
           v-if="!library.skills.length"
           class="m-0 rounded-md border border-dashed border-qt-border px-2 py-1.5 text-[11px] text-qt-muted"
@@ -163,24 +243,156 @@ onMounted(() => {
         <ul v-else class="m-0 flex list-none flex-col gap-1 p-0">
           <li
             v-for="(skill, index) in library.skills"
-            :key="`${skill.name}-${index}`"
-            class="flex min-w-0 flex-col gap-0.5 rounded-md border border-qt-border px-2 py-1 text-[11px]"
+            :key="`${skill.fileName || skill.name}-${index}`"
+            class="flex min-w-0 items-center gap-1.5 rounded-md border border-qt-border px-2 py-1 text-[11px]"
             data-ai-prompt-skill-row
           >
-            <span class="flex min-w-0 items-center gap-1.5 text-qt-text">
-              <Lightbulb class="size-3 shrink-0 text-qt-muted" aria-hidden="true" />
-              <span class="truncate" :title="skill.name">{{ skill.name }}</span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex min-w-0 items-center gap-1.5 text-qt-text">
+                <Lightbulb class="size-3 shrink-0 text-qt-muted" aria-hidden="true" />
+                <span class="truncate" :title="skill.name">{{ skill.name }}</span>
+              </span>
+              <span
+                v-if="skill.description"
+                class="truncate ps-[18px] text-[11px] text-qt-muted"
+                :title="skill.description"
+              >
+                {{ skill.description }}
+              </span>
             </span>
-            <span
-              v-if="skill.description"
-              class="truncate ps-[18px] text-[11px] text-qt-muted"
-              :title="skill.description"
-            >
-              {{ skill.description }}
+            <span class="inline-flex shrink-0 items-center">
+              <IconButton
+                :label="t('settings.ai.promptLibrary.edit')"
+                size="icon-xs"
+                data-ai-prompt-skill-edit
+                @click="openEdit('skill', skill.fileName || skill.name, skill.content)"
+              >
+                <Pencil :size="12" />
+              </IconButton>
+              <IconButton
+                :label="t('settings.ai.promptLibrary.delete')"
+                size="icon-xs"
+                danger
+                data-ai-prompt-skill-delete
+                @click="requestDelete('skill', skill.fileName || skill.name, skill.name)"
+              >
+                <Trash2 :size="12" />
+              </IconButton>
             </span>
           </li>
         </ul>
       </section>
     </div>
+
+    <QtermDialog v-model:open="editorOpen">
+      <QtermDialogContent data-ai-prompt-editor-dialog>
+        <QtermDialogHeader :title="editorTitle" @close="closeEditor" />
+        <form class="dialog-body flex flex-col gap-3" @submit.prevent="submitEditor">
+          <p class="m-0 text-xs leading-5 text-qt-muted" data-ai-prompt-editor-hint>
+            {{ t('settings.ai.promptLibrary.dialogHint') }}
+          </p>
+          <QtermFormMessage v-if="editorError" variant="error" data-ai-prompt-form-error>
+            {{ editorError }}
+          </QtermFormMessage>
+          <label class="flex flex-col gap-1 text-xs">
+            <span class="text-qt-muted">
+              {{
+                editorKind === 'rule'
+                  ? t('settings.ai.promptLibrary.ruleName')
+                  : t('settings.ai.promptLibrary.skillFileName')
+              }}
+            </span>
+            <QtermInput
+              v-model="editor.name"
+              name="prompt-document-name"
+              :disabled="!!editingName"
+              :placeholder="
+                editorKind === 'rule'
+                  ? t('settings.ai.promptLibrary.ruleNamePlaceholder')
+                  : t('settings.ai.promptLibrary.skillFileNamePlaceholder')
+              "
+              data-ai-prompt-form-name
+            />
+          </label>
+          <label class="flex flex-col gap-1 text-xs">
+            <span class="text-qt-muted">{{ t('settings.ai.promptLibrary.content') }}</span>
+            <QtermTextarea
+              v-model="editor.content"
+              rows="10"
+              :placeholder="
+                editorKind === 'rule'
+                  ? t('settings.ai.promptLibrary.ruleContentPlaceholder')
+                  : t('settings.ai.promptLibrary.skillContentPlaceholder')
+              "
+              data-ai-prompt-form-content
+            />
+          </label>
+        </form>
+        <QtermDialogFooter>
+          <QtermButton
+            variant="outline"
+            size="sm"
+            type="button"
+            class="text-xs"
+            :disabled="saving"
+            data-ai-prompt-form-cancel
+            @click="closeEditor"
+          >
+            {{ t('settings.ai.promptLibrary.cancel') }}
+          </QtermButton>
+          <QtermButton
+            type="button"
+            size="sm"
+            class="text-xs"
+            :disabled="saving"
+            data-ai-prompt-form-save
+            @click="submitEditor"
+          >
+            {{ saving ? t('settings.ai.promptLibrary.saving') : t('settings.ai.promptLibrary.save') }}
+          </QtermButton>
+        </QtermDialogFooter>
+      </QtermDialogContent>
+    </QtermDialog>
+
+    <QtermDialog v-model:open="deleteOpen">
+      <QtermDialogContent data-ai-prompt-delete-dialog>
+        <QtermDialogHeader :title="t('settings.ai.promptLibrary.deleteTitle')" @close="closeDelete" />
+        <div class="dialog-body flex flex-col gap-3">
+          <p class="m-0 text-xs leading-5 text-qt-text" data-ai-prompt-delete-message>
+            {{
+              t('settings.ai.promptLibrary.deleteConfirm', {
+                name: deleteTarget?.label ?? '',
+              })
+            }}
+          </p>
+          <QtermFormMessage v-if="deleteError" variant="error" data-ai-prompt-delete-error>
+            {{ deleteError }}
+          </QtermFormMessage>
+        </div>
+        <QtermDialogFooter>
+          <QtermButton
+            variant="outline"
+            size="sm"
+            type="button"
+            class="text-xs"
+            :disabled="deleting"
+            data-ai-prompt-delete-cancel
+            @click="closeDelete"
+          >
+            {{ t('settings.ai.promptLibrary.cancel') }}
+          </QtermButton>
+          <QtermButton
+            size="sm"
+            type="button"
+            class="text-xs"
+            :disabled="deleting"
+            data-ai-prompt-delete-confirm
+            @click="confirmDelete"
+          >
+            {{ deleting ? t('settings.ai.promptLibrary.deleting') : t('settings.ai.promptLibrary.delete') }}
+          </QtermButton>
+        </QtermDialogFooter>
+      </QtermDialogContent>
+    </QtermDialog>
   </div>
 </template>

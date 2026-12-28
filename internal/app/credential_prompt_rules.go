@@ -15,20 +15,35 @@ func (s *Service) ListCredentialPromptRules() ([]model.CredentialPromptRule, err
 
 func (s *Service) CreateCredentialPromptRule(input model.CredentialPromptRuleInput) (model.CredentialPromptRule, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.CreateCredentialPromptRule(input))
+	rule, err := s.hosts.CreateCredentialPromptRule(input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.CredentialPromptRule{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return rule, nil
 }
 
 func (s *Service) UpdateCredentialPromptRule(id string, input model.CredentialPromptRuleInput) (model.CredentialPromptRule, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.UpdateCredentialPromptRule(id, input))
+	rule, err := s.hosts.UpdateCredentialPromptRule(id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.CredentialPromptRule{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return rule, nil
 }
 
 func (s *Service) DeleteCredentialPromptRule(id string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.DeleteCredentialPromptRule(id))
+	err := s.hosts.DeleteCredentialPromptRule(id)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) TypeCredentialIntoSession(sessionID string, credentialID string) error {

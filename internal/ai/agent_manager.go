@@ -118,6 +118,8 @@ type agentRunState struct {
 	customPrompt string
 	hostNote     string
 	snippetIndex []string
+
+	memories     []string
 	modelTimeout time.Duration
 	stepTimeout  time.Duration
 	driving      bool
@@ -131,6 +133,8 @@ type agentRunState struct {
 	pending      map[string]*agentPending
 
 	allowedTools map[StepKind]bool
+
+	mcpToolPolicies map[string]string
 }
 
 type agentPending struct {
@@ -241,6 +245,17 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 			allowedTools[kind] = true
 		}
 	}
+	mcpToolPolicies := make(map[string]string)
+	for _, policy := range input.McpToolPolicies {
+		serverID := strings.TrimSpace(policy.ServerID)
+		tool := strings.TrimSpace(policy.Tool)
+		value := strings.ToLower(strings.TrimSpace(policy.Policy))
+
+		if serverID == "" || tool == "" || (value != AgentMcpPolicyAllow && value != AgentMcpPolicyDeny) {
+			continue
+		}
+		mcpToolPolicies[mcpToolPolicyKey(serverID, tool)] = value
+	}
 	state := &agentRunState{
 		run: AgentRun{
 			ID:            runID,
@@ -260,26 +275,28 @@ func (m *Manager) Start(ctx context.Context, input StartInput) (AgentSnapshot, e
 			BaseURL: baseURL,
 			Model:   model,
 		},
-		approval:     ParseApprovalMode(string(input.ApprovalMode)),
-		history:      history,
-		promptImages: append([]string(nil), input.Images...),
-		sessionKind:  strings.TrimSpace(input.SessionKind),
-		targetLabel:  strings.TrimSpace(input.TargetLabel),
-		hostIDs:      normalizeHostScope(input.HostIDs),
-		maxSteps:     input.MaxSteps,
-		channel:      channel,
-		contextText:  contextText,
-		customPrompt: capPromptBlock(strings.TrimSpace(input.CustomPrompt), maxCustomPromptBytes),
-		hostNote:     capPromptBlock(strings.TrimSpace(input.HostNote), maxHostNoteBytes),
-		snippetIndex: capSnippetIndex(input.SnippetIndex),
-		modelTimeout: clampSeconds(input.ModelTimeoutSeconds, 5, 600),
-		stepTimeout:  clampSeconds(input.StepTimeoutSeconds, 5, 600),
-		runCtx:       runCtx,
-		cancel:       cancel,
-		deadline:     now.Add(m.runTimeout),
-		earliest:     1,
-		pending:      make(map[string]*agentPending),
-		allowedTools: allowedTools,
+		approval:        ParseApprovalMode(string(input.ApprovalMode)),
+		history:         history,
+		promptImages:    append([]string(nil), input.Images...),
+		sessionKind:     strings.TrimSpace(input.SessionKind),
+		targetLabel:     strings.TrimSpace(input.TargetLabel),
+		hostIDs:         normalizeHostScope(input.HostIDs),
+		maxSteps:        input.MaxSteps,
+		channel:         channel,
+		contextText:     contextText,
+		customPrompt:    capPromptBlock(strings.TrimSpace(input.CustomPrompt), maxCustomPromptBytes),
+		hostNote:        capPromptBlock(strings.TrimSpace(input.HostNote), maxHostNoteBytes),
+		snippetIndex:    capSnippetIndex(input.SnippetIndex),
+		memories:        copyAgentMemories(input.Memories),
+		modelTimeout:    clampSeconds(input.ModelTimeoutSeconds, 5, 600),
+		stepTimeout:     clampSeconds(input.StepTimeoutSeconds, 5, 600),
+		runCtx:          runCtx,
+		cancel:          cancel,
+		deadline:        now.Add(m.runTimeout),
+		earliest:        1,
+		pending:         make(map[string]*agentPending),
+		allowedTools:    allowedTools,
+		mcpToolPolicies: mcpToolPolicies,
 	}
 	if len(allowedTools) > 0 {
 		refreshAllowedToolsLocked(state)
@@ -508,17 +525,11 @@ func (m *Manager) BeginStep(runID string, spec StepSpec) (AgentStep, error) {
 		state.run.Plan = plan
 	}
 	state.run.UpdatedAt = now
-	if step.Kind == StepKindCommand {
-		m.appendAuditLocked(AgentAuditEntry{
-			RunID:     runID,
-			StepID:    stepID,
-			CallID:    callID,
-			SessionID: state.run.SessionID,
-			Command:   redactAgentCommand(command),
-			Risk:      step.Risk,
-			State:     string(StepRunning),
-			StartedAt: now,
-		})
+	if entry, auditable := newAuditEntryForStep(runID, state.run.SessionID, step, now); auditable {
+		if entry.Kind == string(StepKindMcpCall) {
+			entry.Policy = state.mcpToolPolicies[mcpToolPolicyKey(entry.ServerID, entry.Tool)]
+		}
+		m.appendAuditLocked(entry)
 	}
 	m.appendEventLocked(state, "step", stepID, string(StepRunning))
 	return cloneStep(step), nil
@@ -1291,6 +1302,40 @@ func (m *Manager) hostNoteFor(runID string) string {
 	return state.hostNote
 }
 
+func copyAgentMemories(input []string) []string {
+	out := make([]string, 0, len(input))
+	total := 0
+	for _, item := range input {
+		value := strings.TrimSpace(item)
+		if value == "" {
+			continue
+		}
+		if len(out) >= 8 || total+len(value) > 8<<10 {
+			break
+		}
+		out = append(out, value)
+		total += len(value)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (m *Manager) memoryMessagesFor(runID string) []AgentMessage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	state, ok := m.runs[strings.TrimSpace(runID)]
+	if !ok || len(state.memories) == 0 {
+		return nil
+	}
+	out := make([]AgentMessage, 0, len(state.memories))
+	for _, memory := range state.memories {
+		out = append(out, AgentMessage{Role: "system", Content: memory})
+	}
+	return out
+}
+
 func (m *Manager) snippetIndexFor(runID string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1319,6 +1364,20 @@ func (m *Manager) toolApproved(runID string, kind StepKind) bool {
 		return false
 	}
 	return state.allowedTools[kind]
+}
+
+func (m *Manager) mcpToolPolicyFor(runID string, args json.RawMessage) string {
+	serverID, tool := mcpCallAuditIdentity(args)
+	if serverID == "" || tool == "" {
+		return ""
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	state, ok := m.runs[strings.TrimSpace(runID)]
+	if !ok || state == nil {
+		return ""
+	}
+	return state.mcpToolPolicies[mcpToolPolicyKey(serverID, tool)]
 }
 
 func refreshAllowedToolsLocked(state *agentRunState) {

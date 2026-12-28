@@ -27,6 +27,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const rootRef = ref<HTMLElement | null>(null)
 
+let pointerSelectPending = false
+
 const ROW_HEIGHT = { template: 32, skill: 32, snippet: 44 } as const
 const GROUP_HEIGHT = 24
 const MAX_LIST_HEIGHT = 264
@@ -70,6 +72,21 @@ function handlePointerDown(event: PointerEvent): void {
   const target = event.target as Node | null
   if (target && rootRef.value?.contains(target)) return
   emit('close')
+}
+
+function selectByPointer(event: PointerEvent, item: SlashMenuItem): void {
+  if (event.button !== 0) return
+  pointerSelectPending = true
+  emit('select', item)
+}
+
+function selectByClick(event: MouseEvent, item: SlashMenuItem): void {
+  if (event.detail > 0) {
+    if (pointerSelectPending) pointerSelectPending = false
+    return
+  }
+  pointerSelectPending = false
+  emit('select', item)
 }
 
 onMounted(() => document.addEventListener('pointerdown', handlePointerDown, true))
@@ -119,8 +136,9 @@ watch(
             role="option"
             :aria-selected="section.start + index === props.activeIndex"
             @mouseenter="emit('hover', section.start + index)"
+            @pointerdown.prevent="selectByPointer($event, item)"
             @mousedown.prevent
-            @click="emit('select', item)"
+            @click="selectByClick($event, item)"
           >
             <FileText v-if="item.kind === 'template'" class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
             <Lightbulb v-else-if="item.kind === 'skill'" class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />

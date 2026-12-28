@@ -40,7 +40,7 @@ type ToolDef struct {
 	Parse func(ToolCall) (AgentAction, error)
 }
 
-var agentToolDefs = []ToolDef{
+var agentToolDefs = append([]ToolDef{
 	{
 		Name: ToolExecuteCommand,
 		Description: "Run one shell command on an authorized host. " +
@@ -611,7 +611,7 @@ var agentToolDefs = []ToolDef{
 		FallbackExample: `{"action":"final_answer","arguments":{"answer":"..."}}`,
 		Parse:           parseFinalAnswerTool,
 	},
-}
+}, aiAutomationToolDefs...)
 
 func AgentTools() []ToolSpec {
 	specs := make([]ToolSpec, 0, len(agentToolDefs))

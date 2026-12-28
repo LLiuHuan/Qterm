@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { QtermSettingsRow, QtermSettingsSectionHeader, QtermSwitch } from '../../components/common'
 import { QtermButton, QtermInput, QtermTextarea } from '../../components/common'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ImageIcon, Check, Plus, Copy, Pencil, Trash2, X } from '@lucide/vue'
 import { readBackgroundImage } from './backgroundImage'
 import { SegmentedTabs } from '../../components/common'
@@ -137,7 +137,13 @@ const previewBrightColors: ColorKey[] = [
   'brightMagenta',
   'brightCyan',
 ]
-const colorGroups = computed<Array<{ title: string; fields: Array<{ key: ColorKey; label: string }> }>>(() => [
+interface ThemeColorField {
+  key: ColorKey
+  label: string
+
+  fallback?: ColorKey
+}
+const colorGroups = computed<Array<{ title: string; fields: ThemeColorField[] }>>(() => [
   {
     title: t('appearance.core.colorGroupBase'),
     fields: [
@@ -146,6 +152,12 @@ const colorGroups = computed<Array<{ title: string; fields: Array<{ key: ColorKe
       { key: 'cursor', label: t('appearance.core.color.cursor') },
       { key: 'cursorAccent', label: t('appearance.core.color.cursorAccent') },
       { key: 'selectionBackground', label: t('appearance.core.color.selectionBackground') },
+      { key: 'selectionForeground', label: t('appearance.core.color.selectionForeground'), fallback: 'foreground' },
+      {
+        key: 'selectionInactiveBackground',
+        label: t('appearance.core.color.selectionInactiveBackground'),
+        fallback: 'selectionBackground',
+      },
     ],
   },
   {
@@ -179,6 +191,28 @@ const editorMode = ref('visual')
 const editorColors = ref({ ...TERMINAL_THEMES['default-light'] })
 const validColor = (value: unknown): value is string =>
   typeof value === 'string' && /^#(?:[\da-f]{6}|[\da-f]{8})$/i.test(value)
+
+function resolvedColor(field: ThemeColorField): string {
+  return editorColors.value[field.key] ?? (field.fallback ? editorColors.value[field.fallback] : '') ?? ''
+}
+function setEditorColor(field: ThemeColorField, value: string | number): void {
+  const color = String(value)
+  if (!color && field.fallback) {
+    delete editorColors.value[field.key]
+    return
+  }
+  editorColors.value[field.key] = color
+}
+function colorInvalid(field: ThemeColorField): boolean {
+  const color = editorColors.value[field.key]
+  if (color === undefined) return !field.fallback
+  return !validColor(color)
+}
+function colorPlaceholder(field: ThemeColorField): string | undefined {
+  if (!field.fallback) return undefined
+  const fallback = colorGroups.value.flatMap((group) => group.fields).find((item) => item.key === field.fallback)
+  return t('appearance.core.color.fallbackHint', { label: fallback?.label ?? field.fallback })
+}
 function parseEditorJson(): TerminalTheme {
   const parsed = JSON.parse(editorJson.value)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
@@ -198,9 +232,13 @@ function parseEditorJson(): TerminalTheme {
   return { ...theme, name: parsed.name, type: parsed.type }
 }
 function syncEditorJson(): void {
-  const value = Object.fromEntries(
-    colorGroups.value.flatMap((group) => group.fields.map(({ key }) => [key, editorColors.value[key]])),
-  )
+  const value: Record<string, string> = {}
+  for (const { fields } of colorGroups.value)
+    for (const { key } of fields) {
+      const color = editorColors.value[key]
+
+      if (color !== undefined) value[key] = color
+    }
   editorJson.value = JSON.stringify({ name: editorName.value, type: editorType.value, value }, null, 2)
 }
 function updateJsonMetadata(): void {
@@ -230,6 +268,28 @@ function switchEditorMode(mode: string): void {
   if (mode === 'json') syncEditorJson()
   editorMode.value = mode
   editorError.value = ''
+}
+const themeJsonInput = ref<InstanceType<typeof QtermTextarea> | null>(null)
+
+function resizeThemeJsonEditor(): void {
+  const textarea = themeJsonInput.value?.$el
+  if (!(textarea instanceof HTMLTextAreaElement)) return
+  const viewport = textarea.closest('[data-slot="scroll-area-viewport"]')
+  textarea.style.height = 'auto'
+  const viewportHeight = viewport instanceof HTMLElement ? viewport.clientHeight : 0
+  textarea.style.height = `${Math.max(textarea.scrollHeight, viewportHeight)}px`
+}
+
+watch(editorJson, () => void nextTick(resizeThemeJsonEditor), { flush: 'post' })
+watch(
+  editorMode,
+  (mode) => {
+    if (mode === 'json') void nextTick(resizeThemeJsonEditor)
+  },
+  { flush: 'post' },
+)
+function handleThemeEditorResize(): void {
+  if (editorOpen.value && editorMode.value === 'json') resizeThemeJsonEditor()
 }
 const editorPreview = computed(() => {
   if (editorMode.value === 'json') {
@@ -286,8 +346,11 @@ function saveTheme(): void {
     if (editorMode.value === 'json' && !applyEditorJson()) return
     if (!editorName.value.trim()) throw new Error(t('appearance.core.errorThemeName'))
     for (const { fields } of colorGroups.value)
-      for (const { key, label } of fields) {
-        if (!validColor(editorColors.value[key])) throw new Error(t('appearance.core.errorColor', { label }))
+      for (const { key, label, fallback } of fields) {
+        const color = editorColors.value[key]
+
+        if (color === undefined && fallback) continue
+        if (!validColor(color)) throw new Error(t('appearance.core.errorColor', { label }))
       }
     const theme = {
       ...editorColors.value,
@@ -442,6 +505,11 @@ watch(uiFontMenuOpen, (open) => {
 
 onMounted(() => {
   void loadUiFonts()
+  window.addEventListener('resize', handleThemeEditorResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleThemeEditorResize)
 })
 
 const assetLibraryLayoutOptions = computed(() => [
@@ -1078,7 +1146,7 @@ function updateOpacity(kind: 'light' | 'dark', value: string | number): void {
               v-if="editorMode === 'visual'"
               type="hover"
               class="terminal-theme-colors min-h-0 h-full overflow-hidden"
-              ><div class="terminal-theme-colors-content pr-2">
+              ><div class="terminal-theme-colors-content pr-2 pb-4">
                 <section v-for="group in colorGroups" :key="group.title">
                   <h4 class="text-xs">{{ group.title }}</h4>
                   <div class="terminal-theme-color-grid grid grid-cols-2 gap-3">
@@ -1089,30 +1157,41 @@ function updateOpacity(kind: 'light' | 'dark', value: string | number): void {
                     >
                       <span>{{ field.label }}</span>
                       <div class="terminal-theme-color-input flex min-w-0 gap-2">
-                        <TerminalColorPicker v-model="editorColors[field.key]" :label="field.label" />
+                        <TerminalColorPicker
+                          :model-value="resolvedColor(field)"
+                          :label="field.label"
+                          @update:model-value="setEditorColor(field, $event)"
+                        />
                         <QtermInput
-                          v-model="editorColors[field.key]"
+                          :model-value="editorColors[field.key] ?? ''"
                           class="text-xs"
                           :aria-label="field.label"
-                          :aria-invalid="!validColor(editorColors[field.key])"
+                          :aria-invalid="colorInvalid(field)"
+                          :placeholder="colorPlaceholder(field)"
+                          @update:model-value="setEditorColor(field, $event)"
                         />
                       </div>
                     </label>
                   </div>
                 </section></div
             ></ScrollArea>
-            <label
+            <div
               v-else
               class="form-field terminal-theme-json-field min-w-0 grid gap-1.5 text-qt-muted min-h-0 grid-rows-[auto_minmax(0,1fr)]"
             >
-              <span>{{ t('appearance.core.themeJson') }}</span>
-              <QtermTextarea
-                v-model="editorJson"
-                class="terminal-theme-json text-xs"
-                :aria-label="t('appearance.core.themeJson')"
-                spellcheck="false"
-              />
-            </label>
+              <label for="terminal-theme-json-input">{{ t('appearance.core.themeJson') }}</label>
+              <ScrollArea type="hover" class="terminal-theme-json-scroll min-h-0 h-full overflow-hidden">
+                <QtermTextarea
+                  id="terminal-theme-json-input"
+                  ref="themeJsonInput"
+                  v-model="editorJson"
+                  class="terminal-theme-json text-xs"
+                  :aria-label="t('appearance.core.themeJson')"
+                  spellcheck="false"
+                  rows="1"
+                />
+              </ScrollArea>
+            </div>
           </div>
           <aside class="terminal-theme-editor-preview flex min-w-0 flex-col gap-2">
             <span class="terminal-theme-editor-preview-label text-qt-muted text-xs">{{

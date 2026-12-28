@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,12 +23,25 @@ const (
 	backupNotificationThreadID = "qterm-backup"
 )
 
-var errBackupNotificationUnavailable = errors.New("backup notification service unavailable")
+var (
+	errBackupNotificationUnavailable = errors.New("backup notification service unavailable")
+	errNotificationPermissionDenied  = errors.New("notification permission not granted")
+)
 
 type backupNotificationService struct {
 	ns    *notifications.NotificationService
 	mu    sync.RWMutex
 	ready bool
+
+	requestDisallowed bool
+
+	authorizationCheck   func() (bool, error)
+	authorizationRequest func() (bool, error)
+
+	requestInFlight   chan struct{}
+	requestAvailable  bool
+	requestAuthorized bool
+	requestErr        error
 }
 
 func newBackupNotificationService() *backupNotificationService {
@@ -43,10 +57,12 @@ func (s *backupNotificationService) ServiceStartup(ctx context.Context, options 
 		return nil
 	}
 	if err := s.ns.ServiceStartup(ctx, options); err != nil {
+		slog.Warn("native notification service unavailable; system notifications disabled", "error", err)
 		return nil
 	}
 	s.mu.Lock()
 	s.ready = true
+	s.requestDisallowed = false
 	s.mu.Unlock()
 	return nil
 }
@@ -66,7 +82,125 @@ func (s *backupNotificationService) ServiceShutdown() error {
 	return nil
 }
 
+func (s *backupNotificationService) permission() (available bool, authorized bool, err error) {
+	if s == nil || s.ns == nil {
+		return false, false, nil
+	}
+	s.mu.RLock()
+	ready := s.ready
+	disallowed := s.requestDisallowed
+	s.mu.RUnlock()
+	if !ready {
+		return false, false, nil
+	}
+	ok, err := s.checkAuthorization()
+	if err == nil && ok {
+
+		if disallowed {
+			s.mu.Lock()
+			s.requestDisallowed = false
+			s.mu.Unlock()
+		}
+		return true, true, nil
+	}
+	if disallowed {
+		return false, false, nil
+	}
+	if err != nil {
+		return true, false, err
+	}
+	return true, ok, nil
+}
+
+func (s *backupNotificationService) requestPermission() (available bool, authorized bool, err error) {
+	if s == nil || s.ns == nil {
+		return false, false, nil
+	}
+	s.mu.Lock()
+	ready := s.ready
+	disallowed := s.requestDisallowed
+	if !ready {
+		s.mu.Unlock()
+		return false, false, nil
+	}
+	if inFlight := s.requestInFlight; inFlight != nil {
+		s.mu.Unlock()
+		<-inFlight
+		s.mu.RLock()
+		defer s.mu.RUnlock()
+		return s.requestAvailable, s.requestAuthorized, s.requestErr
+	}
+	s.requestInFlight = make(chan struct{})
+	inFlight := s.requestInFlight
+	s.mu.Unlock()
+	finish := func(available bool, authorized bool, err error) (bool, bool, error) {
+		s.mu.Lock()
+		s.requestAvailable = available
+		s.requestAuthorized = authorized
+		s.requestErr = err
+		s.requestInFlight = nil
+		close(inFlight)
+		s.mu.Unlock()
+		return available, authorized, err
+	}
+
+	if ok, checkErr := s.checkAuthorization(); checkErr == nil && ok {
+		if disallowed {
+			s.mu.Lock()
+			s.requestDisallowed = false
+			s.mu.Unlock()
+		}
+		return finish(true, true, nil)
+	}
+	if disallowed {
+		return finish(false, false, nil)
+	}
+	ok, err := s.requestAuthorization()
+	if err != nil {
+		if notificationRequestNotAllowed(err) {
+			s.mu.Lock()
+			s.requestDisallowed = true
+			s.mu.Unlock()
+			slog.Warn("native notification permission is not allowed in this environment; system notifications disabled", "error", err)
+			return finish(false, false, nil)
+		}
+		return finish(true, false, err)
+	}
+	return finish(true, ok, nil)
+}
+
+func notificationRequestNotAllowed(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "not allowed for this application")
+}
+
+func (s *backupNotificationService) checkAuthorization() (bool, error) {
+	if s.authorizationCheck != nil {
+		return s.authorizationCheck()
+	}
+	if s.ns == nil {
+		return false, errBackupNotificationUnavailable
+	}
+	return s.ns.CheckNotificationAuthorization()
+}
+
+func (s *backupNotificationService) requestAuthorization() (bool, error) {
+	if s.authorizationRequest != nil {
+		return s.authorizationRequest()
+	}
+	if s.ns == nil {
+		return false, errBackupNotificationUnavailable
+	}
+	return s.ns.RequestNotificationAuthorization()
+}
+
 func (s *backupNotificationService) send(title, body string) error {
+	return s.sendNotification("qterm-backup-failure-", backupNotificationThreadID, title, body)
+}
+
+func (s *backupNotificationService) sendNotification(idPrefix, threadID, title, body string) error {
 	if s == nil || s.ns == nil {
 		return errBackupNotificationUnavailable
 	}
@@ -76,12 +210,19 @@ func (s *backupNotificationService) send(title, body string) error {
 	if !ready {
 		return errBackupNotificationUnavailable
 	}
+	authorized, err := s.checkAuthorization()
+	if err != nil {
+		return err
+	}
+	if !authorized {
+		return errNotificationPermissionDenied
+	}
 	now := time.Now().UnixNano()
-	err := s.ns.SendNotification(notifications.NotificationOptions{
-		ID:       "qterm-backup-failure-" + strconv.FormatInt(now, 10),
+	err = s.ns.SendNotification(notifications.NotificationOptions{
+		ID:       idPrefix + strconv.FormatInt(now, 10),
 		Title:    title,
 		Body:     body,
-		ThreadID: backupNotificationThreadID,
+		ThreadID: threadID,
 	})
 	if err != nil {
 		return err
@@ -102,7 +243,7 @@ func (s *Service) NotifyBackupFailure(ctx context.Context, title, body string) e
 		return publicError(errno.New(errno.CodeStoreFailed, "backup.error.notificationUnavailable", ""))
 	}
 	if err := s.backupNotifications.send(title, body); err != nil {
-		if errors.Is(err, errBackupNotificationUnavailable) {
+		if errors.Is(err, errBackupNotificationUnavailable) || errors.Is(err, errNotificationPermissionDenied) {
 			return publicError(errno.New(errno.CodeStoreFailed, "backup.error.notificationUnavailable", ""))
 		}
 		return publicError(errno.New(errno.CodeStoreFailed, "backup.error.notificationFailed", ""))

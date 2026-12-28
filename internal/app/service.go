@@ -16,6 +16,7 @@ import (
 	"changeme/internal/cliapi"
 	"changeme/internal/credential"
 	"changeme/internal/diagnostics"
+	"changeme/internal/e2esync"
 	"changeme/internal/fonts"
 	"changeme/internal/host"
 	"changeme/internal/memorymaintenance"
@@ -44,7 +45,15 @@ type Service struct {
 
 	assetMu sync.RWMutex
 
+	stateMu sync.RWMutex
+
 	backups *backup.Manager
+
+	backupChangeHook func()
+
+	syncChangeHook func()
+
+	syncs *e2esync.Manager
 
 	backupNotifications *backupNotificationService
 
@@ -74,6 +83,13 @@ type Service struct {
 	aiRememberedMu sync.Mutex
 
 	aiMcpMu sync.Mutex
+
+	aiMcpOAuthMu      sync.Mutex
+	aiMcpOAuthPending map[string]*aiMcpOAuthPending
+
+	aiMemoryMu sync.Mutex
+
+	aiAutomation aiAutomationState
 
 	terminalReadOnly terminalReadOnlyState
 
@@ -430,6 +446,23 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	s.backups = backups
 	backups.Start()
 
+	syncs, err := e2esync.NewManager(s.security.Root(), s.security.DataKey, &appSyncProvider{service: s}, backups, e2esync.WithAutoSyncHook(s.runAutoAuxiliarySync))
+	if err != nil {
+		backups.Close()
+		s.backups = nil
+		_ = s.remoteEdits.Close()
+		_ = s.sftp.Close()
+		_ = s.sessions.Close()
+		_ = s.credentials.Close()
+		_ = s.hosts.Close()
+		_ = s.preferences.Close()
+		s.preferences = nil
+		_ = s.security.Close()
+		return err
+	}
+	s.syncs = syncs
+	syncs.Start()
+
 	s.appLocked.Store(s.appLock != nil && s.appLock.Status().Enabled)
 
 	s.startMemoryMaintenance(ctx)
@@ -456,6 +489,11 @@ func (s *Service) ServiceShutdown() error {
 	var firstErr error
 
 	s.stopCLIServer()
+
+	if s.syncs != nil {
+		_ = s.syncs.Close()
+		s.syncs = nil
+	}
 
 	if s.backups != nil {
 		s.backups.Close()

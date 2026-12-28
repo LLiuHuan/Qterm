@@ -55,8 +55,8 @@ type Executor interface {
 }
 
 const (
-	defaultAgentMaxSteps        = 10
-	maxAgentMaxSteps            = 50
+	defaultAgentMaxSteps        = 20
+	maxAgentMaxSteps            = 100
 	defaultAgentModelTimeout    = 60 * time.Second
 	defaultAgentStepTimeout     = 30 * time.Second
 	maxAgentObservationForModel = 8 << 10
@@ -232,6 +232,10 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 	}
 
 	for _, message := range extraContextMessages(r.manager.hostNoteFor(runID), r.manager.snippetIndexFor(runID)) {
+		messages = append(messages, message)
+	}
+
+	for _, message := range r.manager.memoryMessagesFor(runID) {
 		messages = append(messages, message)
 	}
 	if contextText := r.manager.contextFor(runID); contextText != "" {
@@ -695,6 +699,28 @@ func (r *Runner) Run(ctx context.Context, runID string) (AgentSnapshot, error) {
 				}
 				messages = append(messages, r.observationMessages(native, turn, callID, action.Kind, reason, nil)...)
 				continue
+			}
+
+			if action.Kind == StepKindMcpCall {
+				switch policy := r.manager.mcpToolPolicyFor(runID, action.Args); policy {
+				case AgentMcpPolicyDeny:
+					r.manager.noteAuditDecision(runID, step.ID, AuditDecisionRejected)
+					reason := "blocked by the MCP tool policy configured in Qterm; do not call this tool again. Ask the user to change the policy in Settings if they want to allow it."
+					if _, failErr := r.manager.FailStep(runID, step.ID, StepResult{Observation: reason}, msgAgentExecutionFailed, "blocked by MCP tool policy"); failErr != nil {
+						return r.finishRunError(ctx, runID, failErr)
+					}
+					if snapshot, stop, failErr := stopOnRepeatedFailure(action, reason); failErr != nil {
+						return AgentSnapshot{}, failErr
+					} else if stop {
+						return snapshot, nil
+					}
+					messages = append(messages, r.observationMessages(native, turn, callID, action.Kind, reason, nil)...)
+					continue
+				case AgentMcpPolicyAllow:
+
+					requirement.Required = false
+					requirement.Rememberable = false
+				}
 			}
 			if requirement.Required {
 				preview := prep.Preview

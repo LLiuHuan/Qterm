@@ -54,6 +54,10 @@ func NewWebDAVStore(baseURL, username, password string) (*WebDAVStore, error) {
 			if len(via) > 0 && !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
 				return errors.New("webdav cross-host redirect rejected")
 			}
+
+			if len(via) > 0 && req.Method != via[0].Method {
+				return errors.New("webdav redirect method change rejected")
+			}
 			return nil
 		},
 	}
@@ -90,7 +94,7 @@ func (s *WebDAVStore) do(ctx context.Context, method string, target *url.URL, bo
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %w", ErrTargetTransport, err)
+		return nil, 0, newTargetTransportError(err)
 	}
 	if s.user != "" || s.pass != "" {
 		req.SetBasicAuth(s.user, s.pass)
@@ -100,13 +104,13 @@ func (s *WebDAVStore) do(ctx context.Context, method string, target *url.URL, bo
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %w", ErrTargetTransport, err)
+		return nil, 0, newTargetTransportError(err)
 	}
 	defer resp.Body.Close()
 	limited := io.LimitReader(resp.Body, storeMaxObjectBytes+1)
 	data, readErr := io.ReadAll(limited)
 	if readErr != nil {
-		return nil, resp.StatusCode, fmt.Errorf("%w: %w", ErrTargetTransport, readErr)
+		return nil, resp.StatusCode, newTargetTransportError(readErr)
 	}
 	if int64(len(data)) > storeMaxObjectBytes {
 		return nil, resp.StatusCode, fmt.Errorf("%w: response too large", ErrTargetRejected)
@@ -115,19 +119,21 @@ func (s *WebDAVStore) do(ctx context.Context, method string, target *url.URL, bo
 }
 
 func webdavStatusError(method string, status int) error {
+	detail := targetHTTPStatusDetail(method, status)
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("%w: %s HTTP %d", ErrTargetAuth, method, status)
+		return withTargetDetail(fmt.Errorf("%w: %s HTTP %d", ErrTargetAuth, method, status), detail)
 	case http.StatusNotFound:
 		return ErrObjectNotFound
 	default:
-		return fmt.Errorf("%w: %s HTTP %d", ErrTargetRejected, method, status)
+		return withTargetDetail(fmt.Errorf("%w: %s HTTP %d", ErrTargetRejected, method, status), detail)
 	}
 }
 
 func (s *WebDAVStore) ensureCollection(ctx context.Context, key string) error {
-	if len(key) > 72 {
-		return ErrInvalidInput
+
+	if err := validateObjectKey(key); err != nil {
+		return err
 	}
 	u := *s.base
 	basePath := strings.TrimRight(u.Path, "/")

@@ -199,7 +199,11 @@ func (executor sessionAgentExecutor) listMcpTools(ctx context.Context, request a
 	}
 	inspectCtx, cancel := context.WithTimeout(ctx, agentMcpListTimeout)
 	defer cancel()
-	info, tools, err := mcpclient.Inspect(inspectCtx, aiMcpConfig(server))
+	cfg, cfgErr := executor.mcpConfigFor(inspectCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	info, tools, err := mcpclient.Inspect(inspectCtx, cfg)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(inspectCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -322,7 +326,11 @@ func (executor sessionAgentExecutor) listMcpResources(ctx context.Context, reque
 	}
 	listCtx, cancel := context.WithTimeout(ctx, agentMcpListTimeout)
 	defer cancel()
-	resources, templates, err := mcpclient.ListResources(listCtx, aiMcpConfig(server))
+	cfg, cfgErr := executor.mcpConfigFor(listCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	resources, templates, err := mcpclient.ListResources(listCtx, cfg)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(listCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -469,7 +477,11 @@ func (executor sessionAgentExecutor) readMcpResource(ctx context.Context, reques
 	}
 	readCtx, cancel := context.WithTimeout(ctx, agentMcpResourceTimeout)
 	defer cancel()
-	result, err := mcpclient.ReadResource(readCtx, aiMcpConfig(server), uri)
+	cfg, cfgErr := executor.mcpConfigFor(readCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	result, err := mcpclient.ReadResource(readCtx, cfg, uri)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(readCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -523,7 +535,11 @@ func (executor sessionAgentExecutor) listMcpPrompts(ctx context.Context, request
 	}
 	listCtx, cancel := context.WithTimeout(ctx, agentMcpListTimeout)
 	defer cancel()
-	prompts, err := mcpclient.ListPrompts(listCtx, aiMcpConfig(server))
+	cfg, cfgErr := executor.mcpConfigFor(listCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	prompts, err := mcpclient.ListPrompts(listCtx, cfg)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(listCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -644,7 +660,11 @@ func (executor sessionAgentExecutor) getMcpPrompt(ctx context.Context, request a
 	}
 	getCtx, cancel := context.WithTimeout(ctx, agentMcpResourceTimeout)
 	defer cancel()
-	result, err := mcpclient.GetPrompt(getCtx, aiMcpConfig(server), name, args.Arguments)
+	cfg, cfgErr := executor.mcpConfigFor(getCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	result, err := mcpclient.GetPrompt(getCtx, cfg, name, args.Arguments)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(getCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -714,7 +734,11 @@ func (executor sessionAgentExecutor) callMcpTool(ctx context.Context, request ai
 	}
 	callCtx, cancel := context.WithTimeout(ctx, agentMcpCallTimeout)
 	defer cancel()
-	result, err := mcpclient.Call(callCtx, aiMcpConfig(server), toolName, arguments)
+	cfg, cfgErr := executor.mcpConfigFor(callCtx, server)
+	if cfgErr != nil {
+		return mcpConfigFailure(server.Name, cfgErr), nil
+	}
+	result, err := mcpclient.Call(callCtx, cfg, toolName, arguments)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(callCtx.Err(), context.DeadlineExceeded) {
 			return mcpStepFailure(
@@ -833,6 +857,27 @@ func (executor sessionAgentExecutor) findMcpServer(ctx context.Context, serverID
 		return model.AIMcpServer{}, false
 	}
 	return servers[index], true
+}
+
+func (executor sessionAgentExecutor) mcpConfigFor(ctx context.Context, server model.AIMcpServer) (mcpclient.Config, error) {
+	if executor.service != nil {
+		return executor.service.aiMcpConfigFor(ctx, server)
+	}
+	return aiMcpConfig(server), nil
+}
+
+func mcpConfigFailure(serverName string, err error) ai.StepResult {
+	detail := mcpSafeDetail(err)
+	if appErr := errno.Extract(err); appErr != nil {
+		detail = appErr.SafeDetail
+		if detail == "" {
+			detail = appErr.MessageKey
+		}
+	}
+	return mcpStepFailure(
+		fmt.Sprintf("MCP server %q is not available: %s. Ask the user to complete OAuth authorization in Settings → AI → MCP.", serverName, detail),
+		"mcp oauth unavailable",
+	)
 }
 
 func mcpStepFailure(observation, failure string) ai.StepResult {

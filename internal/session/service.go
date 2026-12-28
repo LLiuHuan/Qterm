@@ -207,6 +207,49 @@ func (s *Service) DeleteKnownHost(ctx context.Context, line int) error {
 	return nil
 }
 
+func (s *Service) ManagedKnownHosts(ctx context.Context) ([]string, error) {
+	if s == nil {
+		return nil, ErrServiceNotReady
+	}
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	s.mu.RLock()
+	verifier := s.verifier
+	s.mu.RUnlock()
+	if verifier == nil {
+		return nil, errno.New(errno.CodeInvalidArg, "session.not_started", "")
+	}
+	lines, err := verifier.ManagedLines()
+	if err != nil {
+		return nil, errno.New(errno.CodeStoreFailed, "session.known_hosts_read_failed", "")
+	}
+	return lines, nil
+}
+
+func (s *Service) ReplaceManagedKnownHosts(ctx context.Context, lines []string) error {
+	if s == nil {
+		return ErrServiceNotReady
+	}
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	s.mu.RLock()
+	verifier := s.verifier
+	s.mu.RUnlock()
+	if verifier == nil {
+		return errno.New(errno.CodeInvalidArg, "session.not_started", "")
+	}
+	if err := verifier.ReplaceManagedLines(lines); err != nil {
+		return errno.New(errno.CodeStoreFailed, "session.known_hosts_write_failed", "")
+	}
+	return nil
+}
+
 func (s *Service) Start(ctx context.Context) error {
 	if s == nil || s.configDir == nil || s.userHomeDir == nil || s.hosts == nil || s.credentials == nil || s.tokens == nil {
 		return ErrServiceNotReady

@@ -63,6 +63,7 @@ func (s *Service) CreateAICommandRule(input model.AICommandRuleInput) ([]model.A
 		return nil, err
 	}
 	s.commandRules.mu.Unlock()
+	s.markBackupDirty()
 	return s.AICommandRules()
 }
 
@@ -98,6 +99,7 @@ func (s *Service) UpdateAICommandRule(ruleID string, input model.AICommandRuleIn
 		return nil, err
 	}
 	s.commandRules.mu.Unlock()
+	s.markBackupDirty()
 	return s.AICommandRules()
 }
 
@@ -125,6 +127,7 @@ func (s *Service) DeleteAICommandRule(ruleID string) ([]model.AICommandRule, err
 		return nil, err
 	}
 	s.commandRules.mu.Unlock()
+	s.markBackupDirty()
 	return s.AICommandRules()
 }
 
@@ -170,6 +173,7 @@ func (s *Service) ImportAICommandRulesFromFile() ([]model.AICommandRule, error) 
 		return nil, err
 	}
 	s.commandRules.mu.Unlock()
+	s.markBackupDirty()
 	return s.AICommandRules()
 }
 
@@ -360,4 +364,51 @@ func newAICommandRuleID() string {
 
 func cloneAICommandRules(rules []model.AICommandRule) []model.AICommandRule {
 	return append([]model.AICommandRule(nil), rules...)
+}
+
+type aiCommandRulesCacheSnapshot struct {
+	loaded   bool
+	rules    []model.AICommandRule
+	compiled []ai.CompiledCommandRule
+}
+
+func (s *Service) snapshotAICommandRulesCache() aiCommandRulesCacheSnapshot {
+	if s == nil {
+		return aiCommandRulesCacheSnapshot{}
+	}
+	s.commandRules.mu.RLock()
+	defer s.commandRules.mu.RUnlock()
+	return aiCommandRulesCacheSnapshot{
+		loaded:   s.commandRules.loaded,
+		rules:    cloneAICommandRules(s.commandRules.rules),
+		compiled: append([]ai.CompiledCommandRule(nil), s.commandRules.compiled...),
+	}
+}
+
+func (s *Service) restoreAICommandRulesCache(snapshot aiCommandRulesCacheSnapshot) {
+	if s == nil {
+		return
+	}
+	s.commandRules.mu.Lock()
+	defer s.commandRules.mu.Unlock()
+	s.commandRules.loaded = snapshot.loaded
+	s.commandRules.rules = cloneAICommandRules(snapshot.rules)
+	s.commandRules.compiled = append([]ai.CompiledCommandRule(nil), snapshot.compiled...)
+}
+
+func (s *Service) refreshAICommandRulesCache() error {
+	if s == nil {
+		return errno.New(errno.CodeStoreFailed, "ai.rules.unavailable", "")
+	}
+	rules, err := s.loadAICommandRulesLocked()
+	if err != nil {
+		return err
+	}
+	compiled := compileAICommandRules(rules)
+	s.commandRules.mu.Lock()
+	s.commandRules.rules = cloneAICommandRules(rules)
+	s.commandRules.compiled = compiled
+	s.commandRules.loaded = true
+	s.commandRules.mu.Unlock()
+	return nil
 }

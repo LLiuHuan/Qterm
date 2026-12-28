@@ -12,36 +12,9 @@ import (
 	"changeme/internal/backup"
 )
 
-var backupPreferenceKeys = []string{
-	"qterm.settings.v1",
-	"qterm.aiContext.v1",
-	"qterm.aiCommandRules.v1",
-}
+var backupPreferenceKeys = backup.SyncablePreferenceKeys()
 
-var backupSettingsFields = map[string]struct{}{
-	"locale": {}, "assetLibraryLayout": {}, "hostColorStyle": {}, "toolbarVisibility": {},
-	"closeToTray": {}, "quitConfirm": {}, "autoReconnect": {},
-	"themeMode": {}, "minimalAppearance": {}, "uiScale": {}, "uiFont": {}, "showHostAddress": {},
-	"lightBackgroundEnabled": {}, "lightBackgroundOpacity": {}, "lightBackgroundColor": {},
-	"darkBackgroundEnabled": {}, "darkBackgroundOpacity": {}, "darkBackgroundColor": {},
-	"pageBackgroundSize": {},
-	"terminalFontSize":   {}, "terminalFontWeight": {}, "terminalLineHeight": {}, "terminalFontFamily": {},
-	"terminalLightTheme": {}, "terminalDarkTheme": {}, "terminalThemeBackgroundScope": {},
-	"terminalAutoCopySelection": {}, "terminalCopyFeedback": {}, "terminalShowLatency": {},
-	"terminalShowMetrics": {}, "terminalMetricsChart": {}, "terminalGutterMode": {},
-	"translateEnabled": {}, "translateTarget": {}, "translateProvider": {},
-	"terminalGutterShowTimestamps": {}, "terminalGutterTimestampFormat": {}, "terminalShowLineNumbers": {},
-	"terminalBatchCommand": {}, "terminalConfirmClose": {}, "terminalScrollback": {},
-	"terminalConfirmMultiLinePaste": {}, "terminalCursorBlink": {}, "terminalRecordCommandHistory": {},
-	"terminalCompletionEnabled": {}, "terminalHistoryMinLength": {}, "terminalHistoryMaxLength": {},
-	"terminalWordSeparators": {}, "terminalMacOptionIsMeta": {}, "terminalCursorStyle": {},
-	"terminalRightClickBehavior": {}, "terminalModifierRightClickBehavior": {}, "terminalDisconnectBehavior": {},
-	"terminalRenderEngine": {}, "showTabIndex": {}, "tabDoubleClickBehavior": {},
-	"terminalLowLatency": {}, "osc52Clipboard": {}, "sshLegacyAlgorithms": {},
-	"keywordHighlightEnabled": {}, "keywordHighlightRules": {},
-	"toolRailOrder": {}, "layoutSidebarWidth": {}, "layoutToolPanelWidth": {},
-	"rdpShowResolution": {}, "rdpShowFps": {}, "rdpFirstFrameTimeoutSeconds": {}, "rdpHostProbeTimeoutSeconds": {},
-}
+var backupSettingsFields = backup.SyncableSettingsFields()
 
 const backupSettingsPreferenceKey = "qterm.settings.v1"
 
@@ -57,6 +30,16 @@ func (p *appBackupProvider) AppVersion() string {
 }
 
 func (p *appBackupProvider) CaptureBackup(ctx context.Context, includeCredentials bool) (assetdata.Snapshot, map[string]string, error) {
+	if p == nil || p.service == nil {
+		return assetdata.Snapshot{}, nil, errors.New("backup provider is not ready")
+	}
+
+	p.service.stateMu.RLock()
+	defer p.service.stateMu.RUnlock()
+	return p.captureBackupLocked(ctx, includeCredentials)
+}
+
+func (p *appBackupProvider) captureBackupLocked(ctx context.Context, includeCredentials bool) (assetdata.Snapshot, map[string]string, error) {
 	if p == nil || p.service == nil {
 		return assetdata.Snapshot{}, nil, errors.New("backup provider is not ready")
 	}
@@ -166,24 +149,7 @@ func (p *appBackupProvider) capturePreferences(ctx context.Context) (map[string]
 }
 
 func filterBackupSettings(raw string) (string, bool) {
-	var current map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &current); err != nil {
-		return "", false
-	}
-	filtered := make(map[string]json.RawMessage)
-	for field := range backupSettingsFields {
-		if value, ok := current[field]; ok {
-			filtered[field] = value
-		}
-	}
-	if len(filtered) == 0 {
-		return "", true
-	}
-	data, err := json.Marshal(filtered)
-	if err != nil {
-		return "", false
-	}
-	return string(data), true
+	return backup.FilterSyncableSettings(raw)
 }
 
 func validateRestorePreferences(prefs map[string]string) (map[string]json.RawMessage, error) {
@@ -270,6 +236,16 @@ func (p *appBackupProvider) buildPreferenceUpdates(ctx context.Context, prefs ma
 }
 
 func (p *appBackupProvider) RestoreBackup(ctx context.Context, assets assetdata.Snapshot, prefs map[string]string, includeCredentials bool) error {
+	if p == nil || p.service == nil {
+		return errors.New("backup provider is not ready")
+	}
+
+	p.service.stateMu.Lock()
+	defer p.service.stateMu.Unlock()
+	return p.restoreBackupLocked(ctx, assets, prefs, includeCredentials)
+}
+
+func (p *appBackupProvider) restoreBackupLocked(ctx context.Context, assets assetdata.Snapshot, prefs map[string]string, includeCredentials bool) error {
 	if p == nil || p.service == nil {
 		return errors.New("backup provider is not ready")
 	}

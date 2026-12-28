@@ -49,31 +49,61 @@ func (s *Service) ListSessionHistory() ([]model.SessionHistory, error) {
 }
 
 func (s *Service) SaveSessionHistory(item model.SessionHistory) error {
-	return publicError(s.hosts.SaveSessionHistory(item))
+	if err := s.hosts.SaveSessionHistory(item); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) ArchiveSessionHistory(id string, archived bool) error {
-	return publicError(s.hosts.ArchiveSessionHistory(id, archived))
+	if err := s.hosts.ArchiveSessionHistory(id, archived); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) TrimSessionHistory(limit int) error {
-	return publicError(s.hosts.TrimSessionHistory(limit))
+	if err := s.hosts.TrimSessionHistory(limit); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) SetSessionHistoryLimit(limit int) error {
-	return publicError(s.hosts.SetSessionHistoryLimit(limit))
+	if err := s.hosts.SetSessionHistoryLimit(limit); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) SetSessionHistoryArchived(ids []string, archived bool) (model.SessionHistoryBatchArchiveResult, error) {
-	return publicValue(s.hosts.SetSessionHistoryArchived(ids, archived))
+	result, err := s.hosts.SetSessionHistoryArchived(ids, archived)
+	if err != nil {
+		return model.SessionHistoryBatchArchiveResult{}, publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return result, nil
 }
 
 func (s *Service) DeleteSessionHistory(id string) error {
-	return publicError(s.hosts.DeleteSessionHistory(id))
+	if err := s.hosts.DeleteSessionHistory(id); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) ClearUnarchivedSessionHistory() (model.SessionHistoryClearResult, error) {
-	return publicValue(s.hosts.ClearUnarchivedSessionHistory())
+	result, err := s.hosts.ClearUnarchivedSessionHistory()
+	if err != nil {
+		return model.SessionHistoryClearResult{}, publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return result, nil
 }
 
 func (s *Service) ListCommandHistory(hostID string) ([]model.CommandHistory, error) {
@@ -105,11 +135,20 @@ func (s *Service) ListTerminalRecordingsPage(page, pageSize int, query string) (
 }
 
 func (s *Service) DeleteTerminalRecording(id string) error {
-	return publicError(s.hosts.DeleteTerminalRecording(id))
+	if err := s.hosts.DeleteTerminalRecording(id); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) DeleteTerminalRecordings(ids []string) (model.TerminalRecordingClearResult, error) {
-	return publicValue(s.hosts.DeleteTerminalRecordings(ids))
+	result, err := s.hosts.DeleteTerminalRecordings(ids)
+	if err != nil {
+		return model.TerminalRecordingClearResult{}, publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return result, nil
 }
 
 func (s *Service) ReadTerminalRecording(id string) ([]model.TerminalRecordingEvent, error) {
@@ -117,7 +156,11 @@ func (s *Service) ReadTerminalRecording(id string) ([]model.TerminalRecordingEve
 }
 
 func (s *Service) UpdateTerminalRecordingNote(id, note string) error {
-	return publicError(s.hosts.UpdateTerminalRecordingNote(id, note))
+	if err := s.hosts.UpdateTerminalRecordingNote(id, note); err != nil {
+		return publicError(err)
+	}
+	s.markAuxiliarySyncDirty()
+	return nil
 }
 
 func (s *Service) ExportSessionHistoryText(historyID string) (bool, error) {
@@ -645,6 +688,7 @@ func (s *Service) ImportHosts(input ImportHostsInput) (ImportHostsResult, error)
 				result.Failed++
 				continue
 			}
+			s.markBackupDirty()
 		}
 		result.Created++
 	}
@@ -742,68 +786,123 @@ func splitGroupPath(path string) []string {
 
 func (s *Service) CreateHost(input model.HostInput) (model.Host, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.CreateHost(input))
+	host, err := s.hosts.CreateHost(input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Host{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return host, nil
 }
 
 func (s *Service) DuplicateHost(id, name string) (model.Host, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.DuplicateHost(id, name))
+	host, err := s.hosts.DuplicateHost(id, name)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Host{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return host, nil
 }
 
 func (s *Service) UpdateHost(id string, input model.HostInput) (model.Host, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.UpdateHost(id, input))
+	host, err := s.hosts.UpdateHost(id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Host{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return host, nil
 }
 
 func (s *Service) DeleteHost(id string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.DeleteHost(id))
+	err := s.hosts.DeleteHost(id)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) ReorderHost(id, groupID, targetID, position string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.ReorderHost(id, groupID, targetID, position))
+	err := s.hosts.ReorderHost(id, groupID, targetID, position)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) MoveHost(id, groupID string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.MoveHost(id, groupID))
+	err := s.hosts.MoveHost(id, groupID)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) ReorderGroup(id, parentID, targetID, position string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.ReorderGroup(id, parentID, targetID, position))
+	err := s.hosts.ReorderGroup(id, parentID, targetID, position)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) MoveGroup(id, parentID string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.MoveGroup(id, parentID))
+	err := s.hosts.MoveGroup(id, parentID)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) CreateGroup(input model.GroupInput) (model.Group, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.CreateGroup(input))
+	group, err := s.hosts.CreateGroup(input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Group{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return group, nil
 }
 
 func (s *Service) UpdateGroup(id string, input model.GroupInput) (model.Group, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.UpdateGroup(id, input))
+	group, err := s.hosts.UpdateGroup(id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Group{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return group, nil
 }
 
 func (s *Service) DeleteGroup(id string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.DeleteGroup(id))
+	err := s.hosts.DeleteGroup(id)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) CredentialStatus() (credential.CredentialVaultStatus, error) {
@@ -886,8 +985,13 @@ func (s *Service) CreateCredential(
 	input credential.CreateCredentialInput,
 ) (model.Credential, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.credentials.CreateCredential(ctx, input))
+	item, err := s.credentials.CreateCredential(ctx, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Credential{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return item, nil
 }
 
 func (s *Service) GeneratePrivateKey(ctx context.Context, input credential.GeneratePrivateKeyInput) (credential.GeneratedPrivateKey, error) {
@@ -904,8 +1008,13 @@ func (s *Service) ListLocalPrivateKeys(ctx context.Context) ([]credential.LocalP
 
 func (s *Service) ImportLocalPrivateKey(ctx context.Context, input credential.ImportLocalPrivateKeyInput) (model.Credential, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.credentials.ImportLocalPrivateKey(ctx, input))
+	item, err := s.credentials.ImportLocalPrivateKey(ctx, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Credential{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return item, nil
 }
 
 func (s *Service) RenameCredential(
@@ -914,8 +1023,13 @@ func (s *Service) RenameCredential(
 	input credential.RenameCredentialInput,
 ) (model.Credential, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.credentials.RenameCredential(ctx, id, input))
+	item, err := s.credentials.RenameCredential(ctx, id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Credential{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return item, nil
 }
 
 func (s *Service) ReplaceCredentialSecret(
@@ -924,14 +1038,24 @@ func (s *Service) ReplaceCredentialSecret(
 	input credential.ReplaceCredentialSecretInput,
 ) (model.Credential, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.credentials.ReplaceCredentialSecret(ctx, id, input))
+	item, err := s.credentials.ReplaceCredentialSecret(ctx, id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Credential{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return item, nil
 }
 
 func (s *Service) DeleteCredential(ctx context.Context, id string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.credentials.DeleteCredential(ctx, id))
+	err := s.credentials.DeleteCredential(ctx, id)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) ResetCredentialVault(
@@ -939,10 +1063,15 @@ func (s *Service) ResetCredentialVault(
 	input credential.ResetCredentialVaultInput,
 ) (credential.CredentialVaultStatus, error) {
 	status, err := s.credentials.ResetCredentialVault(ctx, input)
-	if err == nil && status.State == credential.CredentialVaultStateUnlocked {
-		if startErr := s.hosts.Start(ctx); startErr != nil {
-			return status, publicError(startErr)
+	if err == nil {
+		if status.State == credential.CredentialVaultStateUnlocked {
+			if startErr := s.hosts.Start(ctx); startErr != nil {
+
+				s.markBackupDirty()
+				return status, publicError(startErr)
+			}
 		}
+		s.markBackupDirty()
 	}
 	return publicValue(status, err)
 }
@@ -959,10 +1088,15 @@ func (s *Service) ImportCredentialVaultKey(
 	input credential.ImportCredentialVaultKeyInput,
 ) (credential.CredentialVaultStatus, error) {
 	status, err := s.credentials.ImportCredentialVaultKey(ctx, input)
-	if err == nil && status.State == credential.CredentialVaultStateUnlocked {
-		if startErr := s.hosts.Start(ctx); startErr != nil {
-			return status, publicError(startErr)
+	if err == nil {
+		if status.State == credential.CredentialVaultStateUnlocked {
+			if startErr := s.hosts.Start(ctx); startErr != nil {
+
+				s.markBackupDirty()
+				return status, publicError(startErr)
+			}
 		}
+		s.markBackupDirty()
 	}
 	return publicValue(status, err)
 }
@@ -1373,20 +1507,35 @@ func (s *Service) ListSnippets() ([]model.Snippet, error) {
 
 func (s *Service) CreateSnippet(input model.SnippetInput) (model.Snippet, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.CreateSnippet(input))
+	snippet, err := s.hosts.CreateSnippet(input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Snippet{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return snippet, nil
 }
 
 func (s *Service) UpdateSnippet(id string, input model.SnippetInput) (model.Snippet, error) {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicValue(s.hosts.UpdateSnippet(id, input))
+	snippet, err := s.hosts.UpdateSnippet(id, input)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return model.Snippet{}, publicError(err)
+	}
+	s.markBackupDirty()
+	return snippet, nil
 }
 
 func (s *Service) DeleteSnippet(id string) error {
 	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-	return publicError(s.hosts.DeleteSnippet(id))
+	err := s.hosts.DeleteSnippet(id)
+	s.assetMu.RUnlock()
+	if err != nil {
+		return publicError(err)
+	}
+	s.markBackupDirty()
+	return nil
 }
 
 func (s *Service) ResolveSFTPTransferConflict(ctx context.Context, id, action string) error {

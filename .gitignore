@@ -30,3 +30,4 @@ frontend/.cache-inspect.png
 
 # nfpm 打包配置的生成产物（build/linux/nfpm/render-config.mjs 生成）
 build/linux/nfpm/nfpm.generated.yaml
+build/linux/nfpm/nfpm.deb.generated.yaml

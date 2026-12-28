@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"unicode"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -21,8 +22,15 @@ import (
 
 var (
 	ErrInvalidKnownHostsPath = errors.New("invalid known_hosts path")
+	ErrInvalidKnownHostsLine = errors.New("invalid known_hosts line")
 	ErrHostKeyUnknown        = errors.New("SSH host key is unknown")
 	ErrHostKeyChanged        = errors.New("SSH host key changed")
+)
+
+const (
+	maxManagedKnownHostsLines = 4096
+	maxManagedKnownHostLine   = 4096
+	maxManagedKnownHostsBytes = 1 << 20
 )
 
 type HostKeyIssue = model.HostKeyIssue
@@ -453,6 +461,229 @@ func (v *HostKeyVerifier) DeleteManagedLine(line int) error {
 	if err := os.Chmod(temporaryPath, mode); err != nil {
 		cleanup()
 		return fmt.Errorf("chmod known_hosts temporary: %w", err)
+	}
+	if err := os.Rename(temporaryPath, v.managedPath); err != nil {
+		cleanup()
+		return fmt.Errorf("replace known_hosts: %w", err)
+	}
+	return nil
+}
+
+func ValidateManagedKnownHostLine(line string) error {
+	if len(line) > maxManagedKnownHostLine {
+		return ErrInvalidKnownHostsLine
+	}
+	if strings.ContainsAny(line, "\r\n\x00") {
+		return ErrInvalidKnownHostsLine
+	}
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		return ErrInvalidKnownHostsLine
+	}
+	for _, r := range trimmed {
+		if r == '\t' {
+			continue
+		}
+		if unicode.IsControl(r) {
+			return ErrInvalidKnownHostsLine
+		}
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) > 0 && strings.HasPrefix(fields[0], "@") {
+		switch fields[0] {
+		case "@cert-authority", "@revoked":
+			fields = fields[1:]
+		default:
+			return ErrInvalidKnownHostsLine
+		}
+	}
+	if len(fields) < 3 {
+		return ErrInvalidKnownHostsLine
+	}
+	host, keyType, encoded := fields[0], fields[1], fields[2]
+	if host == "" || strings.HasPrefix(host, "#") || keyType == "" || encoded == "" {
+		return ErrInvalidKnownHostsLine
+	}
+	rawKey, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return ErrInvalidKnownHostsLine
+	}
+	publicKey, err := ssh.ParsePublicKey(rawKey)
+	if err != nil {
+		return ErrInvalidKnownHostsLine
+	}
+	if publicKey.Type() != keyType {
+		return ErrInvalidKnownHostsLine
+	}
+	return nil
+}
+
+func ValidateManagedKnownHosts(lines []string) error {
+	if len(lines) > maxManagedKnownHostsLines {
+		return ErrInvalidKnownHostsLine
+	}
+	seen := make(map[string]struct{}, len(lines))
+	total := 0
+	for _, raw := range lines {
+		if len(raw) > maxManagedKnownHostLine {
+			return ErrInvalidKnownHostsLine
+		}
+		if err := ValidateManagedKnownHostLine(raw); err != nil {
+			return err
+		}
+		line := strings.TrimSpace(raw)
+		if _, duplicate := seen[line]; duplicate {
+			continue
+		}
+		seen[line] = struct{}{}
+		total += len(line) + 1
+		if total > maxManagedKnownHostsBytes {
+			return ErrInvalidKnownHostsLine
+		}
+	}
+	return nil
+}
+
+func (v *HostKeyVerifier) ManagedLines() ([]string, error) {
+	if v == nil || v.managedPath == "" {
+		return nil, ErrInvalidKnownHostsPath
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	data, err := os.ReadFile(v.managedPath)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return []string{}, nil
+		}
+		return nil, fmt.Errorf("read managed known_hosts: %w", err)
+	}
+	lines := make([]string, 0, 16)
+	seen := make(map[string]struct{}, 16)
+	for _, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if err := ValidateManagedKnownHostLine(line); err != nil {
+			continue
+		}
+		if _, duplicate := seen[line]; duplicate {
+			continue
+		}
+		seen[line] = struct{}{}
+		lines = append(lines, line)
+	}
+	return lines, nil
+}
+
+func (v *HostKeyVerifier) ReplaceManagedLines(lines []string) error {
+	if v == nil || v.managedPath == "" {
+		return ErrInvalidKnownHostsPath
+	}
+	if len(lines) > maxManagedKnownHostsLines {
+		return ErrInvalidKnownHostsLine
+	}
+	normalized := make([]string, 0, len(lines))
+	seen := make(map[string]struct{}, len(lines))
+	total := 0
+	for _, raw := range lines {
+		if len(raw) > maxManagedKnownHostLine {
+			return ErrInvalidKnownHostsLine
+		}
+		if err := ValidateManagedKnownHostLine(raw); err != nil {
+			return err
+		}
+		line := strings.TrimSpace(raw)
+		if _, duplicate := seen[line]; duplicate {
+			continue
+		}
+		seen[line] = struct{}{}
+		total += len(line) + 1
+		if total > maxManagedKnownHostsBytes {
+			return ErrInvalidKnownHostsLine
+		}
+		normalized = append(normalized, line)
+	}
+
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	oldData, err := os.ReadFile(v.managedPath)
+	mode := fs.FileMode(0o600)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("read managed known_hosts: %w", err)
+		}
+	} else {
+		info, statErr := os.Lstat(v.managedPath)
+		if statErr != nil {
+			return fmt.Errorf("inspect managed known_hosts: %w", statErr)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return ErrInvalidKnownHostsPath
+		}
+		mode = info.Mode().Perm()
+	}
+
+	preserved := make([]string, 0, 16)
+	if len(oldData) > 0 {
+		for _, raw := range strings.Split(string(oldData), "\n") {
+			line := strings.TrimRight(raw, "\r")
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" {
+				continue
+			}
+			if strings.HasPrefix(trimmed, "#") {
+				preserved = append(preserved, line)
+				continue
+			}
+
+			if ValidateManagedKnownHostLine(trimmed) == nil {
+				continue
+			}
+			preserved = append(preserved, line)
+		}
+	}
+	all := append(preserved, normalized...)
+	var output string
+	if len(all) > 0 {
+		output = strings.Join(all, "\n") + "\n"
+	}
+
+	directory := filepath.Dir(v.managedPath)
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return fmt.Errorf("create known_hosts directory: %w", err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(directory, 0o700); err != nil {
+			return fmt.Errorf("restrict known_hosts directory: %w", err)
+		}
+	}
+	temporary, err := os.CreateTemp(directory, ".known_hosts-*")
+	if err != nil {
+		return fmt.Errorf("create known_hosts temporary: %w", err)
+	}
+	temporaryPath := temporary.Name()
+	cleanup := func() { _ = os.Remove(temporaryPath) }
+	if _, err := temporary.WriteString(output); err != nil {
+		_ = temporary.Close()
+		cleanup()
+		return fmt.Errorf("write known_hosts temporary: %w", err)
+	}
+	if err := temporary.Sync(); err != nil {
+		_ = temporary.Close()
+		cleanup()
+		return fmt.Errorf("sync known_hosts temporary: %w", err)
+	}
+	if err := temporary.Close(); err != nil {
+		cleanup()
+		return fmt.Errorf("close known_hosts temporary: %w", err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(temporaryPath, mode); err != nil {
+			cleanup()
+			return fmt.Errorf("chmod known_hosts temporary: %w", err)
+		}
 	}
 	if err := os.Rename(temporaryPath, v.managedPath); err != nil {
 		cleanup()

@@ -195,8 +195,8 @@ tasks:
   generate:deb:
     summary: Creates a deb package
     cmds:
-      - task: generate:nfpm
-      - wails3 tool package -name "{{.APP_NAME}}" -format deb -config ./build/linux/nfpm/nfpm.generated.yaml -out {{.ROOT_DIR}}/bin
+      - node ./build/linux/nfpm/render-config.mjs --deb
+      - wails3 tool package -name "{{.APP_NAME}}" -format deb -config ./build/linux/nfpm/nfpm.deb.generated.yaml -out {{.ROOT_DIR}}/bin
 
   generate:rpm:
     summary: Creates a rpm package

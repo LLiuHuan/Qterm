@@ -27,6 +27,13 @@ type Store interface {
 	List(ctx context.Context, prefix string) ([]ObjectInfo, error)
 }
 
+type BatchStore interface {
+	Store
+	BeginBatch(ctx context.Context) error
+	CommitBatch(ctx context.Context, message string) error
+	AbortBatch()
+}
+
 func validateObjectKey(key string) error {
 	if key == "" || len(key) > 256 || strings.HasPrefix(key, "/") || strings.HasSuffix(key, "/") {
 		return ErrInvalidInput

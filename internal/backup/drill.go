@@ -27,7 +27,10 @@ func (m *Manager) runRestoreDrill(ctx context.Context) (RestoreDrillResult, erro
 	if !m.opMu.TryLock() {
 		return RestoreDrillResult{}, ErrBusy
 	}
-	defer m.opMu.Unlock()
+	defer func() {
+		m.opMu.Unlock()
+		m.wake()
+	}()
 	if err := ctx.Err(); err != nil {
 		return RestoreDrillResult{}, err
 	}
@@ -36,19 +39,20 @@ func (m *Manager) runRestoreDrill(ctx context.Context) (RestoreDrillResult, erro
 		return RestoreDrillResult{}, err
 	}
 	defer clear(dek)
+	if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+		return RestoreDrillResult{}, err
+	}
 	cfg, err := m.loadConfigWithDEK(dek)
 	if err != nil {
 		return RestoreDrillResult{}, err
 	}
 	result, err := m.verifyLatestRemoteSnapshot(ctx, cfg, dek)
 	if err != nil {
-		m.recordDrillFailure(ctx, dek, err)
+		m.recordDrillFailure(ctx, dek, err, false)
 		return RestoreDrillResult{}, err
 	}
 	now := m.now().UTC().Truncate(time.Second)
-	cfg.LastDrillAt = &now
-	cfg.LastDrillErrorCode = ""
-	cfg.LastDrillErrorKey = ""
+	applyDrillSuccess(&cfg, now)
 	if err := m.saveConfigWithDEK(dek, cfg); err != nil {
 		return RestoreDrillResult{}, err
 	}
@@ -129,7 +133,17 @@ func (m *Manager) verifyLatestRemoteSnapshot(ctx context.Context, cfg Config, de
 	}, nil
 }
 
-func (m *Manager) recordDrillFailure(ctx context.Context, dek []byte, drillErr error) {
+func applyDrillSuccess(cfg *Config, now time.Time) {
+	cfg.LastDrillAt = &now
+	cfg.LastDrillErrorCode = ""
+	cfg.LastDrillErrorKey = ""
+	cfg.DrillFailures = 0
+	if cfg.AutoDrill {
+		cfg.AutoDrillSince = &now
+	}
+}
+
+func (m *Manager) recordDrillFailure(ctx context.Context, dek []byte, drillErr error, auto bool) {
 	if drillErr == nil || ctx.Err() != nil || errors.Is(drillErr, context.Canceled) || errors.Is(drillErr, context.DeadlineExceeded) {
 		return
 	}
@@ -142,7 +156,21 @@ func (m *Manager) recordDrillFailure(ctx context.Context, dek []byte, drillErr e
 	cfg.LastDrillAt = &now
 	cfg.LastDrillErrorCode = code
 	cfg.LastDrillErrorKey = key
+	if cfg.DrillFailures < 1000 {
+		cfg.DrillFailures++
+	}
 	_ = m.saveConfigWithDEK(dek, cfg)
+	if auto && cfg.DrillFailures == 1 && cfg.NotifyOnFailure && ctx.Err() == nil {
+		retryAt := now.Add(backoffDuration(cfg.DrillFailures))
+		m.notifyFailureEvent(FailureEvent{
+			At:                  now,
+			Trigger:             SnapshotRestoreDrill,
+			ErrorCode:           code,
+			ErrorKey:            key,
+			ConsecutiveFailures: cfg.DrillFailures,
+			NextRetryAt:         &retryAt,
+		})
+	}
 }
 
 func classifiedErrorFields(err error) (string, string) {

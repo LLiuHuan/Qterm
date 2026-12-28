@@ -102,6 +102,7 @@ import { registerOsc52Clipboard } from './terminalOsc52'
 import type { ILink } from '@xterm/xterm'
 import { openExternalUrl, webSearchUrl } from '../../services/externalLink'
 import { webSearchEngines, webSearchEngineLabel } from '../settings/webSearchSettings'
+import { webSearchEngineIcon } from '../settings/webSearchIcons'
 import { isTerminalReadOnly, setTerminalReadOnly, syncTerminalReadOnly } from './terminalReadOnly'
 import {
   cancelMacroRecording,
@@ -129,10 +130,8 @@ import { detectMissingTrzszCommand } from './trzszHint'
 import alibabaCloudIcon from '../../assets/app-icons/alibaba-cloud.svg'
 import baiduIcon from '../../assets/app-icons/baidu.svg'
 import deeplIcon from '../../assets/app-icons/deepl.svg'
-import duckduckgoIcon from '../../assets/app-icons/duckduckgo.svg'
 import googleIcon from '../../assets/app-icons/google.svg'
 import libreTranslateIcon from '../../assets/app-icons/libretranslate.svg'
-import microsoftBingIcon from '../../assets/app-icons/microsoft-bing.svg'
 import microsoftIcon from '../../assets/app-icons/microsoft.svg'
 import youdaoIcon from '../../assets/app-icons/youdao.svg'
 import { buildTerminalFontFamily, ensureTerminalFontReady, isTerminalFontAvailable } from './terminalFont'
@@ -1818,17 +1817,10 @@ function pasteSelection(): void {
   requestPaste(text)
 }
 
-const WEB_SEARCH_ENGINE_ICONS: Record<string, string> = {
-  google: googleIcon,
-  bing: microsoftBingIcon,
-  baidu: baiduIcon,
-  duckduckgo: duckduckgoIcon,
-}
-
 const enabledWebSearchEngines = computed(() =>
   webSearchEngines.value
     .filter((engine) => engine.enabled)
-    .map((engine) => ({ ...engine, icon: WEB_SEARCH_ENGINE_ICONS[engine.id] ?? engine.icon ?? '' })),
+    .map((engine) => ({ ...engine, icon: webSearchEngineIcon(engine.id) || engine.icon || '' })),
 )
 
 function currentSelection(): string {

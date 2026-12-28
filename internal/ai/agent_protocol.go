@@ -32,6 +32,12 @@ const (
 	ToolMcpCall          = "mcp_call"
 	ToolAskUser          = "ask_user"
 	ToolUpdatePlan       = "update_plan"
+	ToolScheduleTimer    = "schedule_timer"
+	ToolListTimers       = "list_timers"
+	ToolCancelTimer      = "cancel_timer"
+	ToolWatchTerminal    = "watch_terminal_output"
+	ToolListWatches      = "list_terminal_watches"
+	ToolCancelWatch      = "cancel_terminal_watch"
 
 	maxAgentCommandBytes    = 8 << 10
 	maxAgentAnswerBytes     = 64 << 10
@@ -404,6 +410,18 @@ func normalizeFallbackActionName(value string) string {
 		return ToolMcpGetPrompt
 	case ToolMcpCall, "mcpCall", "call_mcp_tool":
 		return ToolMcpCall
+	case ToolScheduleTimer, "scheduleTimer", "create_timer":
+		return ToolScheduleTimer
+	case ToolListTimers, "listTimers", "timers_list":
+		return ToolListTimers
+	case ToolCancelTimer, "cancelTimer", "delete_timer":
+		return ToolCancelTimer
+	case ToolWatchTerminal, "watchTerminalOutput", "watch_terminal":
+		return ToolWatchTerminal
+	case ToolListWatches, "listTerminalWatches", "list_watches":
+		return ToolListWatches
+	case ToolCancelWatch, "cancelTerminalWatch", "cancel_watch":
+		return ToolCancelWatch
 	default:
 		return strings.TrimSpace(value)
 	}

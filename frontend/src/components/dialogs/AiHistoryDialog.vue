@@ -5,7 +5,7 @@ import { QtermButton, QtermEmptyState, QtermInput } from '../../components/commo
 import { ScrollArea } from '../../components/common/control-primitives'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
 import { useI18n } from '../../locales'
-import type { ArchivedChat } from '../../services/aiProviders'
+import type { ArchivedChat, StoredMessage } from '../../services/aiProviders'
 
 const props = defineProps<{
   open: boolean
@@ -27,6 +27,14 @@ watch(
   },
 )
 
+function messageSearchText(message: StoredMessage): string {
+  const parts: string[] = [message.content, message.reasoning ?? '', message.output ?? '']
+  for (const execution of message.executions ?? []) {
+    parts.push(execution.command, execution.target, execution.output)
+  }
+  return parts.filter(Boolean).join('\n')
+}
+
 const filtered = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   if (!keyword) return props.chats
@@ -37,8 +45,36 @@ const filtered = computed(() => {
       )
     )
       return true
-    return chat.messages.some((message) => message.content.toLowerCase().includes(keyword))
+    return chat.messages.some((message) => messageSearchText(message).toLowerCase().includes(keyword))
   })
+})
+
+interface HistorySearchSnippet {
+  before: string
+  hit: string
+  after: string
+}
+
+function searchSnippet(chat: ArchivedChat, keyword: string): HistorySearchSnippet | null {
+  if (!keyword) return null
+  for (const message of chat.messages) {
+    const text = messageSearchText(message).replace(/\s+/g, ' ').trim()
+    const at = text.toLowerCase().indexOf(keyword)
+    if (at < 0) continue
+    const start = Math.max(0, at - 24)
+    const end = Math.min(text.length, at + keyword.length + 48)
+    return {
+      before: `${start > 0 ? '…' : ''}${text.slice(start, at)}`,
+      hit: text.slice(at, at + keyword.length),
+      after: `${text.slice(at + keyword.length, end)}${end < text.length ? '…' : ''}`,
+    }
+  }
+  return null
+}
+
+const displayedChats = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return filtered.value.map((chat) => ({ chat, snippet: searchSnippet(chat, keyword) }))
 })
 
 function questionCount(chat: ArchivedChat): number {
@@ -96,32 +132,32 @@ function formatTime(at: number): string {
           class="min-h-0 min-w-0 flex-1"
           data-ai-history-list
         >
-          <div class="flex min-w-0 flex-col gap-2 pe-1">
+          <div class="flex min-w-0 flex-col gap-2">
             <button
-              v-for="chat in filtered"
-              :key="chat.id"
+              v-for="entry in displayedChats"
+              :key="entry.chat.id"
               type="button"
               class="flex w-full min-w-0 max-w-full flex-col gap-1.5 rounded-lg border border-qt-border/70 px-3 py-2.5 text-start transition-colors hover:bg-qt-hover focus-visible:bg-qt-hover focus-visible:outline-none"
-              :class="chat.id === props.activeId ? 'border-qt-accent/45' : ''"
-              :data-ai-history-item="chat.id"
-              @click="emit('restore', chat.id)"
+              :class="entry.chat.id === props.activeId ? 'border-qt-accent/45' : ''"
+              :data-ai-history-item="entry.chat.id"
+              @click="emit('restore', entry.chat.id)"
             >
               <span class="flex w-full min-w-0 items-center gap-2">
-                <span class="min-w-0 flex-1 truncate text-sm font-medium" :title="chat.title">{{
-                  chat.title || t('shell.aiChat.historyUntitled')
+                <span class="min-w-0 flex-1 truncate text-sm font-medium" :title="entry.chat.title">{{
+                  entry.chat.title || t('shell.aiChat.historyUntitled')
                 }}</span>
                 <span
-                  v-if="chat.id === props.activeId"
+                  v-if="entry.chat.id === props.activeId"
                   class="shrink-0 rounded-md bg-qt-subtle px-1.5 text-[11px] leading-4 text-qt-muted"
                   >{{ t('shell.aiChat.historyCurrent') }}</span
                 >
                 <span
-                  v-if="chat.legacy"
+                  v-if="entry.chat.legacy"
                   class="shrink-0 rounded-md bg-qt-subtle px-1.5 text-xs leading-4 text-qt-muted"
                   >{{ t('shell.aiChat.historyLegacy') }}</span
                 >
                 <span
-                  v-if="chat.branch"
+                  v-if="entry.chat.branch"
                   class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-qt-accent/10 px-1.5 text-[11px] leading-4 text-qt-accent"
                   data-ai-history-branch
                   :title="t('shell.aiChat.branchBadge')"
@@ -131,16 +167,27 @@ function formatTime(at: number): string {
                 </span>
               </span>
               <span class="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-qt-muted">
-                <span class="font-mono">{{ formatTime(chat.updatedAt) }}</span>
+                <span class="font-mono">{{ formatTime(entry.chat.updatedAt) }}</span>
                 <span aria-hidden="true">·</span>
-                <span>{{ t('shell.aiChat.historyTurns', { count: questionCount(chat) }) }}</span>
+                <span>{{ t('shell.aiChat.historyTurns', { count: questionCount(entry.chat) }) }}</span>
                 <span aria-hidden="true">·</span>
                 <span
                   class="min-w-0 flex-1 basis-32 truncate"
-                  :title="chat.modelLabel || (chat.legacy ? t('shell.aiChat.historyLegacy') : props.providerLabel)"
-                  >{{ chat.modelLabel || (chat.legacy ? t('shell.aiChat.historyLegacy') : props.providerLabel) }}</span
+                  :title="
+                    entry.chat.modelLabel || (entry.chat.legacy ? t('shell.aiChat.historyLegacy') : props.providerLabel)
+                  "
+                  >{{
+                    entry.chat.modelLabel || (entry.chat.legacy ? t('shell.aiChat.historyLegacy') : props.providerLabel)
+                  }}</span
                 >
               </span>
+              <span v-if="entry.snippet" class="min-w-0 truncate text-xs text-qt-muted" data-ai-history-snippet
+                >{{ entry.snippet.before
+                }}<mark data-ai-history-mark class="rounded-sm bg-qt-accent/20 px-0.5 text-qt-text">{{
+                  entry.snippet.hit
+                }}</mark
+                >{{ entry.snippet.after }}</span
+              >
             </button>
           </div>
         </ScrollArea>

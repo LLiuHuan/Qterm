@@ -42,6 +42,7 @@ func (s *Service) SetAIContextSettings(ctx context.Context, input model.AIContex
 	if err := s.preferences.Set(ctx, aiContextPreferenceKey, string(payload)); err != nil {
 		return model.AIContextSettings{}, publicError(errno.New(errno.CodeStoreFailed, "ai.context.save_failed", ""))
 	}
+	s.markBackupDirty()
 	return settings, nil
 }
 

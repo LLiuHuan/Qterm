@@ -232,6 +232,20 @@ export const appEn: Record<string, string> = {
   'about.dataDirectory.keyFile': 'Key file',
   'about.dataDirectory.keyFileKeychain': 'System keychain (no separate file)',
   'about.dataDirectory.entries': 'Contents',
+  'about.notificationPermission.title': 'System notifications',
+  'about.notificationPermission.description':
+    'Used to send system notifications when an AI task is waiting for approval or a timer is due.',
+  'about.notificationPermission.authorized': 'System notifications are enabled.',
+  'about.notificationPermission.unauthorized':
+    'System notifications are off. Timer reminders will only appear in the app.',
+  'about.notificationPermission.unavailable': 'System notifications are not available in this environment.',
+  'about.notificationPermission.check': 'Check permission',
+  'about.notificationPermission.request': 'Enable notifications',
+  'about.notificationPermission.checking': 'Checking…',
+  'about.notificationPermission.enabledToast': 'System notification permission is enabled.',
+  'about.notificationPermission.deniedToast':
+    'System notifications are off. Allow Qterm to send notifications in System Settings.',
+  'about.notificationPermission.checkFailed': 'Could not check notification permission. Please try again.',
   'about.debug.title': 'Debug logging',
   'about.debug.description':
     'Warnings and errors are recorded by default. Switch to Debug locally while troubleshooting to capture every level.',

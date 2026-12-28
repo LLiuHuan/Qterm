@@ -3,7 +3,9 @@ import { computed, ref } from 'vue'
 import {
   Check,
   ChevronRightIcon,
+  Clock,
   Copy,
+  Eye,
   FileText,
   FolderOpen,
   MessageSquareText,
@@ -60,6 +62,18 @@ const title = computed(() => {
       return t('shell.aiChat.tool.mcpGetPrompt')
     case StepKind.StepKindMcpCall:
       return t('shell.aiChat.tool.mcpCall')
+    case StepKind.StepKindScheduleTimer:
+      return t('shell.aiChat.tool.scheduleTimer')
+    case StepKind.StepKindListTimers:
+      return t('shell.aiChat.tool.listTimers')
+    case StepKind.StepKindCancelTimer:
+      return t('shell.aiChat.tool.cancelTimer')
+    case StepKind.StepKindWatchTerminalOutput:
+      return t('shell.aiChat.tool.watchTerminalOutput')
+    case StepKind.StepKindListTerminalWatches:
+      return t('shell.aiChat.tool.listTerminalWatches')
+    case StepKind.StepKindCancelTerminalWatch:
+      return t('shell.aiChat.tool.cancelTerminalWatch')
     default:
       return props.step.title || props.step.kind
   }
@@ -78,6 +92,11 @@ const detail = computed(() => {
         tool?: string
         uri?: string
         name?: string
+        after_seconds?: number
+        message?: string
+        pattern?: string
+        label?: string
+        id?: string
       }
     | undefined
   switch (props.step.kind) {
@@ -140,6 +159,21 @@ const detail = computed(() => {
       if (args?.tool) parts.push(args.tool)
       return parts.join(' · ')
     }
+    case StepKind.StepKindScheduleTimer: {
+      const parts: string[] = []
+      if (args?.message) parts.push(args.message)
+      if (args?.after_seconds) parts.push(`${args.after_seconds}s`)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindWatchTerminalOutput: {
+      const parts: string[] = []
+      if (args?.label) parts.push(args.label)
+      if (args?.pattern) parts.push(`/${args.pattern}/`)
+      return parts.join(' · ')
+    }
+    case StepKind.StepKindCancelTimer:
+    case StepKind.StepKindCancelTerminalWatch:
+      return args?.id ?? ''
     default:
       return ''
   }
@@ -161,6 +195,14 @@ const icon = computed(() => {
       return MessageSquareText
     case StepKind.StepKindMcpCall:
       return Plug
+    case StepKind.StepKindScheduleTimer:
+    case StepKind.StepKindListTimers:
+    case StepKind.StepKindCancelTimer:
+      return Clock
+    case StepKind.StepKindWatchTerminalOutput:
+    case StepKind.StepKindListTerminalWatches:
+    case StepKind.StepKindCancelTerminalWatch:
+      return Eye
     default:
       return Server
   }

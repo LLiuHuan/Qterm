@@ -239,6 +239,20 @@ export const appRu: Record<string, string> = {
   'about.dataDirectory.keyFile': 'Файл ключа',
   'about.dataDirectory.keyFileKeychain': 'Системная связка ключей (без отдельного файла)',
   'about.dataDirectory.entries': 'Содержимое',
+  'about.notificationPermission.title': 'Системные уведомления',
+  'about.notificationPermission.description':
+    'Используются для системных уведомлений, когда задача ИИ ожидает подтверждения или срабатывает таймер.',
+  'about.notificationPermission.authorized': 'Системные уведомления включены.',
+  'about.notificationPermission.unauthorized':
+    'Системные уведомления выключены. Напоминания таймера будут показываться только в приложении.',
+  'about.notificationPermission.unavailable': 'Системные уведомления недоступны в этой среде.',
+  'about.notificationPermission.check': 'Проверить доступ',
+  'about.notificationPermission.request': 'Включить уведомления',
+  'about.notificationPermission.checking': 'Проверка…',
+  'about.notificationPermission.enabledToast': 'Доступ к системным уведомлениям включён.',
+  'about.notificationPermission.deniedToast':
+    'Системные уведомления выключены. Разрешите уведомления Qterm в системных настройках.',
+  'about.notificationPermission.checkFailed': 'Не удалось проверить доступ к уведомлениям. Повторите попытку.',
   'about.debug.title': 'Журнал отладки',
   'about.debug.description':
     'По умолчанию записываются предупреждения и ошибки. Чтобы собрать все уровни, на время разбора проблемы локально включите «Отладку».',

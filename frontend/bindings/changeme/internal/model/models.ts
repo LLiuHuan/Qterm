@@ -1,3 +1,13 @@
+export interface AIAutomationDue {
+  timers?: AITimer[] | null
+  watches?: AITerminalWatchHit[] | null
+}
+
+export interface AIAutomationSnapshot {
+  timers: AITimer[] | null
+  watches: AITerminalWatch[] | null
+}
+
 export interface AICommandRule {
   id: string
   pattern: string
@@ -27,6 +37,15 @@ export interface AIExternalAgentAccess {
   jsonReadOnly: string
 }
 
+export interface AIMcpOAuthStart {
+  authUrl: string
+  expiresAt: string
+}
+
+export interface AIMcpOAuthStatus {
+  authorized: boolean
+}
+
 export interface AIMcpServer {
   id: string
   name: string
@@ -36,6 +55,10 @@ export interface AIMcpServer {
   env?: { [_ in string]?: string } | null
   url?: string
   headers?: { [_ in string]?: string } | null
+
+  oauth?: boolean
+
+  oauthClientId?: string
   enabled: boolean
 }
 
@@ -54,6 +77,18 @@ export interface AIMcpToolInfo {
   destructive?: boolean
 }
 
+export interface AIMcpToolPolicy {
+  serverId: string
+  tool: string
+  policy: string
+}
+
+export interface AIMemory {
+  id: string
+  text: string
+  hostId?: string
+}
+
 export interface AIPromptLibrary {
   rulesDir: string
   skillsDir: string
@@ -63,6 +98,7 @@ export interface AIPromptLibrary {
 }
 
 export interface AIPromptSkill {
+  fileName: string
   name: string
   description: string
   content: string
@@ -71,6 +107,39 @@ export interface AIPromptSkill {
 export interface AIRuleFile {
   name: string
   content: string
+}
+
+export interface AITerminalWatch {
+  id: string
+  sessionId: string
+  pattern: string
+  label?: string
+  createdAt: string
+  hostId?: string
+  hostName?: string
+  hostAddress?: string
+  continuous?: boolean
+}
+
+export interface AITerminalWatchHit {
+  watch: AITerminalWatch
+  at: string
+}
+
+export interface AITimer {
+  id: string
+  message: string
+  fireAt: string
+
+  repeat?: string
+
+  timeOfDay?: string
+}
+
+export interface AITimerInput {
+  afterSeconds: number
+  message: string
+  repeat?: string
 }
 
 export interface AcceleratorInfo {
@@ -792,6 +861,11 @@ export interface NetworkResource {
   transmitText: string
   receiveRateBytes: number
   transmitRateBytes: number
+}
+
+export interface NotificationPermission {
+  available: boolean
+  authorized: boolean
 }
 
 export interface OTPCode {

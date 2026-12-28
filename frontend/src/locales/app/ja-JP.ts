@@ -236,6 +236,18 @@ export const appJa: Record<string, string> = {
   'about.dataDirectory.keyFile': '鍵ファイル',
   'about.dataDirectory.keyFileKeychain': 'システムキーチェーン（独立ファイルなし）',
   'about.dataDirectory.entries': '内容',
+  'about.notificationPermission.title': 'システム通知',
+  'about.notificationPermission.description':
+    'AI タスクの承認待ちやタイマー到着時にシステム通知を送るために使用します。',
+  'about.notificationPermission.authorized': 'システム通知は有効です。',
+  'about.notificationPermission.unauthorized': 'システム通知が無効なため、タイマー通知はアプリ内にのみ表示されます。',
+  'about.notificationPermission.unavailable': 'この環境ではシステム通知を利用できません。',
+  'about.notificationPermission.check': '権限を確認',
+  'about.notificationPermission.request': '通知権限を有効にする',
+  'about.notificationPermission.checking': '確認中…',
+  'about.notificationPermission.enabledToast': 'システム通知の権限が有効になりました。',
+  'about.notificationPermission.deniedToast': 'システム通知が無効です。システム設定で Qterm の通知を許可してください。',
+  'about.notificationPermission.checkFailed': '通知権限を確認できませんでした。もう一度お試しください。',
   'about.debug.title': 'デバッグログ',
   'about.debug.description':
     '既定では警告とエラーを記録します。調査中はローカルで「デバッグ」に切り替えると全レベルを記録します。',

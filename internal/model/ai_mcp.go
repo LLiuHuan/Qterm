@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -34,6 +35,8 @@ const (
 	MaxAIMcpHeaderNameLength  = 128
 	MaxAIMcpHeaderValueLength = 8192
 	MaxAIMcpURLLength         = 2048
+
+	MaxAIMcpOAuthClientIDLength = 256
 )
 
 type AIMcpServer struct {
@@ -45,7 +48,11 @@ type AIMcpServer struct {
 	Env       map[string]string `json:"env,omitempty"`
 	URL       string            `json:"url,omitempty"`
 	Headers   map[string]string `json:"headers,omitempty"`
-	Enabled   bool              `json:"enabled"`
+
+	OAuth bool `json:"oauth,omitempty"`
+
+	OAuthClientID string `json:"oauthClientId,omitempty"`
+	Enabled       bool   `json:"enabled"`
 }
 
 type AIMcpToolInfo struct {
@@ -61,6 +68,53 @@ type AIMcpTestResult struct {
 	ServerName      string          `json:"serverName"`
 	ProtocolVersion string          `json:"protocolVersion,omitempty"`
 	Tools           []AIMcpToolInfo `json:"tools"`
+}
+
+type AIMcpOAuthStart struct {
+	AuthURL   string    `json:"authUrl"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type AIMcpOAuthStatus struct {
+	Authorized bool `json:"authorized"`
+}
+
+type AIMcpToolPolicy struct {
+	ServerID string `json:"serverId"`
+	Tool     string `json:"tool"`
+	Policy   string `json:"policy"`
+}
+
+const (
+	AIMcpToolPolicyAllow = "allow"
+
+	AIMcpToolPolicyDeny = "deny"
+
+	MaxAIMcpToolPolicies = 1000
+
+	MaxAIMcpToolNameLength = 128
+)
+
+func NormalizeAIMcpToolPolicy(input AIMcpToolPolicy) (AIMcpToolPolicy, error) {
+	serverID := strings.TrimSpace(input.ServerID)
+	if serverID == "" {
+		return AIMcpToolPolicy{}, mcpValidationError("serverId", "服务器 ID 不能为空")
+	}
+	if utf8.RuneCountInString(serverID) > MaxAIMcpIDLength || strings.ContainsAny(serverID, " \t\r\n") {
+		return AIMcpToolPolicy{}, mcpValidationError("serverId", "服务器 ID 不合法")
+	}
+	tool := strings.TrimSpace(input.Tool)
+	if tool == "" {
+		return AIMcpToolPolicy{}, mcpValidationError("tool", "工具名不能为空")
+	}
+	if utf8.RuneCountInString(tool) > MaxAIMcpToolNameLength || strings.ContainsAny(tool, "\r\n\t") {
+		return AIMcpToolPolicy{}, mcpValidationError("tool", "工具名不合法")
+	}
+	policy := strings.ToLower(strings.TrimSpace(input.Policy))
+	if policy != AIMcpToolPolicyAllow && policy != AIMcpToolPolicyDeny {
+		return AIMcpToolPolicy{}, mcpValidationError("policy", "策略只能是 allow 或 deny")
+	}
+	return AIMcpToolPolicy{ServerID: serverID, Tool: tool, Policy: policy}, nil
 }
 
 type AIExternalAgentAccess struct {
@@ -175,6 +229,20 @@ func NormalizeAIMcpServer(input AIMcpServer) (AIMcpServer, error) {
 		headers, err := normalizeAIMcpPairs("headers", input.Headers, aiMcpHeaderNameRegex, MaxAIMcpHeaders, MaxAIMcpHeaderValueLength, true)
 		if err != nil {
 			return AIMcpServer{}, err
+		}
+		if input.OAuth {
+			clientID := strings.TrimSpace(input.OAuthClientID)
+			if !utf8.ValidString(clientID) {
+				return AIMcpServer{}, mcpValidationError("oauthClientId", "Client ID 必须是合法的 UTF-8")
+			}
+			if utf8.RuneCountInString(clientID) > MaxAIMcpOAuthClientIDLength {
+				return AIMcpServer{}, mcpValidationError("oauthClientId", "Client ID 过长")
+			}
+			if strings.ContainsAny(clientID, "\x00\r\n") {
+				return AIMcpServer{}, mcpValidationError("oauthClientId", "Client ID 不能包含换行或控制字符")
+			}
+			normalized.OAuth = true
+			normalized.OAuthClientID = clientID
 		}
 		normalized.URL = rawURL
 		if len(headers) > 0 {

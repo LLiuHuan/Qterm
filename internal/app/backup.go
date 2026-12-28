@@ -55,6 +55,20 @@ func (s *Service) ConfigureBackup(ctx context.Context, input backup.ConfigureInp
 	return result, nil
 }
 
+func (s *Service) SetBackupEnabled(ctx context.Context, enabled bool) (backup.Status, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.Status{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	status, err := s.backups.SetBackupEnabled(ctx, enabled)
+	if err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	return status, nil
+}
+
 func (s *Service) RunBackupNow(ctx context.Context) (backup.RunResult, error) {
 	if err := contextReady(ctx); err != nil {
 		return backup.RunResult{}, err
@@ -83,12 +97,30 @@ func (s *Service) ListBackupSnapshots(ctx context.Context) (backup.SnapshotList,
 	return list, nil
 }
 
+func (s *Service) restoreBlockedBySync(ctx context.Context) error {
+	if s.syncs == nil {
+		return nil
+	}
+	status, err := s.syncs.Status(ctx)
+	if err != nil {
+
+		return syncPublicError(err)
+	}
+	if status.Configured {
+		return errno.New(errno.CodeInvalidArg, "backup.error.syncResetRequired", "")
+	}
+	return nil
+}
+
 func (s *Service) RestoreBackup(ctx context.Context, snapshotID string) (backup.RestoreResult, error) {
 	if err := contextReady(ctx); err != nil {
 		return backup.RestoreResult{}, err
 	}
 	if err := s.backupUnavailable(); err != nil {
 		return backup.RestoreResult{}, publicError(err)
+	}
+	if err := s.restoreBlockedBySync(ctx); err != nil {
+		return backup.RestoreResult{}, err
 	}
 	result, err := s.backups.Restore(ctx, snapshotID)
 	if err != nil {
@@ -140,4 +172,74 @@ func (s *Service) SelectBackupDirectory(ctx context.Context) (string, error) {
 		return "", publicError(err)
 	}
 	return strings.TrimSpace(value), nil
+}
+
+func (s *Service) SetBackupPassword(ctx context.Context, password string) (backup.Status, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.Status{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	status, err := s.backups.SetPassword(ctx, password)
+	if err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	return status, nil
+}
+
+func (s *Service) RemoveBackupPassword(ctx context.Context) (backup.Status, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.Status{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	status, err := s.backups.RemovePassword(ctx)
+	if err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	return status, nil
+}
+
+func (s *Service) ReplaceBackupRecoveryKey(ctx context.Context) (backup.RecoveryKeyResult, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.RecoveryKeyResult{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.RecoveryKeyResult{}, publicError(err)
+	}
+	result, err := s.backups.ReplaceRecoveryKey(ctx)
+	if err != nil {
+		return backup.RecoveryKeyResult{}, publicError(err)
+	}
+	return result, nil
+}
+
+func (s *Service) RotateBackupURK(ctx context.Context, input backup.RotateURKInput) (backup.RotateURKResult, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.RotateURKResult{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.RotateURKResult{}, publicError(err)
+	}
+	result, err := s.backups.RotateURK(ctx, input)
+	if err != nil {
+		return backup.RotateURKResult{}, publicError(err)
+	}
+	return result, nil
+}
+
+func (s *Service) ResumeBackupKeyOperation(ctx context.Context) (backup.Status, error) {
+	if err := contextReady(ctx); err != nil {
+		return backup.Status{}, err
+	}
+	if err := s.backupUnavailable(); err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	status, err := s.backups.ResumePendingKeyOperation(ctx)
+	if err != nil {
+		return backup.Status{}, publicError(err)
+	}
+	return status, nil
 }

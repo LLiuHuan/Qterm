@@ -80,11 +80,22 @@ export function errorMessage(error: unknown, fallback: string, locale = currentL
   return fallback
 }
 
+export function appendSafeDetail(message: string, error: unknown): string {
+  const raw = decodeAppError(error)?.safeDetail
+  if (!raw) return message
+  let cleaned = ''
+  for (const char of raw) {
+    const code = char.charCodeAt(0)
+    cleaned += code < 0x20 || code === 0x7f ? ' ' : char
+  }
+  const detail = cleaned.replace(/\s+/g, ' ').trim()
+  if (!detail || detail.length > 200 || message.includes(detail)) return message
+  return `${message} · ${detail}`
+}
+
 export function errorMessageWithDetail(error: unknown, fallback: string, locale = currentLocale()): string {
   const message = errorMessage(error, fallback, locale)
-  const detail = decodeAppError(error)?.safeDetail?.trim()
-  if (!detail || message.includes(detail)) return message
-  return `${message} · ${detail}`
+  return appendSafeDetail(message, error)
 }
 
 export function credentialStatusMessage(status: { messageKey: string }, fallback: string): string {

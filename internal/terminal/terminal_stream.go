@@ -86,12 +86,22 @@ type StreamOption func(*streamOptions)
 
 type streamOptions struct {
 	readOnly func(sessionID string) bool
+
+	outputObserver func(sessionID string, data []byte)
 }
 
 func WithReadOnlyGate(gate func(sessionID string) bool) StreamOption {
 	return func(options *streamOptions) {
 		if gate != nil {
 			options.readOnly = gate
+		}
+	}
+}
+
+func WithOutputObserver(observer func(sessionID string, data []byte)) StreamOption {
+	return func(options *streamOptions) {
+		if observer != nil {
+			options.outputObserver = observer
 		}
 	}
 }
@@ -198,7 +208,9 @@ func serveStream(
 	pumpCtx, cancel := context.WithCancel(stream.Context())
 	window := newTerminalOutputWindow()
 	results := make(chan terminalPumpResult, 3)
-	go func() { results <- pumpTerminalOutput(pumpCtx, stream, terminal, window) }()
+	go func() {
+		results <- pumpTerminalOutput(pumpCtx, stream, terminal, window, bind.sessionID, settings.outputObserver)
+	}()
 	go func() {
 		results <- pumpTerminalInput(pumpCtx, stream, terminal, window, router, windowID, bind.sessionID, settings.readOnly)
 	}()
@@ -243,6 +255,8 @@ func pumpTerminalOutput(
 	stream Stream,
 	terminal sessionapp.SessionTerminal,
 	window *terminalOutputWindow,
+	sessionID string,
+	observer func(sessionID string, data []byte),
 ) terminalPumpResult {
 	buffer := make([]byte, terminalMaxDataSize)
 	zmodemNotified := false
@@ -253,6 +267,10 @@ func pumpTerminalOutput(
 		count, err := terminal.Read(buffer)
 		if count > 0 {
 			data := buffer[:count]
+
+			if observer != nil {
+				observer(sessionID, data)
+			}
 
 			if !zmodemNotified && bytes.Contains(data, zmodemSignature) {
 				zmodemNotified = true

@@ -221,6 +221,8 @@ export interface StoredMessage {
   role: 'user' | 'assistant'
   content: string
 
+  mentionText?: string
+
   reasoning?: string
 
   output?: string

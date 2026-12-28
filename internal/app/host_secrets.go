@@ -27,5 +27,6 @@ func (s *Service) RememberHostPassword(ctx context.Context, hostID string, passw
 	if err := s.hosts.RememberHostPassword(ctx, hostID, secret); err != nil {
 		return publicError(err)
 	}
+	s.markBackupDirty()
 	return nil
 }

@@ -5,6 +5,7 @@ export interface AIRuleFile {
   content: string
 }
 export interface AIPromptSkill {
+  fileName?: string
   name: string
   description: string
   content: string
@@ -41,7 +42,14 @@ function normalizeAIPromptLibrary(value: unknown): AIPromptLibrary {
           typeof entry.content !== 'string'
         )
           return []
-        return [{ name: entry.name, description: entry.description, content: entry.content }]
+        return [
+          {
+            fileName: typeof entry.fileName === 'string' ? entry.fileName : '',
+            name: entry.name,
+            description: entry.description,
+            content: entry.content,
+          },
+        ]
       })
     : []
   return {
@@ -61,6 +69,24 @@ export async function loadAIPromptLibrary(): Promise<AIPromptLibrary> {
   } catch {
     return emptyAIPromptLibrary()
   }
+}
+
+export type AIPromptDocumentKind = 'rule' | 'skill'
+
+export async function saveAIPromptDocument(
+  kind: AIPromptDocumentKind,
+  name: string,
+  content: string,
+): Promise<AIPromptLibrary> {
+  if (!hasWailsRuntime()) throw new Error('Prompt files are only available in the desktop app.')
+  const bindings = await import('../../bindings/changeme/internal/app/service')
+  return normalizeAIPromptLibrary(await bindings.AIPromptSaveDocument(kind, name, content))
+}
+
+export async function deleteAIPromptDocument(kind: AIPromptDocumentKind, name: string): Promise<AIPromptLibrary> {
+  if (!hasWailsRuntime()) throw new Error('Prompt files are only available in the desktop app.')
+  const bindings = await import('../../bindings/changeme/internal/app/service')
+  return normalizeAIPromptLibrary(await bindings.AIPromptDeleteDocument(kind, name))
 }
 
 export function combineAIContextPrompt(customPrompt: string, rulesPrompt: string): string {

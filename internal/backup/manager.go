@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -78,6 +79,46 @@ type Manager struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	wakeCh chan struct{}
+
+	tokenMu sync.Mutex
+
+	oneDriveAuthMu sync.Mutex
+	oneDriveAuths  map[string]*oneDrivePendingAuth
+
+	oneDriveAuthBase        string
+	oneDriveGraphBase       string
+	oneDriveUploadThreshold int64
+	oneDriveChunkSize       int64
+	oneDriveAuthClient      *http.Client
+
+	gistBaseURL  string
+	giteeBaseURL string
+
+	googleDriveFilesBase  string
+	googleDriveUploadBase string
+	googleDriveTokenURL   string
+	aliyunDriveBase       string
+	dropboxAPIBase        string
+	dropboxContentBase    string
+	dropboxTokenURL       string
+	pan123Base            string
+	yandexDiskAPIBase     string
+	yandexDiskTokenURL    string
+	driveUploadThreshold  int64
+	driveChunkSize        int64
+
+	changeDebounce    time.Duration
+	changeMinInterval time.Duration
+
+	changeMu            sync.Mutex
+	changeSeq           uint64
+	changePending       bool
+	changeDue           time.Time
+	changeRetryAt       time.Time
+	lastChangeAttemptAt time.Time
+
+	upgradeResolvedVersion string
+	upgradeRetryAt         time.Time
 }
 
 func NewManager(dataRoot string, dataKey func(context.Context) ([]byte, error), provider DataProvider, opts ...Option) (*Manager, error) {
@@ -85,12 +126,31 @@ func NewManager(dataRoot string, dataKey func(context.Context) ([]byte, error), 
 		return nil, ErrInvalidInput
 	}
 	m := &Manager{
-		root:         dataRoot,
-		dataKey:      dataKey,
-		provider:     provider,
-		now:          time.Now,
-		pollInterval: defaultPollInterval,
-		wakeCh:       make(chan struct{}, 1),
+		root:                    dataRoot,
+		dataKey:                 dataKey,
+		provider:                provider,
+		now:                     time.Now,
+		pollInterval:            defaultPollInterval,
+		wakeCh:                  make(chan struct{}, 1),
+		changeDebounce:          defaultChangeDebounce,
+		changeMinInterval:       defaultChangeMinInterval,
+		oneDriveAuthBase:        oneDriveDefaultAuthBase,
+		oneDriveGraphBase:       oneDriveDefaultGraphBase,
+		oneDriveUploadThreshold: oneDriveDefaultUploadThreshold,
+		oneDriveChunkSize:       oneDriveDefaultChunkSize,
+		googleDriveFilesBase:    googleDriveDefaultFilesBaseURL,
+		googleDriveUploadBase:   googleDriveDefaultUploadBaseURL,
+		googleDriveTokenURL:     googleDriveDefaultTokenURL,
+		aliyunDriveBase:         aliyunDriveDefaultBase,
+		dropboxAPIBase:          dropboxDefaultAPIBase,
+		dropboxContentBase:      dropboxDefaultContentBase,
+		dropboxTokenURL:         dropboxDefaultTokenURL,
+		pan123Base:              pan123DefaultBase,
+		yandexDiskAPIBase:       yandexDiskDefaultAPIBase,
+		yandexDiskTokenURL:      yandexDiskDefaultTokenURL,
+		driveUploadThreshold:    driveDefaultUploadThreshold,
+		driveChunkSize:          driveDefaultChunkSize,
+		oneDriveAuths:           make(map[string]*oneDrivePendingAuth),
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -145,7 +205,7 @@ func (m *Manager) loop(ctx context.Context) {
 	defer close(m.done)
 	timer := time.NewTimer(m.pollInterval)
 	defer timer.Stop()
-	m.scheduledTick(ctx)
+	m.runDue(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -153,19 +213,44 @@ func (m *Manager) loop(ctx context.Context) {
 		case <-m.wakeCh:
 		case <-timer.C:
 		}
-		m.scheduledTick(ctx)
+		m.runDue(ctx)
+		if ctx.Err() != nil {
+			return
+		}
 		if !timer.Stop() {
 			select {
 			case <-timer.C:
 			default:
 			}
 		}
-		timer.Reset(m.pollInterval)
+		timer.Reset(m.nextWake())
 	}
 }
 
+func (m *Manager) runDue(ctx context.Context) {
+	if ctx.Err() != nil {
+		return
+	}
+
+	m.preUpgradeTick(ctx)
+	m.scheduledTick(ctx)
+	m.changeTick(ctx)
+	m.autoDrillTick(ctx)
+}
+
+func (m *Manager) nextWake() time.Duration {
+	wait := m.pollInterval
+	now := m.now()
+	if due, ok := m.changeWakeDeadline(); ok && due.After(now) {
+		if d := due.Sub(now); d < wait {
+			wait = d
+		}
+	}
+	return wait
+}
+
 func (m *Manager) scheduledDue(cfg Config, now time.Time) bool {
-	if !cfg.AutoBackup {
+	if cfg.BackupDisabled || !cfg.AutoBackup {
 		return false
 	}
 	if cfg.LastAttemptAt == nil {
@@ -197,13 +282,25 @@ func (m *Manager) scheduledTick(ctx context.Context) {
 	if !m.opMu.TryLock() {
 		return
 	}
-	defer m.opMu.Unlock()
+
+	defer func() {
+		m.opMu.Unlock()
+		m.wake()
+	}()
 
 	dek, err = m.dataKey(ctx)
 	if err != nil {
 		return
 	}
 	defer clear(dek)
+	cfg, err = m.loadConfigWithDEK(dek)
+	if err != nil || !m.scheduledDue(cfg, m.now()) {
+		return
+	}
+	if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+
+		return
+	}
 	cfg, err = m.loadConfigWithDEK(dek)
 	if err != nil || !m.scheduledDue(cfg, m.now()) {
 		return
@@ -280,7 +377,82 @@ func (m *Manager) openStore(target TargetConfig) (Store, error) {
 	case TargetWebDAV:
 		return NewWebDAVStore(target.WebDAVURL, target.WebDAVUsername, target.WebDAVPassword)
 	case TargetS3:
+		if target.S3VirtualHost {
+			return NewS3StoreWithVirtualHost(target.S3Endpoint, target.S3Region, target.S3Bucket, target.S3Prefix, target.S3AccessKeyID, target.S3SecretAccessKey, true)
+		}
 		return NewS3Store(target.S3Endpoint, target.S3Region, target.S3Bucket, target.S3Prefix, target.S3AccessKeyID, target.S3SecretAccessKey)
+	case TargetOneDrive:
+		return NewOneDriveStore(OneDriveStoreOptions{
+			BaseURL:         m.oneDriveGraphBase,
+			Namespace:       target.OneDriveNamespace,
+			UploadThreshold: m.oneDriveUploadThreshold,
+			ChunkSize:       m.oneDriveChunkSize,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.oneDriveAccessToken(ctx, target.OneDriveClientID, target.OneDriveRefreshToken, force)
+			},
+		})
+	case TargetGitHubGist:
+		return NewGistStore(GistStoreOptions{Token: target.GitHubToken, GistID: target.GitHubGistID, BaseURL: m.gistBaseURL})
+	case TargetGiteeSnippet:
+		return NewGiteeStore(GiteeStoreOptions{Token: target.GiteeToken, SnippetID: target.GiteeSnippetID, BaseURL: m.giteeBaseURL})
+	case TargetGoogleDrive:
+		return NewGoogleDriveStore(GoogleDriveStoreOptions{
+			FilesBaseURL:    m.googleDriveFilesBase,
+			UploadBaseURL:   m.googleDriveUploadBase,
+			Root:            target.GoogleDriveRoot,
+			UploadThreshold: m.driveUploadThreshold,
+			ChunkSize:       m.driveChunkSize,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.googleDriveAccessToken(ctx, target.GoogleDriveClientID, target.GoogleDriveClientSecret, target.GoogleDriveRefreshToken, force)
+			},
+		})
+	case TargetAliyunDrive:
+		return NewAliyunDriveStore(AliyunDriveStoreOptions{
+			BaseURL:         m.aliyunDriveBase,
+			Root:            target.AliyunDriveRoot,
+			DriveType:       target.AliyunDriveDriveType,
+			UploadThreshold: m.driveUploadThreshold,
+			ChunkSize:       m.driveChunkSize,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.aliyunDriveAccessToken(ctx, target.AliyunDriveClientID, target.AliyunDriveClientSecret, target.AliyunDriveRefreshToken, force)
+			},
+		})
+	case TargetDropbox:
+		return NewDropboxStore(DropboxStoreOptions{
+			APIBaseURL:      m.dropboxAPIBase,
+			ContentBaseURL:  m.dropboxContentBase,
+			Root:            target.DropboxRoot,
+			UploadThreshold: m.driveUploadThreshold,
+			ChunkSize:       m.driveChunkSize,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.dropboxAccessToken(ctx, target.DropboxClientID, target.DropboxClientSecret, target.DropboxRefreshToken, force)
+			},
+		})
+	case TargetPan123:
+		return NewPan123Store(Pan123StoreOptions{
+			BaseURL: m.pan123Base,
+			Root:    target.Pan123Root,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.pan123AccessToken(ctx, target.Pan123ClientID, target.Pan123ClientSecret, force)
+			},
+		})
+	case TargetYandexDisk:
+		return NewYandexDiskStore(YandexDiskStoreOptions{
+			APIBaseURL: m.yandexDiskAPIBase,
+			Root:       target.YandexDiskRoot,
+			AppFolder:  target.YandexDiskAppFolder,
+			AccessToken: func(ctx context.Context, force bool) (string, error) {
+				return m.yandexDiskAccessToken(ctx, target.YandexDiskClientID, target.YandexDiskClientSecret, target.YandexDiskRefreshToken, force)
+			},
+		})
+	case TargetGitRepo:
+		return NewGitRepoStore(GitRepoStoreOptions{
+			RepoURL:  target.GitRepoURL,
+			Branch:   target.GitRepoBranch,
+			Username: target.GitRepoUsername,
+			Token:    target.GitRepoToken,
+			Root:     target.GitRepoRoot,
+		})
 	default:
 		return nil, ErrInvalidInput
 	}
@@ -304,48 +476,80 @@ func (m *Manager) status(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 	defer clear(dek)
-	base := Status{Version: ConfigVersion, HasURK: fileExists(m.urkPath()), HasRecoveryKey: fileExists(m.recoveryPath()), NotifyOnFailure: true}
+	base := Status{
+		Version:           ConfigVersion,
+		HasURK:            fileExists(m.urkPath()),
+		HasRecoveryKey:    fileExists(m.recoveryPath()),
+		NotifyOnFailure:   true,
+		DrillIntervalDays: DefaultDrillIntervalDays,
+	}
 	cfg, err := m.loadConfigWithDEK(dek)
 	if errors.Is(err, ErrNotConfigured) {
+		pending, cleanup := m.rotationStatus(dek)
+		base.KeyRotationPending = pending
+		base.KeyRotationCleanupPending = cleanup
 		return base, nil
 	}
 	if err != nil {
 		return Status{}, err
 	}
-	st := statusFromConfig(cfg)
-	st.HasURK = base.HasURK
-	st.HasRecoveryKey = base.HasRecoveryKey
-	return st, nil
+	return m.statusFromConfigWithLocalFlags(dek, cfg), nil
 }
 
 func statusFromConfig(cfg Config) Status {
 	st := Status{
-		Version:             ConfigVersion,
-		Configured:          true,
-		TargetKind:          cfg.Target.Kind,
-		Mode:                normalizeBackupMode(cfg.Mode),
-		LocalPath:           cfg.Target.LocalPath,
-		WebDAVURL:           cfg.Target.WebDAVURL,
-		WebDAVUsername:      cfg.Target.WebDAVUsername,
-		S3Endpoint:          cfg.Target.S3Endpoint,
-		S3Region:            cfg.Target.S3Region,
-		S3Bucket:            cfg.Target.S3Bucket,
-		S3Prefix:            cfg.Target.S3Prefix,
-		S3AccessKeyID:       cfg.Target.S3AccessKeyID,
-		IncludeCredentials:  cfg.IncludeCredentials,
-		AutoBackup:          cfg.AutoBackup,
-		IntervalMinutes:     cfg.IntervalMinutes,
-		Retention:           cfg.Retention,
-		LastSuccessAt:       cfg.LastSuccessAt,
-		LastAttemptAt:       cfg.LastAttemptAt,
-		LastErrorCode:       cfg.LastErrorCode,
-		LastErrorKey:        cfg.LastErrorKey,
-		ConsecutiveFailures: cfg.ConsecutiveFailures,
-		NotifyOnFailure:     cfg.NotifyOnFailure,
-		NextRetryAt:         nextRetryAtForConfig(cfg),
-		LastDrillAt:         cfg.LastDrillAt,
-		LastDrillErrorCode:  cfg.LastDrillErrorCode,
-		LastDrillErrorKey:   cfg.LastDrillErrorKey,
+		Version:              ConfigVersion,
+		Configured:           true,
+		TargetKind:           cfg.Target.Kind,
+		Mode:                 normalizeBackupMode(cfg.Mode),
+		DeviceName:           cfg.DeviceName,
+		LocalPath:            cfg.Target.LocalPath,
+		WebDAVURL:            cfg.Target.WebDAVURL,
+		WebDAVUsername:       cfg.Target.WebDAVUsername,
+		S3Endpoint:           cfg.Target.S3Endpoint,
+		S3Region:             cfg.Target.S3Region,
+		S3Bucket:             cfg.Target.S3Bucket,
+		S3Prefix:             cfg.Target.S3Prefix,
+		S3AccessKeyID:        cfg.Target.S3AccessKeyID,
+		OneDriveClientID:     cfg.Target.OneDriveClientID,
+		OneDriveNamespace:    cfg.Target.OneDriveNamespace,
+		GitHubGistID:         cfg.Target.GitHubGistID,
+		GiteeSnippetID:       cfg.Target.GiteeSnippetID,
+		GoogleDriveClientID:  cfg.Target.GoogleDriveClientID,
+		GoogleDriveRoot:      cfg.Target.GoogleDriveRoot,
+		AliyunDriveClientID:  cfg.Target.AliyunDriveClientID,
+		AliyunDriveRoot:      cfg.Target.AliyunDriveRoot,
+		AliyunDriveDriveType: cfg.Target.AliyunDriveDriveType,
+		DropboxClientID:      cfg.Target.DropboxClientID,
+		DropboxRoot:          cfg.Target.DropboxRoot,
+		Pan123ClientID:       cfg.Target.Pan123ClientID,
+		Pan123Root:           cfg.Target.Pan123Root,
+		YandexDiskClientID:   cfg.Target.YandexDiskClientID,
+		YandexDiskRoot:       cfg.Target.YandexDiskRoot,
+		YandexDiskAppFolder:  cfg.Target.YandexDiskAppFolder,
+		GitRepoURL:           cfg.Target.GitRepoURL,
+		GitRepoBranch:        cfg.Target.GitRepoBranch,
+		GitRepoUsername:      cfg.Target.GitRepoUsername,
+		GitRepoRoot:          cfg.Target.GitRepoRoot,
+		IncludeCredentials:   cfg.IncludeCredentials,
+		AutoBackup:           cfg.AutoBackup,
+		BackupDisabled:       cfg.BackupDisabled,
+		IntervalMinutes:      cfg.IntervalMinutes,
+		Retention:            cfg.Retention,
+		LastSuccessAt:        cfg.LastSuccessAt,
+		LastAttemptAt:        cfg.LastAttemptAt,
+		LastErrorCode:        cfg.LastErrorCode,
+		LastErrorKey:         cfg.LastErrorKey,
+		ConsecutiveFailures:  cfg.ConsecutiveFailures,
+		NotifyOnFailure:      cfg.NotifyOnFailure,
+		NextRetryAt:          nextRetryAtForConfig(cfg),
+		AutoDrill:            cfg.AutoDrill,
+		DrillIntervalDays:    effectiveDrillIntervalDays(cfg),
+		DrillFailures:        cfg.DrillFailures,
+		NextDrillAt:          nextDrillAtForConfig(cfg),
+		LastDrillAt:          cfg.LastDrillAt,
+		LastDrillErrorCode:   cfg.LastDrillErrorCode,
+		LastDrillErrorKey:    cfg.LastDrillErrorKey,
 	}
 	switch cfg.Target.Kind {
 	case TargetLocal:
@@ -357,6 +561,33 @@ func statusFromConfig(cfg Config) Status {
 	case TargetS3:
 		st.S3SecretConfigured = cfg.Target.S3SecretAccessKey != ""
 		st.SecureTransport = strings.HasPrefix(strings.ToLower(cfg.Target.S3Endpoint), "https://")
+	case TargetOneDrive:
+		st.OneDriveTokenConfigured = cfg.Target.OneDriveRefreshToken != ""
+		st.SecureTransport = true
+	case TargetGitHubGist:
+		st.GitHubTokenConfigured = cfg.Target.GitHubToken != ""
+		st.SecureTransport = true
+	case TargetGiteeSnippet:
+		st.GiteeTokenConfigured = cfg.Target.GiteeToken != ""
+		st.SecureTransport = true
+	case TargetGoogleDrive:
+		st.GoogleDriveTokenConfigured = cfg.Target.GoogleDriveRefreshToken != ""
+		st.SecureTransport = true
+	case TargetAliyunDrive:
+		st.AliyunDriveTokenConfigured = cfg.Target.AliyunDriveRefreshToken != ""
+		st.SecureTransport = true
+	case TargetDropbox:
+		st.DropboxTokenConfigured = cfg.Target.DropboxRefreshToken != ""
+		st.SecureTransport = true
+	case TargetPan123:
+		st.Pan123TokenConfigured = cfg.Target.Pan123ClientID != "" && cfg.Target.Pan123ClientSecret != ""
+		st.SecureTransport = true
+	case TargetYandexDisk:
+		st.YandexDiskTokenConfigured = cfg.Target.YandexDiskRefreshToken != ""
+		st.SecureTransport = true
+	case TargetGitRepo:
+		st.GitRepoTokenConfigured = cfg.Target.GitRepoToken != ""
+		st.SecureTransport = true
 	}
 	return st
 }
@@ -370,11 +601,25 @@ func (m *Manager) RevealRecoveryKey(ctx context.Context) (string, error) {
 }
 
 func (m *Manager) revealRecoveryKey(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	if !m.opMu.TryLock() {
+		return "", ErrBusy
+	}
+	defer func() {
+		m.opMu.Unlock()
+		m.wake()
+	}()
 	dek, err := m.dataKey(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer clear(dek)
+	if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+		return "", err
+	}
 	urkID, _, err := m.loadURKWithDEK(dek)
 	if err != nil {
 		return "", err
@@ -399,7 +644,58 @@ func (m *Manager) Configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 	return result, nil
 }
 
-func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureResult, error) {
+func (m *Manager) SetBackupEnabled(ctx context.Context, enabled bool) (Status, error) {
+	status, err := m.setBackupEnabled(ctx, enabled)
+	if err != nil {
+		return Status{}, classifyError(err)
+	}
+	return status, nil
+}
+
+func (m *Manager) setBackupEnabled(ctx context.Context, enabled bool) (Status, error) {
+	if ctx.Err() != nil {
+		return Status{}, ctx.Err()
+	}
+	if !m.opMu.TryLock() {
+		return Status{}, ErrBusy
+	}
+	defer m.opMu.Unlock()
+
+	dek, err := m.dataKey(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	defer clear(dek)
+	cfg, err := m.loadConfigWithDEK(dek)
+	if err != nil {
+		return Status{}, err
+	}
+	if !enabled {
+		cfg.BackupDisabled = true
+	} else {
+
+		if !fileExists(m.urkPath()) {
+			return Status{}, ErrURKMissing
+		}
+		journal, journalErr := m.readRotationJournal(dek)
+		if journalErr != nil {
+			return Status{}, journalErr
+		}
+		if journal != nil {
+			return Status{}, ErrKeyRotationPending
+		}
+		cfg.BackupDisabled = false
+	}
+	if err := m.saveConfigWithDEK(dek, cfg); err != nil {
+		return Status{}, err
+	}
+	status := m.statusFromConfigWithLocalFlags(dek, cfg)
+
+	m.wake()
+	return status, nil
+}
+
+func (m *Manager) configure(ctx context.Context, in ConfigureInput) (result ConfigureResult, err error) {
 	if ctx.Err() != nil {
 		return ConfigureResult{}, ctx.Err()
 	}
@@ -418,12 +714,78 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 	}
 	defer clear(dek)
 
+	var tokenBackup oneDriveTokenFileBackup
+	tokenTouched := false
+	tokenCommitted := false
+	var driveTokenBackup driveTokenFileBackup
+	var driveTokenSpec *driveTokenFileSpec
+	driveTokenTouched := false
+	defer func() {
+		if err == nil || tokenCommitted {
+			return
+		}
+		if tokenTouched {
+			if restoreErr := tokenBackup.restore(); restoreErr != nil {
+				err = errors.Join(err, restoreErr)
+			}
+		}
+		if driveTokenTouched && driveTokenSpec != nil {
+			if restoreErr := driveTokenBackup.restore(); restoreErr != nil {
+				err = errors.Join(err, restoreErr)
+			}
+		}
+	}()
+
 	existing, err := m.loadConfigWithDEK(dek)
 	hasExisting := err == nil
 	if err != nil && !errors.Is(err, ErrNotConfigured) {
 		return ConfigureResult{}, err
 	}
+	backupDisabled := false
+	if hasExisting {
+		backupDisabled = existing.BackupDisabled
+	}
+	if in.BackupDisabled != nil {
+		backupDisabled = *in.BackupDisabled
+	}
+	previousBackupDisabled := hasExisting && existing.BackupDisabled
+	passwordProvided := in.Password != ""
+	recoveryProvided := strings.TrimSpace(in.RecoveryKey) != ""
+	if passwordProvided && recoveryProvided {
+		return ConfigureResult{}, ErrInvalidInput
+	}
+
+	storageOnly := backupDisabled && !passwordProvided && !recoveryProvided
+	if storageOnly {
+
+		if journal, journalErr := m.readRotationJournal(dek); journalErr != nil || journal != nil {
+			return ConfigureResult{}, ErrKeyRotationPending
+		}
+	}
+	if !storageOnly {
+
+		if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+			return ConfigureResult{}, err
+		}
+		existing, err = m.loadConfigWithDEK(dek)
+		hasExisting = err == nil
+		if err != nil && !errors.Is(err, ErrNotConfigured) {
+			return ConfigureResult{}, err
+		}
+		previousBackupDisabled = hasExisting && existing.BackupDisabled
+		if in.BackupDisabled != nil {
+			backupDisabled = *in.BackupDisabled
+		} else if hasExisting {
+			backupDisabled = existing.BackupDisabled
+		} else {
+			backupDisabled = false
+		}
+	}
 	input := normalizeTargetInput(in.Target)
+	if input.Kind != TargetOneDrive && strings.TrimSpace(input.OneDriveAuthID) != "" {
+
+		return ConfigureResult{}, ErrInvalidInput
+	}
 	if input.Kind == TargetWebDAV && input.WebDAVPassword == "" && hasExisting &&
 		existing.Target.Kind == TargetWebDAV && existing.Target.WebDAVURL == input.WebDAVURL &&
 		existing.Target.WebDAVUsername == input.WebDAVUsername {
@@ -433,33 +795,222 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		existing.Target.Kind == TargetS3 && sameS3TargetIdentity(existing.Target, input) {
 		input.S3SecretAccessKey = existing.Target.S3SecretAccessKey
 	}
+	authID := strings.TrimSpace(input.OneDriveAuthID)
+	switch input.Kind {
+	case TargetOneDrive:
+		if authID != "" && input.OneDriveRefreshToken != "" {
+
+			return ConfigureResult{}, ErrInvalidInput
+		}
+		if authID != "" {
+			token, tokenErr := m.oneDriveCompletedAuthToken(authID, input.OneDriveClientID)
+			if tokenErr != nil {
+				return ConfigureResult{}, tokenErr
+			}
+			input.OneDriveRefreshToken = token
+		} else if input.OneDriveRefreshToken == "" && hasExisting &&
+			existing.Target.Kind == TargetOneDrive && existing.Target.OneDriveClientID == input.OneDriveClientID {
+
+			if rec, found, tokenErr := m.readOneDriveTokenFile(dek); tokenErr != nil {
+				return ConfigureResult{}, tokenErr
+			} else if found && rec.ClientID == input.OneDriveClientID {
+				input.OneDriveRefreshToken = rec.RefreshToken
+			} else {
+				input.OneDriveRefreshToken = existing.Target.OneDriveRefreshToken
+			}
+		}
+	case TargetGitHubGist:
+		if input.GitHubToken == "" && hasExisting && existing.Target.Kind == TargetGitHubGist {
+			input.GitHubToken = existing.Target.GitHubToken
+		}
+	case TargetGiteeSnippet:
+		if input.GiteeToken == "" && hasExisting && existing.Target.Kind == TargetGiteeSnippet {
+			input.GiteeToken = existing.Target.GiteeToken
+		}
+	case TargetGoogleDrive:
+		if hasExisting && existing.Target.Kind == TargetGoogleDrive {
+			if input.GoogleDriveClientID == "" {
+				input.GoogleDriveClientID = existing.Target.GoogleDriveClientID
+			}
+			if input.GoogleDriveClientID == existing.Target.GoogleDriveClientID {
+				if input.GoogleDriveClientSecret == "" {
+					input.GoogleDriveClientSecret = existing.Target.GoogleDriveClientSecret
+				}
+				if input.GoogleDriveRefreshToken == "" {
+					if rec, found, tokenErr := m.readDriveTokenFile(dek, googleDriveTokenSpec); tokenErr != nil {
+						return ConfigureResult{}, tokenErr
+					} else if found && rec.ClientID == input.GoogleDriveClientID {
+						input.GoogleDriveRefreshToken = rec.RefreshToken
+					} else {
+						input.GoogleDriveRefreshToken = existing.Target.GoogleDriveRefreshToken
+					}
+				}
+			}
+		}
+	case TargetAliyunDrive:
+		if hasExisting && existing.Target.Kind == TargetAliyunDrive {
+			if input.AliyunDriveClientID == "" {
+				input.AliyunDriveClientID = existing.Target.AliyunDriveClientID
+			}
+			if input.AliyunDriveClientID == existing.Target.AliyunDriveClientID {
+				if input.AliyunDriveClientSecret == "" {
+					input.AliyunDriveClientSecret = existing.Target.AliyunDriveClientSecret
+				}
+				if input.AliyunDriveRefreshToken == "" {
+					if rec, found, tokenErr := m.readDriveTokenFile(dek, aliyunDriveTokenSpec); tokenErr != nil {
+						return ConfigureResult{}, tokenErr
+					} else if found && rec.ClientID == input.AliyunDriveClientID {
+						input.AliyunDriveRefreshToken = rec.RefreshToken
+					} else {
+						input.AliyunDriveRefreshToken = existing.Target.AliyunDriveRefreshToken
+					}
+				}
+			}
+		}
+	case TargetDropbox:
+		if hasExisting && existing.Target.Kind == TargetDropbox {
+			if input.DropboxClientID == "" {
+				input.DropboxClientID = existing.Target.DropboxClientID
+			}
+			if input.DropboxClientID == existing.Target.DropboxClientID {
+				if input.DropboxClientSecret == "" {
+					input.DropboxClientSecret = existing.Target.DropboxClientSecret
+				}
+				if input.DropboxRefreshToken == "" {
+					if rec, found, tokenErr := m.readDriveTokenFile(dek, dropboxTokenSpec); tokenErr != nil {
+						return ConfigureResult{}, tokenErr
+					} else if found && rec.ClientID == input.DropboxClientID {
+						input.DropboxRefreshToken = rec.RefreshToken
+					} else {
+						input.DropboxRefreshToken = existing.Target.DropboxRefreshToken
+					}
+				}
+			}
+		}
+	case TargetPan123:
+		if hasExisting && existing.Target.Kind == TargetPan123 {
+			if input.Pan123ClientID == "" {
+				input.Pan123ClientID = existing.Target.Pan123ClientID
+			}
+			if input.Pan123ClientID == existing.Target.Pan123ClientID && input.Pan123ClientSecret == "" {
+				input.Pan123ClientSecret = existing.Target.Pan123ClientSecret
+			}
+		}
+	case TargetYandexDisk:
+		if hasExisting && existing.Target.Kind == TargetYandexDisk {
+			if input.YandexDiskClientID == "" {
+				input.YandexDiskClientID = existing.Target.YandexDiskClientID
+			}
+			if input.YandexDiskClientID == existing.Target.YandexDiskClientID {
+				if input.YandexDiskClientSecret == "" {
+					input.YandexDiskClientSecret = existing.Target.YandexDiskClientSecret
+				}
+				if input.YandexDiskRefreshToken == "" {
+					if rec, found, tokenErr := m.readDriveTokenFile(dek, yandexDiskTokenSpec); tokenErr != nil {
+						return ConfigureResult{}, tokenErr
+					} else if found && rec.ClientID == input.YandexDiskClientID {
+						input.YandexDiskRefreshToken = rec.RefreshToken
+					} else {
+						input.YandexDiskRefreshToken = existing.Target.YandexDiskRefreshToken
+					}
+				}
+			}
+		}
+	case TargetGitRepo:
+		if hasExisting && existing.Target.Kind == TargetGitRepo {
+			if input.GitRepoURL == "" {
+				input.GitRepoURL = existing.Target.GitRepoURL
+			}
+			if input.GitRepoBranch == "" {
+				input.GitRepoBranch = existing.Target.GitRepoBranch
+			}
+			if input.GitRepoUsername == "" {
+				input.GitRepoUsername = existing.Target.GitRepoUsername
+			}
+			if input.GitRepoToken == "" && input.GitRepoURL == existing.Target.GitRepoURL &&
+				input.GitRepoBranch == existing.Target.GitRepoBranch && input.GitRepoUsername == existing.Target.GitRepoUsername {
+				input.GitRepoToken = existing.Target.GitRepoToken
+			}
+		}
+	}
 	targetCfg := TargetConfig{
-		Kind:              input.Kind,
-		LocalPath:         input.LocalPath,
-		WebDAVURL:         input.WebDAVURL,
-		WebDAVUsername:    input.WebDAVUsername,
-		WebDAVPassword:    input.WebDAVPassword,
-		S3Endpoint:        input.S3Endpoint,
-		S3Region:          input.S3Region,
-		S3Bucket:          input.S3Bucket,
-		S3Prefix:          input.S3Prefix,
-		S3AccessKeyID:     input.S3AccessKeyID,
-		S3SecretAccessKey: input.S3SecretAccessKey,
+		Kind:                    input.Kind,
+		LocalPath:               input.LocalPath,
+		WebDAVURL:               input.WebDAVURL,
+		WebDAVUsername:          input.WebDAVUsername,
+		WebDAVPassword:          input.WebDAVPassword,
+		S3Endpoint:              input.S3Endpoint,
+		S3Region:                input.S3Region,
+		S3Bucket:                input.S3Bucket,
+		S3Prefix:                input.S3Prefix,
+		S3AccessKeyID:           input.S3AccessKeyID,
+		S3SecretAccessKey:       input.S3SecretAccessKey,
+		S3VirtualHost:           input.S3VirtualHost,
+		OneDriveClientID:        input.OneDriveClientID,
+		OneDriveNamespace:       input.OneDriveNamespace,
+		OneDriveRefreshToken:    input.OneDriveRefreshToken,
+		GitHubGistID:            input.GitHubGistID,
+		GitHubToken:             input.GitHubToken,
+		GiteeSnippetID:          input.GiteeSnippetID,
+		GiteeToken:              input.GiteeToken,
+		GoogleDriveClientID:     input.GoogleDriveClientID,
+		GoogleDriveClientSecret: input.GoogleDriveClientSecret,
+		GoogleDriveRefreshToken: input.GoogleDriveRefreshToken,
+		GoogleDriveRoot:         input.GoogleDriveRoot,
+		AliyunDriveClientID:     input.AliyunDriveClientID,
+		AliyunDriveClientSecret: input.AliyunDriveClientSecret,
+		AliyunDriveRefreshToken: input.AliyunDriveRefreshToken,
+		AliyunDriveRoot:         input.AliyunDriveRoot,
+		AliyunDriveDriveType:    input.AliyunDriveDriveType,
+		DropboxClientID:         input.DropboxClientID,
+		DropboxClientSecret:     input.DropboxClientSecret,
+		DropboxRefreshToken:     input.DropboxRefreshToken,
+		DropboxRoot:             input.DropboxRoot,
+		Pan123ClientID:          input.Pan123ClientID,
+		Pan123ClientSecret:      input.Pan123ClientSecret,
+		Pan123Root:              input.Pan123Root,
+		YandexDiskClientID:      input.YandexDiskClientID,
+		YandexDiskClientSecret:  input.YandexDiskClientSecret,
+		YandexDiskRefreshToken:  input.YandexDiskRefreshToken,
+		YandexDiskRoot:          input.YandexDiskRoot,
+		GitRepoURL:              input.GitRepoURL,
+		GitRepoBranch:           input.GitRepoBranch,
+		GitRepoUsername:         input.GitRepoUsername,
+		GitRepoToken:            input.GitRepoToken,
+		GitRepoRoot:             input.GitRepoRoot,
 	}
 	if err := validateTarget(targetCfg); err != nil {
+		return ConfigureResult{}, err
+	}
+
+	earlyMode := in.Mode
+	if earlyMode == "" && hasExisting {
+		earlyMode = existing.Mode
+	}
+	earlyMode = normalizeBackupMode(earlyMode)
+	earlyRetention := DefaultRetention()
+	if hasExisting {
+		earlyRetention = existing.Retention
+	}
+	if in.Retention != nil {
+		earlyRetention = *in.Retention
+	}
+	if err := validateRetentionForTarget(targetCfg.Kind, earlyMode, earlyRetention); err != nil {
 		return ConfigureResult{}, err
 	}
 
 	var urk []byte
 	var urkID string
 	hasLocalURK := false
-	loadedID, loadedURK, loadErr := m.loadURKWithDEK(dek)
-	if loadErr == nil {
-		hasLocalURK = true
-		urkID = loadedID
-		urk = loadedURK
-	} else if !errors.Is(loadErr, ErrURKMissing) {
-		return ConfigureResult{}, loadErr
+	if !storageOnly {
+		loadedID, loadedURK, loadErr := m.loadURKWithDEK(dek)
+		if loadErr == nil {
+			hasLocalURK = true
+			urkID = loadedID
+			urk = loadedURK
+		} else if !errors.Is(loadErr, ErrURKMissing) {
+			return ConfigureResult{}, loadErr
+		}
 	}
 	defer func() { clear(urk) }()
 
@@ -473,8 +1024,13 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		}
 	}
 
+	if passwordProvided && hasLocalURK {
+
+		return ConfigureResult{}, ErrInvalidInput
+	}
+
 	var providedEntropy []byte
-	if strings.TrimSpace(in.RecoveryKey) != "" {
+	if recoveryProvided {
 		providedEntropy, err = ParseRecoveryKey(in.RecoveryKey)
 		if err != nil {
 			return ConfigureResult{}, err
@@ -482,6 +1038,60 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		defer clear(providedEntropy)
 	}
 
+	if targetCfg.Kind == TargetOneDrive {
+
+		tokenBackup, err = m.backupOneDriveTokenFile()
+		if err != nil {
+			return ConfigureResult{}, err
+		}
+		tokenTouched = true
+		if err := m.storeOneDriveRefreshToken(dek, targetCfg.OneDriveClientID, targetCfg.OneDriveRefreshToken); err != nil {
+			return ConfigureResult{}, err
+		}
+	}
+	if targetCfg.Kind == TargetGoogleDrive || targetCfg.Kind == TargetAliyunDrive || targetCfg.Kind == TargetDropbox ||
+		targetCfg.Kind == TargetPan123 || targetCfg.Kind == TargetYandexDisk {
+
+		spec := googleDriveTokenSpec
+		clientID, refreshToken, accessToken := targetCfg.GoogleDriveClientID, targetCfg.GoogleDriveRefreshToken, input.GoogleDriveAccessToken
+		if targetCfg.Kind == TargetAliyunDrive {
+			spec = aliyunDriveTokenSpec
+			clientID, refreshToken, accessToken = targetCfg.AliyunDriveClientID, targetCfg.AliyunDriveRefreshToken, input.AliyunDriveAccessToken
+		}
+		if targetCfg.Kind == TargetDropbox {
+			spec = dropboxTokenSpec
+			clientID, refreshToken, accessToken = targetCfg.DropboxClientID, targetCfg.DropboxRefreshToken, input.DropboxAccessToken
+		}
+		if targetCfg.Kind == TargetPan123 {
+			spec = pan123TokenSpec
+			clientID, refreshToken, accessToken = targetCfg.Pan123ClientID, "", ""
+		}
+		if targetCfg.Kind == TargetYandexDisk {
+			spec = yandexDiskTokenSpec
+			clientID, refreshToken, accessToken = targetCfg.YandexDiskClientID, targetCfg.YandexDiskRefreshToken, input.YandexDiskAccessToken
+		}
+		driveTokenBackup, err = m.backupDriveTokenFile(spec)
+		if err != nil {
+			return ConfigureResult{}, err
+		}
+		driveTokenSpec = &spec
+		driveTokenTouched = true
+		if err := m.storeDriveRefreshToken(dek, spec, clientID, refreshToken, accessToken); err != nil {
+			return ConfigureResult{}, err
+		}
+
+		if targetCfg.Kind == TargetGoogleDrive {
+			input.GoogleDriveAccessToken = ""
+		} else if targetCfg.Kind == TargetAliyunDrive {
+			input.AliyunDriveAccessToken = ""
+		} else if targetCfg.Kind == TargetYandexDisk {
+			input.YandexDiskAccessToken = ""
+		} else {
+			if targetCfg.Kind == TargetDropbox {
+				input.DropboxAccessToken = ""
+			}
+		}
+	}
 	store, err := m.openStore(targetCfg)
 	if err != nil {
 		return ConfigureResult{}, err
@@ -490,19 +1100,24 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		return ConfigureResult{}, err
 	}
 
-	keyringData, keyringErr := store.Get(ctx, keyringObject)
-	remoteExists := keyringErr == nil
-	if keyringErr != nil && !errors.Is(keyringErr, ErrObjectNotFound) {
-		return ConfigureResult{}, keyringErr
-	}
+	var keyringData []byte
+	remoteExists := false
 	var keyring *Keyring
-	if remoteExists {
-		keyring, err = ParseKeyring(keyringData)
-		if err != nil {
-			if errors.Is(err, ErrUnsupportedVersion) {
-				return ConfigureResult{}, err
+	if !storageOnly {
+		var keyringErr error
+		keyringData, keyringErr = store.Get(ctx, keyringObject)
+		remoteExists = keyringErr == nil
+		if keyringErr != nil && !errors.Is(keyringErr, ErrObjectNotFound) {
+			return ConfigureResult{}, keyringErr
+		}
+		if remoteExists {
+			keyring, err = ParseKeyring(keyringData)
+			if err != nil {
+				if errors.Is(err, ErrUnsupportedVersion) {
+					return ConfigureResult{}, err
+				}
+				return ConfigureResult{}, ErrKeyringMismatch
 			}
-			return ConfigureResult{}, ErrKeyringMismatch
 		}
 	}
 
@@ -511,9 +1126,19 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 	newRecoveryKey := ""
 	recovered := false
 	writeLocalKeys := false
+	writeLocalURKOnly := false
+	removeStaleRecovery := false
 	uploadKeyring := false
+	passwordSet := false
 
-	if remoteExists {
+	if storageOnly {
+
+		if hasExisting && existing.Target == targetCfg {
+			passwordSet = existing.PasswordSet
+		}
+	} else if remoteExists {
+
+		passwordSet = keyring.Version == KeyringVersionPassword
 		switch {
 		case providedEntropy != nil:
 			opened, openErr := OpenKeyring(providedEntropy, keyring)
@@ -526,34 +1151,60 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 				if !same {
 					return ConfigureResult{}, ErrKeyringMismatch
 				}
+
+				if recoveryUsable {
+					recoveryEntropy = append([]byte(nil), localRecovery...)
+				} else {
+					recoveryEntropy = append([]byte(nil), providedEntropy...)
+				}
 			} else {
 				urk = opened
 				urkID = keyring.URKID
 				hasLocalURK = true
+				recoveryEntropy = append([]byte(nil), providedEntropy...)
 			}
-			recoveryEntropy = append([]byte(nil), providedEntropy...)
 			writeLocalKeys = true
 			recovered = true
+		case passwordProvided:
+			opened, openErr := OpenKeyringWithPassword(in.Password, keyring)
+			if openErr != nil {
+				return ConfigureResult{}, openErr
+			}
+			urk = opened
+			urkID = keyring.URKID
+			hasLocalURK = true
+			writeLocalURKOnly = true
+			removeStaleRecovery = true
+			recovered = true
 		case hasLocalURK:
-			if urkID != keyring.URKID {
+			if keyring.URKID != urkID {
 				return ConfigureResult{}, ErrKeyringMismatch
 			}
-			if !recoveryUsable {
+
+			if keyring.Version == KeyringVersionLegacy && !recoveryUsable {
 				return ConfigureResult{}, ErrRecoveryUnavailable
 			}
-			opened, openErr := OpenKeyring(localRecovery, keyring)
-			if openErr != nil || len(opened) != len(urk) || subtle.ConstantTimeCompare(opened, urk) != 1 {
-				clear(opened)
-				return ConfigureResult{}, ErrKeyringMismatch
+			recovery, verifyErr := m.verifyKeyringForLocalURK(dek, keyring, urkID, urk)
+			clear(recovery)
+			if verifyErr != nil {
+				return ConfigureResult{}, verifyErr
 			}
-			clear(opened)
-			recoveryEntropy = append([]byte(nil), localRecovery...)
+			if recoveryUsable {
+				recoveryEntropy = append([]byte(nil), localRecovery...)
+			}
 		default:
+			if keyring.Version == KeyringVersionPassword && keyring.Password != nil {
+				return ConfigureResult{}, ErrPasswordRequired
+			}
 			return ConfigureResult{}, ErrRecoveryRequired
 		}
 	} else {
 		if providedEntropy != nil {
 			return ConfigureResult{}, ErrKeyringMismatch
+		}
+		if passwordProvided {
+
+			return ConfigureResult{}, ErrPasswordNotConfigured
 		}
 		if hasLocalURK {
 			if !recoveryUsable {
@@ -598,6 +1249,21 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 			return ConfigureResult{}, fmt.Errorf("write backup root key record: %w", err)
 		}
 	}
+	if writeLocalURKOnly {
+
+		if removeStaleRecovery {
+			if err := os.Remove(m.recoveryPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return ConfigureResult{}, fmt.Errorf("remove stale backup recovery record: %w", err)
+			}
+		}
+		urkWrapped, wrapErr := wrapURKWithDEK(dek, urkID, urk)
+		if wrapErr != nil {
+			return ConfigureResult{}, wrapErr
+		}
+		if err := writePrivateFile(m.urkPath(), urkWrapped); err != nil {
+			return ConfigureResult{}, fmt.Errorf("write backup root key record: %w", err)
+		}
+	}
 	if uploadKeyring {
 		keyringBytes, buildErr := BuildKeyring(recoveryEntropy, urkID, urk)
 		if buildErr != nil {
@@ -611,11 +1277,14 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 	cfg := Config{
 		Version:            ConfigVersion,
 		Target:             targetCfg,
+		DeviceName:         normalizeDeviceName(in.DeviceName),
 		IncludeCredentials: in.IncludeCredentials,
 		AutoBackup:         in.AutoBackup,
+		BackupDisabled:     backupDisabled,
 		IntervalMinutes:    in.IntervalMinutes,
 		Retention:          DefaultRetention(),
 		NotifyOnFailure:    true,
+		PasswordSet:        passwordSet,
 	}
 	mode := in.Mode
 	if mode == "" && hasExisting {
@@ -643,11 +1312,45 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 	if in.NotifyOnFailure != nil {
 		cfg.NotifyOnFailure = *in.NotifyOnFailure
 	}
+
+	effectiveAutoDrill := false
+	effectiveDays := DefaultDrillIntervalDays
+	if hasExisting {
+		effectiveAutoDrill = existing.AutoDrill
+		effectiveDays = effectiveDrillIntervalDays(existing)
+	}
+	if in.AutoDrill != nil {
+		effectiveAutoDrill = *in.AutoDrill
+	}
+	if in.DrillIntervalDays != nil {
+		effectiveDays = *in.DrillIntervalDays
+	}
+	cfg.AutoDrill = effectiveAutoDrill
+	cfg.DrillIntervalDays = effectiveDays
+	if effectiveAutoDrill {
+		sameTargetExisting := hasExisting && existing.Target == targetCfg
+		if sameTargetExisting && existing.AutoDrill && existing.AutoDrillSince != nil {
+
+			cfg.AutoDrillSince = existing.AutoDrillSince
+			cfg.DrillFailures = existing.DrillFailures
+		} else {
+
+			now := m.now().UTC().Truncate(time.Second)
+			cfg.AutoDrillSince = &now
+			cfg.DrillFailures = 0
+		}
+	}
 	if err := cfg.Validate(); err != nil {
 		return ConfigureResult{}, err
 	}
 	if err := m.saveConfigWithDEK(dek, cfg); err != nil {
 		return ConfigureResult{}, err
+	}
+
+	tokenCommitted = true
+	if authID != "" {
+
+		m.removeOneDriveAuth(authID)
 	}
 	if uploadKeyring {
 
@@ -656,7 +1359,7 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		}
 	}
 
-	if cfg.Retention.Keep == 0 && normalizeBackupMode(cfg.Mode) == BackupModeVersioned {
+	if !previousBackupDisabled && !cfg.BackupDisabled && cfg.Retention.Keep == 0 && normalizeBackupMode(cfg.Mode) == BackupModeVersioned {
 		if _, err := m.pruneRemote(ctx, store, urk, "", cfg.Retention, cfg.Mode); err != nil {
 			return ConfigureResult{}, fmt.Errorf("prune remote snapshots: %w", err)
 		}
@@ -665,9 +1368,9 @@ func (m *Manager) configure(ctx context.Context, in ConfigureInput) (ConfigureRe
 		}
 	}
 
-	st := statusFromConfig(cfg)
-	st.HasURK = true
-	st.HasRecoveryKey = true
+	st := m.statusFromConfigWithLocalFlags(dek, cfg)
+	st.HasURK = fileExists(m.urkPath())
+	st.HasRecoveryKey = fileExists(m.recoveryPath())
 	m.wake()
 	return ConfigureResult{Status: st, RecoveryKey: newRecoveryKey, Recovered: recovered}, nil
 }
@@ -687,15 +1390,33 @@ func (m *Manager) runNow(ctx context.Context) (RunResult, error) {
 	if !m.opMu.TryLock() {
 		return RunResult{}, ErrBusy
 	}
-	defer m.opMu.Unlock()
+
+	defer func() {
+		m.opMu.Unlock()
+		m.wake()
+	}()
 	dek, err := m.dataKey(ctx)
 	if err != nil {
 		return RunResult{}, err
 	}
 	defer clear(dek)
+
 	cfg, err := m.loadConfigWithDEK(dek)
 	if err != nil {
 		return RunResult{}, err
+	}
+	if cfg.BackupDisabled {
+		return RunResult{}, ErrBackupDisabled
+	}
+	if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+		return RunResult{}, err
+	}
+	cfg, err = m.loadConfigWithDEK(dek)
+	if err != nil {
+		return RunResult{}, err
+	}
+	if cfg.BackupDisabled {
+		return RunResult{}, ErrBackupDisabled
 	}
 	_, urk, err := m.loadURKWithDEK(dek)
 	if err != nil {
@@ -706,6 +1427,8 @@ func (m *Manager) runNow(ctx context.Context) (RunResult, error) {
 }
 
 func (m *Manager) runWithState(ctx context.Context, dek []byte, cfg Config, urk []byte, trigger SnapshotKind) (RunResult, error) {
+
+	changeSeq := m.changeSeqSnapshot()
 	result, err := m.executeRun(ctx, cfg, urk, trigger)
 	now := m.now().UTC().Truncate(time.Second)
 	if err != nil {
@@ -721,11 +1444,15 @@ func (m *Manager) runWithState(ctx context.Context, dek []byte, cfg Config, urk 
 			cfg.LastErrorKey = "backup.error.failed"
 		}
 		_ = m.saveConfigWithDEK(dek, cfg)
+
+		m.recordRunFailure(cfg, now)
 		if ctx.Err() == nil && !errors.Is(err, context.Canceled) {
 			m.notifyFailure(cfg, trigger, now)
 		}
 		return RunResult{}, err
 	}
+
+	m.recordRunSuccess(changeSeq)
 	cfg.LastSuccessAt = &now
 	cfg.LastAttemptAt = &now
 	cfg.LastErrorCode = ""
@@ -741,6 +1468,20 @@ func (m *Manager) executeRun(ctx context.Context, cfg Config, urk []byte, trigge
 	store, err := m.openStore(cfg.Target)
 	if err != nil {
 		return RunResult{}, err
+	}
+
+	batchStore, batching := store.(BatchStore)
+	batchOpen := false
+	if batching {
+		if err := batchStore.BeginBatch(ctx); err != nil {
+			return RunResult{}, err
+		}
+		batchOpen = true
+		defer func() {
+			if batchOpen {
+				batchStore.AbortBatch()
+			}
+		}()
 	}
 
 	if err := m.ensureKeyring(ctx, store, urk); err != nil {
@@ -777,7 +1518,7 @@ func (m *Manager) executeRun(ctx context.Context, cfg Config, urk []byte, trigge
 		Assets:             assets,
 		Preferences:        prefs,
 	}
-	sealedPayload, sealedManifest, manifest, err := buildSealedSnapshot(urk, payload, trigger, snapshotID, generation)
+	sealedPayload, sealedManifest, manifest, err := buildSealedSnapshot(urk, payload, trigger, snapshotID, generation, cfg.DeviceName)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -786,21 +1527,72 @@ func (m *Manager) executeRun(ctx context.Context, cfg Config, urk []byte, trigge
 	payloadRef := "snapshots/" + snapshotID + ".data"
 	manifestRef := "snapshots/" + snapshotID + ".manifest"
 
-	if err := store.Put(ctx, payloadRef, sealedPayload); err != nil {
-		return RunResult{}, err
+	reclaimed := 0
+	payloadWritten := false
+	reclaimRounds := 0
+	var writeErr error
+	for {
+		if !payloadWritten {
+			writeErr = store.Put(ctx, payloadRef, sealedPayload)
+			if writeErr == nil {
+				payloadWritten = true
+				continue
+			}
+		} else {
+			writeErr = store.Put(ctx, manifestRef, sealedManifest)
+			if writeErr == nil {
+				break
+			}
+		}
+		if !isTargetSlotCapacityError(writeErr) || reclaimRounds >= 2 {
+			break
+		}
+		needed := 2
+		if payloadWritten {
+			needed = 1
+		}
+		reclaimRounds++
+		reclaimResult, _ := m.reclaimRemoteSnapshotSlots(ctx, store, urk, snapshotID, cfg.Retention, cfg.Mode, needed)
+		reclaimed += reclaimResult.Pruned
+		if reclaimResult.Freed < needed {
+			break
+		}
+		if ctx.Err() != nil {
+			writeErr = ctx.Err()
+			break
+		}
 	}
-	if err := store.Put(ctx, manifestRef, sealedManifest); err != nil {
+	if writeErr != nil {
+		if payloadWritten {
 
-		_ = store.Delete(ctx, payloadRef)
-		return RunResult{}, err
+			_ = store.Delete(ctx, payloadRef)
+		}
+		return RunResult{}, writeErr
 	}
 
-	if err := m.recordTargetGeneration(cfg.Target, generation); err != nil {
-		return RunResult{}, err
+	if !batching {
+		if err := m.recordTargetGeneration(cfg.Target, generation); err != nil {
+			return RunResult{}, err
+		}
 	}
 
 	pruned, pruneErr := m.pruneRemote(ctx, store, urk, snapshotID, cfg.Retention, cfg.Mode)
-	if pruneErr == nil && cfg.Retention.Keep == 0 && normalizeBackupMode(cfg.Mode) == BackupModeVersioned {
+	clearAll := pruneErr == nil && cfg.Retention.Keep == 0 && normalizeBackupMode(cfg.Mode) == BackupModeVersioned
+	if batching {
+
+		if err := batchStore.CommitBatch(ctx, "qterm backup: "+snapshotID); err != nil {
+			return RunResult{}, err
+		}
+		batchOpen = false
+		if clearAll {
+
+			if err := m.resetTargetGeneration(cfg.Target); err != nil {
+				return RunResult{}, err
+			}
+		} else if err := m.recordTargetGeneration(cfg.Target, generation); err != nil {
+			return RunResult{}, err
+		}
+	} else if clearAll {
 
 		if err := m.resetTargetGeneration(cfg.Target); err != nil {
 			return RunResult{}, err
@@ -810,7 +1602,7 @@ func (m *Manager) executeRun(ctx context.Context, cfg Config, urk []byte, trigge
 		SnapshotID:         snapshotID,
 		CreatedAt:          manifest.CreatedAt,
 		SizeBytes:          manifest.Payload.Size,
-		Pruned:             pruned,
+		Pruned:             pruned + reclaimed,
 		Counts:             manifest.Counts,
 		IncludeCredentials: manifest.IncludeCredentials,
 		Trigger:            manifest.Kind,
@@ -827,16 +1619,14 @@ func (m *Manager) ensureKeyring(ctx context.Context, store Store, urk []byte) er
 	if err != nil {
 		return err
 	}
-	recID, recovery, err := m.loadRecoveryWithDEK(dek)
-	if err != nil {
-		return err
-	}
-	defer clear(recovery)
-	if recID != urkID {
-		return ErrKeyringMismatch
-	}
 	data, err := store.Get(ctx, keyringObject)
 	if errors.Is(err, ErrObjectNotFound) {
+
+		recID, recovery, recErr := m.loadRecoveryWithDEK(dek)
+		if recErr != nil || recID != urkID {
+			return ErrRecoveryUnavailable
+		}
+		defer clear(recovery)
 		keyringBytes, buildErr := BuildKeyring(recovery, urkID, urk)
 		if buildErr != nil {
 			return buildErr
@@ -853,8 +1643,28 @@ func (m *Manager) ensureKeyring(ctx context.Context, store Store, urk []byte) er
 	if kr.URKID != urkID {
 		return ErrKeyringMismatch
 	}
-	opened, err := OpenKeyring(recovery, kr)
-	if err != nil {
+	if kr.Version == KeyringVersionPassword {
+		recovery, verifyErr := m.verifyKeyringForLocalURK(dek, kr, urkID, urk)
+		clear(recovery)
+		if verifyErr != nil {
+			return verifyErr
+		}
+		return nil
+	}
+
+	if !fileExists(m.recoveryPath()) {
+		return nil
+	}
+	recID, recovery, recErr := m.loadRecoveryWithDEK(dek)
+	if recErr != nil {
+		return recErr
+	}
+	defer clear(recovery)
+	if recID != urkID {
+		return ErrKeyringMismatch
+	}
+	opened, openErr := OpenKeyring(recovery, kr)
+	if openErr != nil {
 		return ErrKeyringMismatch
 	}
 	defer clear(opened)
@@ -903,6 +1713,12 @@ func (m *Manager) listSnapshots(ctx context.Context) (SnapshotList, error) {
 		return SnapshotList{}, err
 	}
 	defer clear(dek)
+	if j, journalErr := m.readRotationJournal(dek); journalErr != nil {
+		return SnapshotList{}, ErrKeyRotationPending
+	} else if j != nil && j.Phase != keyRotationPhaseCleanup {
+
+		return SnapshotList{}, ErrKeyRotationPending
+	}
 	cfg, err := m.loadConfigWithDEK(dek)
 	if errors.Is(err, ErrNotConfigured) {
 		return empty, nil
@@ -990,6 +1806,7 @@ func (m *Manager) listStoreSnapshots(ctx context.Context, store Store, urk []byt
 			SnapshotID:         manifest.SnapshotID,
 			CreatedAt:          manifest.CreatedAt,
 			Generation:         manifest.Generation,
+			DeviceName:         manifest.DeviceName,
 			Kind:               manifest.Kind,
 			AppVersion:         manifest.AppVersion,
 			IncludeCredentials: manifest.IncludeCredentials,
@@ -1019,17 +1836,29 @@ func (m *Manager) restore(ctx context.Context, snapshotID string) (RestoreResult
 	if !m.opMu.TryLock() {
 		return RestoreResult{}, ErrBusy
 	}
-	defer m.opMu.Unlock()
+
+	defer func() {
+		m.opMu.Unlock()
+		m.wake()
+	}()
 
 	dek, err := m.dataKey(ctx)
 	if err != nil {
 		return RestoreResult{}, err
 	}
 	defer clear(dek)
+	if err := m.resolvePendingKeyOperationLocked(ctx, dek); err != nil {
+		return RestoreResult{}, err
+	}
 
 	rollbackSource := strings.HasPrefix(snapshotID, "rollback-")
 	var cfg Config
-	if !rollbackSource {
+	if rollbackSource {
+
+		if loaded, loadErr := m.loadConfigWithDEK(dek); loadErr == nil {
+			cfg = loaded
+		}
+	} else {
 		cfg, err = m.loadConfigWithDEK(dek)
 		if err != nil {
 			return RestoreResult{}, err
@@ -1085,7 +1914,7 @@ func (m *Manager) restore(ctx context.Context, snapshotID string) (RestoreResult
 		Assets:             prevAssets,
 		Preferences:        prevPrefs,
 	}
-	rbData, rbManifest, _, err := buildSealedSnapshot(urk, rollbackPayload, SnapshotPreRestore, rollbackID, 0)
+	rbData, rbManifest, _, err := buildSealedSnapshot(urk, rollbackPayload, SnapshotPreRestore, rollbackID, 0, cfg.DeviceName)
 	if err != nil {
 		return RestoreResult{}, err
 	}
@@ -1108,7 +1937,7 @@ func (m *Manager) restore(ctx context.Context, snapshotID string) (RestoreResult
 	if err := m.provider.RestoreBackup(ctx, payload.Assets, payload.Preferences, payload.IncludeCredentials); err != nil {
 		return RestoreResult{}, err
 	}
-	m.pruneRollbacks(ctx, rbStore, urk)
+	m.pruneRollbacks(ctx, rbStore, urk, maxRollbackSnapshotsFor(cfg.Target.Kind))
 	return RestoreResult{
 		SnapshotID:         snapshotID,
 		RestoredAt:         now,
@@ -1117,12 +1946,19 @@ func (m *Manager) restore(ctx context.Context, snapshotID string) (RestoreResult
 	}, nil
 }
 
-func (m *Manager) pruneRollbacks(ctx context.Context, store Store, urk []byte) {
+func maxRollbackSnapshotsFor(kind TargetKind) int {
+	if kind == TargetGiteeSnippet {
+		return 2
+	}
+	return maxRollbackSnapshots
+}
+
+func (m *Manager) pruneRollbacks(ctx context.Context, store Store, urk []byte, limit int) {
 	infos, err := m.listStoreSnapshots(ctx, store, urk, "rollback")
 	if err != nil {
 		return
 	}
-	for _, snap := range pruneRollbackInfos(infos, maxRollbackSnapshots) {
+	for _, snap := range pruneRollbackInfos(infos, limit) {
 		_ = store.Delete(ctx, "snapshots/"+snap.SnapshotID+".manifest")
 		_ = store.Delete(ctx, "snapshots/"+snap.SnapshotID+".data")
 	}
@@ -1242,7 +2078,7 @@ func newSnapshotID(prefix string, now time.Time) (string, error) {
 	return prefix + now.UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(raw), nil
 }
 
-func buildSealedSnapshot(urk []byte, payload *Payload, kind SnapshotKind, snapshotID string, generation uint64) (sealedPayload, sealedManifest []byte, manifest Manifest, err error) {
+func buildSealedSnapshot(urk []byte, payload *Payload, kind SnapshotKind, snapshotID string, generation uint64, deviceName ...string) (sealedPayload, sealedManifest []byte, manifest Manifest, err error) {
 	if err := validatePayload(payload, snapshotID, payload.IncludeCredentials); err != nil {
 		return nil, nil, Manifest{}, err
 	}
@@ -1281,6 +2117,9 @@ func buildSealedSnapshot(urk []byte, payload *Payload, kind SnapshotKind, snapsh
 			Size:   int64(len(sealedPayload)),
 			SHA256: SHA256Hex(sealedPayload),
 		},
+	}
+	if len(deviceName) > 0 {
+		manifest.DeviceName = normalizeDeviceName(deviceName[0])
 	}
 	if err := validateManifest(&manifest, snapshotID); err != nil {
 		clear(sealedPayload)

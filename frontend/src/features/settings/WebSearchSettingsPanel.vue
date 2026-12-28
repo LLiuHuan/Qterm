@@ -13,6 +13,7 @@ import {
   type WebSearchEngineConfig,
 } from '../../services/externalLink'
 import { toast } from '../../services/toast'
+import { webSearchEngineIcon } from './webSearchIcons'
 import { resetWebSearchEngines, setWebSearchEngines, webSearchEngines } from './webSearchSettings'
 import WebSearchIconPicker from './WebSearchIconPicker.vue'
 import { useI18n } from '@/locales'
@@ -138,11 +139,18 @@ function templateInvalid(engine: WebSearchEngineConfig): boolean {
         />
         <span
           v-else
-          class="flex size-7 shrink-0 items-center justify-center rounded-[4px] border-d text-qt-muted"
+          class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-d text-qt-muted"
           data-builtin-search-icon
           aria-hidden="true"
         >
-          <Globe :size="14" />
+          <img
+            v-if="webSearchEngineIcon(engine.id)"
+            :src="webSearchEngineIcon(engine.id)"
+            alt=""
+            class="size-full object-contain"
+            draggable="false"
+          />
+          <Globe v-else :size="14" />
         </span>
         <QtermInput
           :model-value="engine.name"

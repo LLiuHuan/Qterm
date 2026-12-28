@@ -949,7 +949,7 @@ export const settingsCoreJa: Record<string, string> = {
   'appearance.core.json': '{} JSON',
   'appearance.core.themeJson': 'テーマ JSON',
   'appearance.core.preview': 'プレビュー',
-  'appearance.core.backgroundForeground': '背景色 {background}・前景色 {foreground}',
+  'appearance.core.backgroundForeground': '背景 {background}・前景 {foreground}',
   'appearance.core.cancel': 'キャンセル',
   'appearance.core.saveTheme': 'テーマを保存',
   'appearance.core.confirmDeleteTheme': 'テーマ「{name}」を削除しますか？',
@@ -964,11 +964,14 @@ export const settingsCoreJa: Record<string, string> = {
   'appearance.core.colorGroupBase': '基本色',
   'appearance.core.colorGroupAnsi': '通常の ANSI カラー',
   'appearance.core.colorGroupBrightAnsi': '明るい ANSI カラー',
-  'appearance.core.color.background': '背景色',
-  'appearance.core.color.foreground': '前景色',
-  'appearance.core.color.cursor': 'カーソル色',
+  'appearance.core.color.background': '背景',
+  'appearance.core.color.foreground': '前景',
+  'appearance.core.color.cursor': 'カーソル',
   'appearance.core.color.cursorAccent': 'カーソルのアクセント色',
   'appearance.core.color.selectionBackground': '選択範囲の背景色',
+  'appearance.core.color.selectionForeground': '選択範囲の前景色',
+  'appearance.core.color.selectionInactiveBackground': '非アクティブ選択範囲の背景色',
+  'appearance.core.color.fallbackHint': '空欄なら{label}に従います',
   'appearance.core.color.black': '黒',
   'appearance.core.color.red': '赤',
   'appearance.core.color.green': '緑',
@@ -1240,7 +1243,7 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.title.suffix': 'の設定',
   'settings.ai.mcp.title': 'MCP サーバー',
   'settings.ai.mcp.description':
-    'AI アシスタントが外部 MCP ツール（stdio サブプロセスまたは Streamable HTTP）を呼び出せるようにします。外部ツールの呼び出しは毎回確認が必要です。',
+    'AI アシスタントが外部 MCP ツール（stdio サブプロセスまたは Streamable HTTP）を呼び出せるようにします。既定では毎回確認し、ツールごとに常に許可または常に禁止を設定できます。',
   'settings.ai.mcp.hint':
     'サーバー設定はローカルの環境設定に保存されます。保存済みで有効なサーバーのみ AI に公開され、コマンド・環境変数・ヘッダーはモデルに送信されません。',
   'settings.ai.mcp.add': 'サーバーを追加',
@@ -1305,50 +1308,150 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.ai.mcp.externalTitle': '外部 Agent から Qterm を使う',
   'settings.ai.mcp.externalDescription':
     'qterm-cli の MCP サービスを Claude Code、Codex などの MCP 対応 Agent に接続します。保存済みのパスワードは渡されず、qterm-cli のツールのみ利用できます。',
+  'settings.ai.mcp.externalPromptLabel': 'プロンプト',
+  'settings.ai.mcp.externalPrompt':
+    'Qterm を MCP サーバー（stdio）として設定してください。MCP クライアントに qterm という名前のサーバーを追加し、次のコマンドで起動します：{command} mcp。読み取り専用の調査のみ必要な場合は、コマンドの後ろに --read-only を追加してください。接続後は qterm の MCP ツールでホストやセッションを確認し、承認された操作のみ実行できます。',
   'settings.ai.mcp.externalCommand': 'qterm-cli コマンド',
   'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code（読み書き）',
   'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code（読み取り専用）',
   'settings.ai.mcp.externalJSONReadWrite': '汎用 MCP JSON（読み書き）',
   'settings.ai.mcp.externalJSONReadOnly': '汎用 MCP JSON（読み取り専用）',
+  'settings.ai.mcp.oauth.title': 'OAuth 認可',
+  'settings.ai.mcp.oauth.description':
+    '「{server}」の OAuth 認可を行います。トークンはこの端末に暗号化して保存され、サーバー設定には書き込まれません。',
+  'settings.ai.mcp.oauth.formLabel': 'OAuth 認可を有効にする',
+  'settings.ai.mcp.oauth.formHelp':
+    '有効にすると OAuth アクセストークンで接続し、上の静的 Authorization ヘッダーを上書きします。無効なら静的ヘッダーを使います。',
+  'settings.ai.mcp.oauth.clientIdLabel': 'クライアント ID（任意）',
+  'settings.ai.mcp.oauth.clientIdPlaceholder': '空欄なら OAuth クライアントを動的に自動登録します',
+  'settings.ai.mcp.oauth.clientIdHelp': 'OAuth 2.0 認可コード + PKCE に対応した MCP サーバーのみ認可できます。',
+  'settings.ai.mcp.oauth.saveFirstHint':
+    '先にサーバーを保存し、一覧で「認可」を選んでください。OAuth を有効にすると、接続テストは保存済みトークンを使います。',
+  'settings.ai.mcp.oauth.authorized': '認可済み',
+  'settings.ai.mcp.oauth.unauthorized': '未認可',
+  'settings.ai.mcp.oauth.authorize': '認可',
+  'settings.ai.mcp.oauth.reauthorize': '再認可',
+  'settings.ai.mcp.oauth.disconnect': '認可を解除',
+  'settings.ai.mcp.oauth.starting': '認可 URL を取得しています…',
+  'settings.ai.mcp.oauth.urlLabel': '認可 URL',
+  'settings.ai.mcp.oauth.openAgain': 'ブラウザーを開き直す',
+  'settings.ai.mcp.oauth.callbackLabel': 'コールバック URL または認可コード',
+  'settings.ai.mcp.oauth.callbackPlaceholder':
+    'ブラウザーのアドレス欄から完全な URL を貼り付けるか、code の値だけを貼り付けます',
+  'settings.ai.mcp.oauth.callbackHelp':
+    'ブラウザーが開かない場合は、上の認可 URL をコピーして手動で開いてください。認可後にアドレス欄のコールバック URL をコピーします。',
+  'settings.ai.mcp.oauth.complete': '認可を完了',
+  'settings.ai.mcp.oauth.completing': '認可しています…',
+  'settings.ai.mcp.oauth.callbackRequired': '先にコールバック URL または認可コードを貼り付けてください。',
+  'settings.ai.mcp.oauth.stepHint':
+    '1. ブラウザーでログインし認可します。2. 認可後にアドレス欄の完全なコールバック URL（または code 値）をコピーします。3. 下に貼り付けて「認可を完了」を押します。',
+  'settings.ai.mcp.oauth.startFailed': 'OAuth 認可を開始できません',
+  'settings.ai.mcp.oauth.completeFailed': 'OAuth 認可に失敗しました',
+  'settings.ai.mcp.oauth.disconnectFailed': 'OAuth 認可を解除できません',
+  'settings.ai.mcp.oauth.authorizedToast': 'OAuth 認可が完了しました',
+  'settings.ai.mcp.oauth.disconnectedToast': 'OAuth 認可を解除しました',
   'settings.ai.mcp.errorLoad': 'MCP サーバーの読み込みに失敗しました',
   'settings.ai.mcp.errorSave': 'MCP サーバーの保存に失敗しました',
   'settings.ai.mcp.errorDelete': 'MCP サーバーの削除に失敗しました',
   'settings.ai.mcp.errorDiscover': 'ツール一覧の読み込みに失敗しました',
+  'settings.ai.mcp.toolPolicyHint':
+    'ツール単位のポリシー：許可は確認なしで実行し監査を残し、禁止は実行しません。変更は即時に反映されます。',
+  'settings.ai.mcp.toolPolicyLabel': '「{tool}」の呼び出しポリシー',
+  'settings.ai.mcp.toolPolicyAsk': '毎回確認',
+  'settings.ai.mcp.toolPolicyAllow': '常に許可',
+  'settings.ai.mcp.toolPolicyDeny': '常に禁止',
+  'settings.ai.mcp.toolPolicySaved': '「{tool}」の呼び出しポリシーを更新しました',
+  'settings.ai.mcp.toolPolicyError': 'MCP ツールポリシーの更新に失敗しました',
+  'settings.ai.agentAudit.title': 'Agent 操作の監査',
+  'settings.ai.agentAudit.description':
+    '承認が必要なコマンド、MCP 呼び出し、ファイル書き込みの記録を確認し、JSON としてエクスポートします。',
+  'settings.ai.agentAudit.hint': '記録されるのはマスク済みの対象と判断のみで、ツール引数や出力本文は保存しません。',
+  'settings.ai.agentAudit.loading': '監査記録を読み込み中…',
+  'settings.ai.agentAudit.count': '最新 {count} 件',
+  'settings.ai.agentAudit.emptyTitle': '監査記録はまだありません',
+  'settings.ai.agentAudit.emptyHint': 'コマンド、MCP 呼び出し、ファイル書き込みを実行するとここに表示されます。',
+  'settings.ai.agentAudit.copyLabel': '監査の要約をコピー',
+  'settings.ai.agentAudit.copied': '監査の要約をコピーしました',
+  'settings.ai.agentAudit.export': 'JSON をエクスポート',
+  'settings.ai.agentAudit.exporting': 'エクスポート中…',
+  'settings.ai.agentAudit.exported': 'Agent 監査をエクスポートしました',
+  'settings.ai.agentAudit.exportFailed': 'Agent 監査のエクスポートに失敗しました',
+  'settings.ai.agentAudit.loadFailed': 'Agent 監査の読み込みに失敗しました',
+  'settings.ai.agentAudit.kindCommand': 'コマンド',
+  'settings.ai.agentAudit.kindMcpCall': 'MCP 呼び出し',
+  'settings.ai.agentAudit.kindWrite': 'ファイル書き込み',
+  'settings.ai.agentAudit.kindOther': 'その他の操作',
+  'settings.ai.agentAudit.decisionAuto': '自動許可',
+  'settings.ai.agentAudit.decisionNeedsApproval': '承認待ち',
+  'settings.ai.agentAudit.decisionApproved': '承認済み',
+  'settings.ai.agentAudit.decisionRejected': '拒否済み',
   'settings.ai.promptLibrary.title': 'ローカルルールとスキル',
   'settings.ai.promptLibrary.description':
     'ローカルの Markdown ファイルで AI を拡張します。ルールは自動で適用され、スキルは `/` から選びます。',
   'settings.ai.promptLibrary.hint':
-    'ファイルはデータディレクトリの ai/ フォルダに置きます。フォルダがなければ空として表示され、ファイル作成後に更新してください。ルールとスキルはこのマシン内だけで使われ、アップロードや同期・バックアップはされません。',
+    'ファイルはデータディレクトリの ai/ に保存され、このページから作成・編集・削除できます。ファイル自体は同期・バックアップされません。質問や Agent のリクエスト時にはルールの内容がシステムプロンプトとともに選択した AI サービスへ送信されます。スキルの選択は入力欄を埋めるだけで、メッセージ送信時にその内容が送信されます。秘密情報や機密情報は記載しないでください。',
   'settings.ai.promptLibrary.loading': '読み込み中…',
   'settings.ai.promptLibrary.rules': 'ルールファイル',
   'settings.ai.promptLibrary.rulesCount': '{count} 件',
   'settings.ai.promptLibrary.rulesDescription':
     'ai/rules/*.md は AI 実行（質問と Agent）ごとにシステムプロンプトへ追記されます。プロジェクトの規約、出力の癖、境界に向いています。',
   'settings.ai.promptLibrary.rulesEmpty':
-    'ルールファイルはありません。下のフォルダに .md ファイルを作成して更新してください。',
+    'ルールファイルはまだありません。上の「新しいルール」を選ぶか、下のフォルダに .md ファイルを追加して更新してください。',
   'settings.ai.promptLibrary.skillTemplates': 'スキルテンプレート',
+  'settings.ai.promptLibrary.skills': 'スキル',
   'settings.ai.promptLibrary.skillsCount': '{count} 件',
   'settings.ai.promptLibrary.skillsDescription':
     'ai/skills/*.md は `/` メニューのスキルグループに表示されます。最初の見出しが名前、最初の本文行が説明で、選ぶと全文が入力欄に入ります。',
   'settings.ai.promptLibrary.skillsEmpty':
-    'スキルテンプレートはありません。下のフォルダに .md ファイルを作成して更新してください。',
+    'スキルのテンプレートはまだありません。上の「新しいスキル」を選ぶか、下のフォルダに .md ファイルを追加して更新してください。',
   'settings.ai.promptLibrary.copyPath': 'パスをコピー',
   'settings.ai.promptLibrary.copied': 'コピーしました',
   'settings.ai.promptLibrary.copyFailed': 'コピーに失敗しました',
   'settings.ai.promptLibrary.refresh': 'ルールとスキルを更新',
-  'settings.category.backup': 'バックアップと復元',
-  'settings.category.backup.description': 'エンドツーエンド暗号化されたローカルまたは WebDAV バックアップ',
+  'settings.ai.promptLibrary.addRule': '新しいルール',
+  'settings.ai.promptLibrary.addSkill': '新しいスキル',
+  'settings.ai.promptLibrary.editRule': 'ルールを編集',
+  'settings.ai.promptLibrary.editSkill': 'スキルを編集',
+  'settings.ai.promptLibrary.ruleName': 'ルール名',
+  'settings.ai.promptLibrary.skillFileName': 'スキルのファイル名',
+  'settings.ai.promptLibrary.ruleNamePlaceholder': '例: project-style',
+  'settings.ai.promptLibrary.skillFileNamePlaceholder': '例: review',
+  'settings.ai.promptLibrary.fileNameReadonly': 'ファイル名：{name}（作成後は名前を変更できません）',
+  'settings.ai.promptLibrary.fileNameHint':
+    '「<名前>.md」として保存されます。1～80 文字で、文字・数字・空白・-・_・. を使用できます。',
+  'settings.ai.promptLibrary.content': '内容',
+  'settings.ai.promptLibrary.ruleContentPlaceholder': '# プロジェクトの取り決め\n結論を先に書き、根拠を続けます。',
+  'settings.ai.promptLibrary.skillContentPlaceholder':
+    '# コードレビュー\n- まずリスクと不足しているテストを列挙します。',
+  'settings.ai.promptLibrary.dialogHint':
+    'ルールは毎回の実行でシステムプロンプトに追加され、スキルは `/` メニューのスキルグループに表示され、選ぶと入力欄に反映されます。',
+  'settings.ai.promptLibrary.save': '保存',
+  'settings.ai.promptLibrary.saving': '保存中…',
+  'settings.ai.promptLibrary.cancel': 'キャンセル',
+  'settings.ai.promptLibrary.saved': '保存しました',
+  'settings.ai.promptLibrary.saveFailed': '保存に失敗しました',
+  'settings.ai.promptLibrary.deleteTitle': 'ルールまたはスキルを削除しますか？',
+  'settings.ai.promptLibrary.deleteConfirm': '「{name}」の .md ファイルを削除しますか？この操作は取り消せません。',
+  'settings.ai.promptLibrary.delete': '削除',
+  'settings.ai.promptLibrary.deleting': '削除中…',
+  'settings.ai.promptLibrary.deleted': '削除しました',
+  'settings.ai.promptLibrary.deleteFailed': '削除に失敗しました',
+  'settings.ai.promptLibrary.edit': '編集',
+  'settings.category.backup': 'バックアップと同期',
+  'settings.category.backup.description': 'エンドツーエンド暗号化による自動バックアップ、復元、多デバイス同期',
   'settings.backup.cancel': 'キャンセル',
   'settings.backup.loadFailed': 'バックアップ設定を読み込めませんでした。',
   'settings.backup.loading': 'バックアップ設定を読み込み中…',
   'settings.backup.retry': '再試行',
-  'settings.backup.status.title': 'バックアップの状態',
+  'settings.backup.status.title': 'バックアップと復元',
+  'settings.backup.status.summaryTitle': 'バックアップの状態',
   'settings.backup.status.description':
     'ホスト、グループ、スニペット、プロキシ、プロンプトルール、設定をエンドツーエンド暗号化でバックアップします。認証情報は任意です。',
   'settings.backup.status.configured': '設定済み',
   'settings.backup.status.notConfigured': '未設定',
+  'settings.backup.status.disabled': 'バックアップは停止中',
   'settings.backup.status.notConfiguredHint':
-    'バックアップ先がまだありません。下でローカルフォルダー、WebDAV、S3 互換ストレージのいずれかを選んで保存すると開始できます。',
+    'バックアップを有効にする前に、上の共有保存先を設定して保存してください。',
   'settings.backup.status.notConfiguredRunHint': '先にバックアップ先を設定してください。',
   'settings.backup.status.targetLocal': 'ローカルフォルダー',
   'settings.backup.status.targetWebdav': 'WebDAV',
@@ -1365,6 +1468,7 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.status.httpWarning':
     'この WebDAV URL は暗号化されていない HTTP を使用しています。ネットワーク上の誰でもバックアップのメタデータと暗号化された内容を確認できます。できるだけ HTTPS を使用してください。',
   'settings.backup.status.run': '今すぐバックアップ',
+  'settings.backup.status.runDisabledHint': '手動で実行する前に、バックアップを有効にしてください。',
   'settings.backup.status.running': 'バックアップ中…',
   'settings.backup.status.runSuccess': 'バックアップが完了しました。',
   'settings.backup.status.runFailed': 'バックアップに失敗しました。エラーの詳細を確認して再試行してください。',
@@ -1372,10 +1476,25 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.status.revealing': '読み込み中…',
   'settings.backup.status.revealFailed':
     '復旧キーを取得できませんでした。このデバイスがロック解除されているか確認してください。',
-  'settings.backup.config.title': 'バックアップ先とスケジュール',
-  'settings.backup.config.description':
-    'バックアップ先、バックアップ方式、保持件数、含める内容、自動バックアップのスケジュールを選択します。',
-  'settings.backup.config.target': 'バックアップ先',
+  'settings.backup.config.title': '保存場所',
+  'settings.backup.config.description': 'バックアップと同期で共通して使用する保存場所を設定します。',
+  'settings.backup.config.policyTitle': 'バックアップポリシー',
+  'settings.backup.config.enabled': 'バックアップを有効にする',
+  'settings.backup.config.enabledDescription':
+    'オフにすると、新しいバックアップの作成と自動検証が停止します。既存のバックアップは引き続き復元できます。',
+  'settings.backup.config.settingsTitle': 'バックアップ設定',
+  'settings.backup.config.settingsDescription':
+    '自動バックアップ、認証情報の範囲、保持ポリシーを設定します。変更は保存後に反映されます。',
+  'settings.backup.config.expand': '設定を展開',
+  'settings.backup.config.collapse': '設定を折りたたむ',
+  'settings.backup.config.pendingEnableHint':
+    'バックアップはこの端末でオンになっていますが、まだ有効ではありません。設定を保存すると自動バックアップが始まります。既存のバックアップは引き続き復元できます。',
+  'settings.backup.status.enabled': 'バックアップ有効',
+  'settings.backup.status.restoreEntry': 'バックアップを復元',
+  'settings.backup.status.toggleFailed': 'バックアップの切り替えに失敗しました。もう一度お試しください。',
+  'settings.backup.config.disabledHint':
+    'バックアップはオフです。オンにするとバックアップポリシーの変更や新しいバックアップの作成ができます。既存のバックアップは下から引き続き復元できます。',
+  'settings.backup.config.target': '保存先の種類',
   'settings.backup.config.targetLocal': 'ローカルフォルダー',
   'settings.backup.config.targetLocalDescription':
     '暗号化されたスナップショットをこのコンピューターまたはマウント済みドライブのフォルダーに保存します。',
@@ -1409,14 +1528,19 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.config.includeCredentialsOnWarning':
     'パスワード、秘密鍵、プロキシの認証情報は暗号化されてバックアップ先にアップロードされます。バックアップを復号できる人は誰でも読めるため、バックアップ先と復旧キーを安全に保管してください。',
   'settings.backup.config.includeCredentialsOffHint':
-    '認証情報は含まれません。復元後は認証情報が消去されるため再入力または再リンクが必要で、パスワード入力が再び求められる場合があります。',
+    'バックアップに認証情報は含まれません。このデバイスに保存済みの認証情報は保持されます。復元後、ホストまたはプロキシの認証情報の関連付けを再入力または再リンクする必要がある場合があります。',
   'settings.backup.config.autoBackup': '自動バックアップ',
   'settings.backup.config.autoBackupDescription':
     'アプリを開いている間に、予定されたバックアップをバックグラウンドで実行します。',
   'settings.backup.config.interval': 'バックアップ間隔',
   'settings.backup.config.intervalUnit': '分',
   'settings.backup.config.saving': '保存中…',
-  'settings.backup.config.save': '設定を保存',
+  'settings.backup.config.save': 'バックアップ設定を保存',
+  'settings.backup.config.saveStorage': '保存場所を保存',
+  'settings.backup.config.needStorageHint':
+    '先に「保存場所」タブで保存先を保存してから、ここでバックアップを設定・有効化してください。',
+  'settings.backup.config.goStorage': '保存場所へ移動',
+  'settings.backup.config.saveStorageFirst': '先に保存場所を保存してから、バックアップ設定を構成してください。',
   'settings.backup.config.saved': 'バックアップ設定を保存しました。',
   'settings.backup.config.savedAndRecovered':
     'バックアップ設定を保存し、復旧キーで既存のバックアップを引き継ぎました。',
@@ -1476,7 +1600,7 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.snapshots.restoreWithCredentials':
     'このスナップショットには認証情報が含まれます。パスワード、秘密鍵、プロキシの認証情報も上書きされるため、現在の値を置き換えてよいか確認してください。',
   'settings.backup.snapshots.restoreNoCredentials':
-    'このスナップショットは認証情報なしで保存されています。復元すると現在の認証情報が消去され、再入力または再リンクが必要になります。',
+    'このスナップショットは認証情報なしで保存されています。復元してもこのデバイスの認証情報保管庫は消去されませんが、復元したホストまたはプロキシの認証情報の関連付けを再入力または再リンクする必要がある場合があります。',
   'settings.backup.snapshots.restoreConfirm': '上書きして復元',
   'settings.backup.snapshots.restoring': '復元中…',
   'settings.backup.snapshots.restoreFailed':
@@ -1505,6 +1629,7 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.error.tooLarge': 'バックアップまたはスナップショットが大きすぎて処理できません。',
   'settings.backup.error.invalidInput': 'バックアップ先と設定を確認してください。受け付けられない値があります。',
   'settings.backup.error.notConfigured': 'バックアップはまだ設定されていません。',
+  'settings.backup.error.disabled': 'バックアップは停止中です。有効にしてから再試行してください。',
   'settings.backup.error.recoveryUnavailable':
     'このデバイスでは復旧キーを利用できません。アプリのロックを解除するか、復旧キーでバックアップを引き継いでください。',
   'settings.backup.error.snapshotNotFound':
@@ -1514,8 +1639,10 @@ export const settingsBaseJa: Record<string, string> = {
     'バックアップ先に認証情報が拒否されました。WebDAV のユーザー名とパスワード、または S3 アクセスキー ID とシークレットアクセスキーを確認してください。',
   'settings.backup.error.targetTransport':
     'バックアップ先に接続できませんでした。パスまたはネットワーク接続を確認してください。',
+  'settings.backup.error.syncResetRequired':
+    'このデバイスはデバイス同期に参加しているため、バックアップを直接復元できません。復元した古いデータが次回の同期で他のデバイスを上書きする可能性があります。先にローカル同期をリセットしてから復元してください。',
   'settings.backup.error.targetRejected':
-    'バックアップ先がリクエストを拒否しました。権限と空き容量を確認してください。',
+    'バックアップ先がリクエストを拒否しました。ストレージ設定、権限、空き容量を確認してください。',
   'settings.backup.error.failed': 'バックアップ操作に失敗しました。バックアップ先を確認して再試行してください。',
   'settings.backup.error.dialogUnavailable':
     'この環境ではフォルダー選択画面を開けません。パスを手動で入力してください。',
@@ -1540,6 +1667,11 @@ export const settingsBaseJa: Record<string, string> = {
     '復旧キーは新しい端末でバックアップを復号して引き継ぐためのものです。前もって安全に保管してください。端末のロック解除パスワードではなく、バックアップと一緒にアップロードされることもありません。',
   'settings.backup.snapshots.restoredRollback':
     '{time} のローカルロールバックスナップショットから復元しました。復元前の状態は新しいロールバックスナップショットとして保存されました。',
+  'settings.backup.snapshots.restoreSyncResetHint':
+    'ローカル同期のリセットは、このデバイスの同期状態を名前変更して保存するだけで、クラウドの同期データやローカルデータは削除しません。復元後は「デバイス同期」から同期グループを再作成または再参加してください。',
+  'settings.backup.snapshots.restoreSyncResetAction': 'ローカル同期をリセットして復元',
+  'settings.backup.snapshots.restoredAfterSyncReset':
+    '{time} のスナップショットから復元しました。ローカル同期はリセットされています。同期を続けるには同期グループを再作成または再参加してください。',
   'settings.backup.snapshots.localOnly': 'この端末のみ',
   'settings.backup.snapshots.restoreRollbackTitle': 'ローカルのロールバックスナップショットから復元しますか？',
   'settings.backup.snapshots.restoreRollbackDescription':
@@ -1579,10 +1711,10 @@ export const settingsBaseJa: Record<string, string> = {
   'settings.backup.config.s3BucketPlaceholder': '例: qterm-backups',
   'settings.backup.config.s3BucketHint':
     '小文字、数字、ピリオド、ハイフンの 3〜63 文字で、先頭と末尾は英数字にし、連続するピリオドは使えません。',
-  'settings.backup.config.s3Prefix': 'オブジェクトプレフィックス（任意）',
+  'settings.backup.config.s3Prefix': 'リモート名前空間（任意）',
   'settings.backup.config.s3PrefixPlaceholder': '例: backups/qterm',
   'settings.backup.config.s3PrefixHint':
-    'バックアップはこのプレフィックスの下に保存されます。空欄ならバケットのルートに保存され、先頭と末尾のスラッシュは自動的に取り除かれます。',
+    'バックアップはこの名前空間の下に保存されます。空欄はバケットのルートを意味し、前後のスラッシュは自動的に除去されます。',
   'settings.backup.config.s3AccessKeyId': 'アクセスキー ID',
   'settings.backup.config.s3AccessKeyIdPlaceholder': 'S3 アクセスキー ID を入力',
   'settings.backup.config.s3SecretAccessKey': 'シークレットアクセスキー',
@@ -1617,26 +1749,954 @@ export const settingsBaseJa: Record<string, string> = {
     'S3 エンドポイント、リージョン、バケット、プレフィックス、アクセスキー ID のいずれかが変更されたため、保存済みのシークレットは再利用できません。もう一度入力してください。',
   'settings.backup.validation.s3SecretInvalid':
     'シークレットアクセスキーは 1〜1024 文字で、改行やヌル文字を含めることはできません。',
-  'settings.backup.snapshots.drill': '復元ドリル',
-  'settings.backup.snapshots.drilling': 'ドリルを実行中…',
+  'settings.backup.snapshots.drill': 'バックアップを検証',
+  'settings.backup.snapshots.drilling': '検証中…',
   'settings.backup.snapshots.drillHint':
-    '最新のリモートスナップショットをダウンロードして検証します。現在のデータは変更しません。',
-  'settings.backup.snapshots.drillDisabledHint': 'まずバックアップを 1 回完了してから復元ドリルを実行してください。',
+    '最新のリモートスナップショットをダウンロード、復号して検証します。ローカルデータは変更しません。',
+  'settings.backup.snapshots.drillDisabledHint': '検証する前にバックアップを作成してください。',
   'settings.backup.snapshots.drillSuccess':
-    '復元ドリル合格：{time} のバックアップ（{objects} 個のオブジェクト）を検証しました。現在のデータは変更していません。',
-  'settings.backup.snapshots.drillFailed': '復元ドリルに失敗しました。現在のデータは変更されていません。',
+    '{time} のバックアップ（{objects} 個のオブジェクト）を検証しました。ローカルデータは変更していません。',
+  'settings.backup.snapshots.drillFailed': '検証に失敗しました。ローカルデータは変更していません。',
   'settings.backup.snapshots.drillNever':
-    '復元ドリルは最新のバックアップをダウンロードして検証するだけで、現在のデータは変更しません。',
-  'settings.backup.snapshots.lastDrillSuccess': '前回の復元ドリル合格 · {time}',
-  'settings.backup.snapshots.lastDrillFailed': '前回の復元ドリル失敗 · {time} · {message}',
+    '最新のリモートスナップショットをダウンロード、復号して検証します。ローカルデータは変更しません。',
+  'settings.backup.snapshots.lastDrillSuccess': '前回の検証に成功 · {time}',
+  'settings.backup.snapshots.lastDrillFailed': '前回の検証に失敗 · {time} · {message}',
   'settings.backup.notifications.failureTitle': 'Qterm 自動バックアップ失敗',
   'settings.backup.notifications.failureBodyWithRetry':
-    '自動バックアップが {failures} 回連続で失敗しました。{time} に自動的に再試行します。詳細は「設定 → バックアップと復元」で確認してください。',
+    '自動バックアップが {failures} 回連続で失敗しました。{time} に自動的に再試行します。詳細は「設定 → バックアップと同期」で確認してください。',
   'settings.backup.notifications.failureBodyNoRetry':
-    '自動バックアップが {failures} 回連続で失敗しました。詳細は「設定 → バックアップと復元」で確認してください。',
+    '自動バックアップが {failures} 回連続で失敗しました。詳細は「設定 → バックアップと同期」で確認してください。',
   'settings.backup.error.rollbackDetected':
     'リモートバックアップがこのデバイスの記録より古いか空になっているため、ロールバックや置き換えの可能性があります。操作を拒否しました。他の人がバックアップ先を変更していないか確認してから再試行してください。',
   'settings.backup.error.notificationUnavailable':
     'この環境ではシステム通知を送信できません。未対応か、通知の権限が不足している可能性があります。',
   'settings.backup.error.notificationFailed': 'システム通知の送信に失敗しました。',
+  'settings.category.sync': '同期',
+  'settings.category.sync.description': '資産、ポータブル設定、AI 設定、既知のホスト指紋をエンドツーエンド暗号化で同期',
+  'settings.sync.loading': '同期設定を読み込んでいます…',
+  'settings.sync.loadFailed': '同期設定を読み込めませんでした。',
+  'settings.sync.retry': '再試行',
+  'settings.sync.cancel': 'キャンセル',
+  'settings.sync.join.targetRequired':
+    'バックアップ先がまだ設定されていません。「設定 → バックアップと同期 → 保存先」で保存先を保存してから、ペアリングコードを入力して参加してください。',
+  'settings.sync.saveConfirm.title': '同期設定を保存しますか？',
+  'settings.sync.saveConfirm.description':
+    '保存すると、このデバイスが最初（プライマリ）の同期ノードとして同期グループを作成し、ローカルデータをアップロードします。',
+  'settings.sync.saveConfirm.warning':
+    '新しい同期グループを本当に作成する場合のみ「直接保存」を選んでください。すでに同期中のデバイスがある場合、直接保存すると別のグループが作られ、他のデバイスは統合できません。',
+  'settings.sync.saveConfirm.joinExisting': '既存の同期ノードに参加',
+  'settings.sync.saveConfirm.directSave': '直接保存',
+  'settings.sync.reset.title': 'このデバイスの同期をリセットしますか？',
+  'settings.sync.reset.description':
+    'リセットはこのデバイスの同期状態だけを消去します。ローカルのホスト、認証情報、バックアップ、リモートデータは残ります。',
+  'settings.sync.reset.entryTitle': 'このデバイスの同期をリセット',
+  'settings.sync.reset.entryDescription':
+    'このデバイスの同期 ID、信頼状態、保留中の変更、履歴・録画同期のローカル状態を消去します。リモートの同期データが消された場合や、同期グループを作り直す場合に使います。',
+  'settings.sync.reset.entryButton': 'このデバイスの同期をリセット',
+  'settings.sync.reset.confirm': '同期をリセット',
+  'settings.sync.reset.resetting': 'リセット中…',
+  'settings.sync.reset.success':
+    'このデバイスの同期をリセットしました。再度有効にして保存すると新しいグループを作成できます。新しいペアリングコードで参加することもできます。',
+  'settings.sync.reset.warning':
+    '以前の同期状態はアプリのデータフォルダー内で名前を変えてバックアップされます。履歴・録画同期のローカル状態も消去されます。リモートデータは削除されません。誤ってリモートを削除した場合は、先にクラウドのゴミ箱から復元してください。復元できない場合は、リセット後に主デバイスで有効にして保存し、他のデバイスは新しいペアリングコードで参加してください。',
+  'settings.sync.error.resetFailed':
+    'このデバイスの同期をリセットできませんでした。他の同期操作が終わってから再試行してください。',
+  'settings.sync.close': '閉じる',
+  'settings.sync.never': 'なし',
+  'settings.sync.status.title': 'デバイス同期',
+  'settings.sync.status.description': '同期の状態、保留中の項目、競合コピーを確認します。',
+  'settings.sync.config.settingsTitle': '同期設定',
+  'settings.sync.config.settingsDescription':
+    '自動同期、同期範囲、認証情報の範囲を設定します。変更は保存後に反映されます。',
+  'settings.sync.config.expand': '設定を展開',
+  'settings.sync.config.collapse': '設定を折りたたむ',
+  'settings.sync.status.toggleFailed': '同期の切り替えに失敗しました。もう一度お試しください。',
+  'settings.sync.status.disabledHint':
+    '同期はオフです。同期設定、ペアリング、デバイス管理は非表示になります。既存の設定は保持され、再度オンにすると使用できます。',
+  'settings.sync.status.disabledSaveHint':
+    '保存するとオフ状態が適用されます。既存の同期設定は保持され、再度オンにすると利用できます。',
+  'settings.sync.status.notConfigured': '未設定',
+  'settings.sync.status.configured': '設定済み',
+  'settings.sync.status.enabled': '有効',
+  'settings.sync.status.disabled': '無効',
+  'settings.sync.status.notConfiguredHint':
+    '同期は 1 つの共有設定です。同期設定を保存すると、このデバイスが最初（プライマリ）の同期ノードとして同期グループを作成し、ローカルデータをアップロードします。他のデバイスは同じバックアップ先に接続し、ここで生成したペアリングコードで参加してください。個別に同期グループを作成しないでください。',
+  'settings.sync.status.targetNotConfigured':
+    'バックアップ先がまだ設定されていません。「設定 → バックアップと同期」で保存先を設定してから、同期を有効にしてください。',
+  'settings.sync.status.revoked':
+    'このデバイスは他のデバイスによって取り消されました。同期、新しいデバイスの招待、設定の保存はできません。まず「このデバイスの同期をリセット」を実行し、信頼できるデバイスで生成した新しいペアリングコードで参加し直してください。',
+  'settings.sync.status.targetMismatch':
+    '同期を関連付けた後にバックアップ先が変更されたため、現在の保存先が同期の記録と一致しません。元のバックアップ先に戻すか、「このデバイスの同期をリセット」で古い関連付けを消去して参加し直してください。',
+  'settings.sync.status.deviceNameLabel': 'このデバイス名',
+  'settings.sync.status.lastSyncLabel': '最終同期',
+  'settings.sync.status.lastAttemptLabel': '最終試行',
+  'settings.sync.status.lastErrorLabel': '前回のエラー',
+  'settings.sync.status.pendingLabel': 'プッシュ待ち',
+  'settings.sync.status.conflictsLabel': '競合コピー',
+  'settings.sync.status.errorCode': 'エラーコード：{code}',
+  'settings.sync.run': '今すぐ同期',
+  'settings.sync.runRetry': '同期を再試行',
+  'settings.sync.running': '同期中…',
+  'settings.sync.runSuccess':
+    '同期完了：プッシュ {pushed} 件、取得 {pulled} 件、保留 {pending} 件、競合 {conflicts} 件。',
+  'settings.sync.runFailed': '同期に失敗しました。エラー内容を確認して再試行してください。',
+  'settings.sync.runDisabledNotConfigured': '先に同期を設定して保存してから、今すぐ同期してください。',
+  'settings.sync.runDisabledDisabled': '同期は無効です。先に有効にして保存してください。',
+  'settings.sync.runDisabledRevoked': 'このデバイスは取り消されているため同期できません。',
+  'settings.sync.runDisabledTarget': '利用可能なバックアップ先が設定されていません。',
+  'settings.sync.runDisabledMismatch': 'バックアップ先が変更されたため同期できません。',
+  'settings.sync.config.title': '同期設定',
+  'settings.sync.config.description': '同期のオン／オフ、認証情報を含める方針、自動同期、同期範囲を設定します。',
+  'settings.sync.config.enabled': '同期を有効にする',
+  'settings.sync.config.enabledDescriptionNew':
+    '初めて有効にすると、このデバイスの同期 ID を作成し、認証情報を含める方針を固定します。後から無効化や再有効化ができます。',
+  'settings.sync.config.enabledDescriptionExisting':
+    'オフにすると自動・手動の同期は停止しますが、このデバイスの同期 ID とデバイス記録は保持されます。',
+  'settings.sync.config.enabledLockedTarget': '先にバックアップ先を設定してから、同期を有効にしてください。',
+  'settings.sync.config.includeCredentials': '同期に認証情報を含める',
+  'settings.sync.config.includeCredentialsDescription':
+    'オンにすると、パスワード、秘密鍵、プロキシの認証情報がエンドツーエンド暗号化されて信頼済みデバイスに同期されます。オフの場合、これらの認証情報がこのデバイスから出ることはありません。初回有効化後に固定され、すべてのデバイスで同じ設定にする必要があります。',
+  'settings.sync.config.includeCredentialsLocked':
+    '認証情報を含める方針は初回有効化時に固定されたため変更できません。すべての信頼済みデバイスで同じにする必要があります。',
+  'settings.sync.config.autoSync': '自動同期',
+  'settings.sync.config.autoSyncDescription':
+    'アプリの実行中は、バックグラウンドで信頼済みデバイスと変更を自動同期します。',
+  'settings.sync.config.saving': '保存中…',
+  'settings.sync.config.save': '同期設定を保存',
+  'settings.sync.config.saved': '同期設定を保存しました。',
+  'settings.sync.config.enabledSaved': '同期を有効にして保存しました。',
+  'settings.sync.config.saveFailed': '同期設定を保存できませんでした。',
+  'settings.sync.config.enableRequired': '保存する前に「同期を有効にする」をオンにしてください。',
+  'settings.sync.config.deviceNameRequired': 'デバイス名を入力してください。',
+  'settings.sync.config.deviceNameTooLong': 'デバイス名は 64 バイト以内にしてください。',
+  'settings.sync.config.deviceNameInvalid': 'デバイス名には制御文字や前後の空白を含めないでください。',
+  'settings.sync.pairing.title': 'デバイスのペアリング',
+  'settings.sync.pairing.description':
+    '一度限りのペアリングコードで新しいデバイスを招待するか、コードを入力して既存の同期グループに参加します。',
+  'settings.sync.pairing.inviteLabel': '新しいデバイスを招待',
+  'settings.sync.pairing.inviteDescription':
+    '一度限りのペアリングコードを生成し、同じバックアップ先に接続した新しいデバイスで入力すると同期に参加できます。',
+  'settings.sync.pairing.inviteCreate': 'ペアリングコードを作成',
+  'settings.sync.pairing.inviteDisabledHint':
+    '先に同期を有効にして保存し、このデバイスが取り消されていない必要があります。',
+  'settings.sync.pairing.inviteDisabledTarget':
+    '利用可能なバックアップ先を設定し、同期先と一致していることを確認してください。',
+  'settings.sync.pairing.joinLabel': '既存の同期に参加',
+  'settings.sync.pairing.joinDescription':
+    'すでに別のデバイスが同期していますか？そのデバイスが生成した一度限りのペアリングコードを入力して、このデバイスを同じ同期グループに参加させます。',
+  'settings.sync.invite.title': '新しいデバイスを招待',
+  'settings.sync.invite.description':
+    '新しいデバイス名を入力すると、ここで一度だけ表示されるペアリングコードが生成されます。',
+  'settings.sync.invite.nameLabel': '新しいデバイス名',
+  'settings.sync.invite.namePlaceholder': '例: iPhone や会社のパソコン',
+  'settings.sync.invite.nameHint': '最大 64 バイトで、制御文字は使用できません。',
+  'settings.sync.invite.generate': 'ペアリングコードを生成',
+  'settings.sync.invite.generating': '生成中…',
+  'settings.sync.invite.codeLabel': '一度限りのペアリングコード',
+  'settings.sync.invite.expires': '有効期限：{time} まで（15 分以内）',
+  'settings.sync.invite.onceWarning':
+    'ペアリングコードは一度だけ表示され、ダイアログを閉じると再表示されません。有効期限までに直接または信頼できる経路で新しいデバイスに渡してください。',
+  'settings.sync.invite.copy': 'ペアリングコードをコピー',
+  'settings.sync.invite.copied': 'コピーしました',
+  'settings.sync.invite.copyFailed': '自動コピーできませんでした。ペアリングコードを選択して手動でコピーしてください。',
+  'settings.sync.invite.failed':
+    'ペアリングコードを生成できませんでした。バックアップ先と同期状態を確認して再試行してください。',
+  'settings.sync.invite.done': '完了',
+  'settings.sync.join.codeLabel': 'ペアリングコード',
+  'settings.sync.join.codePlaceholder': 'QTSYNC- で始まる一度限りのコードを貼り付けるか入力してください',
+  'settings.sync.join.codeRequired': 'ペアリングコードを入力してください。',
+  'settings.sync.join.submit': '同期に参加',
+  'settings.sync.join.submitting': '参加中…',
+  'settings.sync.join.success': '同期に参加しました。今すぐ同期を試みています。',
+  'settings.sync.join.failed':
+    '同期に参加できませんでした。ペアリングコード、バックアップ先、ネットワークを確認して再試行してください。',
+  'settings.sync.join.syncFailed':
+    '同期には参加しましたが、即時同期に失敗しました。後で「今すぐ同期」を押して再試行してください。',
+  'settings.sync.devices.title': '信頼済みデバイス',
+  'settings.sync.devices.description':
+    'この同期グループのデバイスを確認します。取り消されたデバイスは同期できなくなります。',
+  'settings.sync.devices.manageTitle': 'デバイス管理',
+  'settings.sync.devices.manageDescription':
+    '新しいデバイスをペアリングし、信頼済みデバイスを確認して、紛失したデバイスを無効化します。',
+  'settings.sync.devices.emptyTitle': '信頼済みデバイスはまだありません',
+  'settings.sync.devices.empty': '同期を有効にするか他のデバイスに参加すると、ここに一覧が表示されます。',
+  'settings.sync.devices.thisDevice': 'このデバイス',
+  'settings.sync.devices.revoked': '取り消し済み',
+  'settings.sync.devices.revokedAt': '{time} に取り消し',
+  'settings.sync.devices.joinedAt': '{time} に参加',
+  'settings.sync.devices.revoke': 'デバイスを取り消す',
+  'settings.sync.devices.revokeAria': 'デバイス {name} を取り消す',
+  'settings.sync.revoke.title': 'デバイスを取り消しますか？',
+  'settings.sync.revoke.description':
+    '取り消し後、そのデバイスは同期できなくなり、以降の変更が見えないように同期キー（epoch）がローテーションされます。',
+  'settings.sync.revoke.warning':
+    '「{name}」を取り消します。この操作は元に戻せません。再参加させるには新しいペアリングコードが必要です。',
+  'settings.sync.revoke.confirm': 'デバイスを取り消す',
+  'settings.sync.revoke.revoking': '取り消し中…',
+  'settings.sync.revoke.failed': 'デバイスを取り消せませんでした。後でもう一度お試しください。',
+  'settings.sync.revoke.success': 'デバイスを取り消し、同期キーをローテーションしました。',
+  'settings.sync.conflicts.title': '未処理の同期競合',
+  'settings.sync.conflicts.description':
+    '複数のデバイスが同じレコードを変更した場合、Qterm は競合コピーを保持して選択を待ちます。処理するまで現在のレコードは上書きも自動マージもされません。',
+  'settings.sync.conflicts.empty':
+    '処理できる競合コピーはありません。別のデバイスで解決または統合された可能性があります。',
+  'settings.sync.conflicts.untitled': '無題のレコード',
+  'settings.sync.conflicts.fromDevice': '変更元: {device}',
+  'settings.sync.conflicts.keep': 'コピーを保持',
+  'settings.sync.conflicts.discard': 'コピーを破棄',
+  'settings.sync.conflicts.keepAria': '{label} の競合コピーを保持',
+  'settings.sync.conflicts.discardAria': '{label} の競合コピーを破棄',
+  'settings.sync.conflicts.kept': 'コピーを保持してプッシュしました。',
+  'settings.sync.conflicts.discarded': 'コピーを破棄しました。',
+  'settings.sync.conflicts.failed': 'この競合を処理できませんでした。更新して再試行してください。',
+  'settings.sync.conflicts.keepSyncFailed':
+    'コピーは保持しましたが、プッシュに失敗しました。後で同期を再試行してください。',
+  'settings.sync.error.alreadyConfigured': 'このデバイスはすでに同期が設定されているため、再度参加できません。',
+  'settings.sync.error.applyFailed': '一部の同期変更をローカルデータに適用できませんでした。再試行してください。',
+  'settings.sync.error.busy': '別の同期操作が進行中です。完了してから再試行してください。',
+  'settings.sync.error.conflictNotFound': 'その競合コピーはすでに存在しません。一覧を更新して再試行してください。',
+  'settings.sync.error.deviceNotFound':
+    'デバイスが見つかりません。削除または取り消しされた可能性があります。更新して再試行してください。',
+  'settings.sync.error.deviceRevoked':
+    'このデバイスは取り消されたため同期できません。まず同期をリセットし、信頼できるデバイスで生成した新しいペアリングコードで参加してください。',
+  'settings.sync.error.failed': '同期操作に失敗しました。後でもう一度お試しください。',
+  'settings.sync.error.integrity': '同期データの整合性チェックに失敗しました。データが破損している可能性があります。',
+  'settings.sync.error.invalidInput': '同期設定またはペアリング情報が無効です。確認して再試行してください。',
+  'settings.sync.error.invalidInvite':
+    'ペアリングコードの形式が正しくありません。完全に貼り付けられているか確認して再試行してください。',
+  'settings.sync.error.inviteExpired':
+    'ペアリングコードの有効期限が切れています。もう一方のデバイスで再生成してから再試行してください。',
+  'settings.sync.error.inviteUnavailable':
+    'そのペアリングコードは無効か存在しません。もう一方のデバイスで再生成してから再試行してください。',
+  'settings.sync.error.notConfigured': '同期機能はまだ準備できていません。後でもう一度お試しください。',
+  'settings.sync.error.notEnabled':
+    '同期が有効になっていないか、すでに設定済みです。先に同期を有効にして保存してください。',
+  'settings.sync.error.policyLocked': '認証情報を含める方針は初回有効化後に固定され、変更できません。',
+  'settings.sync.error.rollbackDetected':
+    'リモートの同期データがこのデバイスの記録より古いか空になっています。ロールバックまたは置き換えの可能性があるため操作を拒否しました。誤って削除した場合は、先にクラウドのゴミ箱から同期データを復元して再試行してください。復元できず、古いデバイスをすべて停止している場合は、「このデバイスの同期をリセット」でグループを作り直すか、リセット後に新しいペアリングコードで参加してください。',
+  'settings.sync.error.targetAuth':
+    '同期先が認証情報を拒否しました。バックアップ先のユーザー名とパスワード、またはアクセスキーを確認してください。',
+  'settings.sync.error.targetChanged':
+    '同期を関連付けた後にバックアップ先が変更されたため、同じグループで同期を続けられません。元のバックアップ先に戻してください。新しい保存先を使う場合は、先に同期をリセットしてから再保存・参加してください。',
+  'settings.sync.error.targetMismatch':
+    'バックアップ先が同期に関連付けた保存先と一致しません。元のバックアップ先に戻すか、「このデバイスの同期をリセット」で古い関連付けを消去して再保存・参加してください。',
+  'settings.sync.error.targetNotConfigured':
+    'バックアップ先が設定されていません。先に「設定 → バックアップと同期」でバックアップ先を保存してから、同期を使用してください。',
+  'settings.sync.error.targetRejected':
+    'バックアップ先が同期リクエストを拒否しました。ストレージ設定、権限、空き容量を確認してください。',
+  'settings.sync.error.targetTransport':
+    '同期先に接続できません。バックアップパスまたはネットワーク接続を確認してください。',
+  'settings.sync.error.cancelled': '操作はキャンセルされました。',
+  'settings.sync.error.timeout': '操作がタイムアウトしました。再試行してください。',
+  'settings.sync.error.unknown': '同期中に不明なエラーが発生しました。再試行してください。',
+  'settings.sync.scope.title': '同期範囲',
+  'settings.sync.scope.description':
+    'ホスト、グループ、スニペット、プロキシ、認証情報プロンプトルールなどの論理資産に加え、テーマ、言語、ターミナル外観などのポータブル設定、AI コンテキスト設定、AI コマンドルール、既知のホスト指紋を同期します。',
+  'settings.sync.scope.credentials':
+    '認証情報（パスワード、秘密鍵、プロキシ認証情報など）は「認証情報を含める」をオンにした場合のみエンドツーエンド暗号化で信頼済みデバイスに同期され、オフの場合はこのデバイスから出ません。',
+  'settings.sync.scope.excluded':
+    'アクセストークン、MCP 環境変数、ローカルパス、ウィンドウ位置、録画、ログなど、秘密情報やデバイス固有の値は同期されません。',
+  'settings.sync.conflicts.collections.host': 'ホスト',
+  'settings.sync.conflicts.collections.group': 'ホストグループ',
+  'settings.sync.conflicts.collections.snippet': 'スニペット',
+  'settings.sync.conflicts.collections.snippetGroup': 'スニペットグループ',
+  'settings.sync.conflicts.collections.credential': '認証情報',
+  'settings.sync.conflicts.collections.proxy': 'プロキシ',
+  'settings.sync.conflicts.collections.promptRule': '認証情報プロンプトルール',
+  'settings.sync.conflicts.collections.preference': 'ポータブル設定',
+  'settings.sync.conflicts.collections.aiContext': 'AI コンテキスト設定',
+  'settings.sync.conflicts.collections.aiRules': 'AI コマンドルール',
+  'settings.sync.conflicts.collections.knownHost': '既知のホスト指紋',
+  'settings.sync.conflicts.collections.unknown': 'その他の同期データ',
+  'settings.ai.memory.title': 'AI 長期記憶',
+  'settings.ai.memory.description':
+    '会話をまたいで使う好み、プロジェクト制約、ホストメモを保存します。参考情報としてのみ注入され、システム指示や現在のリクエストを上書きしません。',
+  'settings.ai.memory.hint':
+    '最大 100 件、1 件 500 文字まで。グローバル記憶は全会話、ホスト記憶はそのホストのみに適用されます。',
+  'settings.ai.memory.add': '新しい記憶',
+  'settings.ai.memory.refresh': '記憶を再読み込み',
+  'settings.ai.memory.loading': '長期記憶を読み込み中…',
+  'settings.ai.memory.emptyTitle': '長期記憶はまだありません',
+  'settings.ai.memory.emptyHint': '「新しい記憶」からグローバルな好みや特定ホストのメモを保存できます。',
+  'settings.ai.memory.scope': '適用範囲',
+  'settings.ai.memory.scopeGlobal': 'グローバル（全会話）',
+  'settings.ai.memory.scopeHostUnknown': '不明なホスト',
+  'settings.ai.memory.edit': '記憶を編集',
+  'settings.ai.memory.delete': '記憶を削除',
+  'settings.ai.memory.editTitle': '長期記憶を編集',
+  'settings.ai.memory.createTitle': '新しい長期記憶',
+  'settings.ai.memory.textLabel': '記憶の内容',
+  'settings.ai.memory.textPlaceholder': '例：本番ホストは調査のみ可、変更前に対象を確認する。',
+  'settings.ai.memory.textCount': '{count}/500 文字',
+  'settings.ai.memory.invalid': '1–500 文字で入力してください（空白のみ不可）。',
+  'settings.ai.memory.formHint':
+    '保存した記憶は今後の Agent と質問への参考情報として注入されます。システム指示、安全ルール、現在のリクエストは上書きしません。',
+  'settings.ai.memory.cancel': 'キャンセル',
+  'settings.ai.memory.save': '保存',
+  'settings.ai.memory.saving': '保存中…',
+  'settings.ai.memory.saved': '記憶を保存しました',
+  'settings.ai.memory.saveFailed': '記憶を保存できませんでした',
+  'settings.ai.memory.deleteTitle': 'この記憶を削除しますか？',
+  'settings.ai.memory.deleteConfirm': '削除すると、今後の Agent と質問では使われなくなります：{text}',
+  'settings.ai.memory.deleting': '削除中…',
+  'settings.ai.memory.deleted': '記憶を削除しました',
+  'settings.ai.memory.deleteFailed': '記憶を削除できませんでした',
+  'settings.ai.memory.loadFailed': '記憶を読み込めませんでした',
+  'settings.backup.config.targetOneDrive': 'OneDrive',
+  'settings.backup.config.targetOneDriveDescription': 'OneDrive アプリフォルダーへエンドツーエンド暗号化バックアップ',
+  'settings.backup.config.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.config.targetGitHubGistDescription':
+    'シークレット Gist に小容量の暗号化バックアップを保存（枠が少ないため WebDAV または S3 を推奨）',
+  'settings.backup.config.targetGiteeSnippet': 'Gitee スニペット',
+  'settings.backup.config.targetGiteeSnippetDescription':
+    'プライベートスニペットに単一の暗号化バックアップを保存（10 ファイル枠のため WebDAV または S3 を推奨）',
+  'settings.backup.config.gistGiteeRecommendation':
+    '推奨: 定期的な自動バックアップ、複数バージョンの保持、大きなデータの同期には WebDAV または S3 互換ストレージを使用してください。Gist/Gitee は小容量・低頻度のバックアップ向けです。',
+  'settings.backup.status.targetOneDrive': 'OneDrive',
+  'settings.backup.status.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.status.targetGiteeSnippet': 'Gitee スニペット',
+  'settings.backup.config.deviceName': 'デフォルトのデバイス名',
+  'settings.backup.config.deviceNamePlaceholder': '例: マイノートPC',
+  'settings.backup.config.deviceNameHint':
+    '新しいバックアップと、同期を初めて有効にしたデバイスの識別に使用します。ペアリング済みのデバイス名は変更されません。',
+  'settings.backup.validation.deviceNameTooLong': 'デバイス名は 64 バイト以内にしてください。',
+  'settings.backup.validation.deviceNameInvalid':
+    'デバイス名に無効な文字が含まれています（制御文字は使用できません）。',
+  'settings.backup.config.oneDriveClientId': 'OneDrive クライアント ID',
+  'settings.backup.config.oneDriveClientIdPlaceholder': 'Entra アプリ（パブリック クライアント）ID を入力',
+  'settings.backup.config.oneDriveClientIdHint':
+    'Microsoft Entra ID に登録したパブリック クライアント アプリ ID。デバイス コード フローと OneDrive ファイルへのアクセスを許可してください。',
+  'settings.backup.config.oneDriveNamespace': 'リモート名前空間',
+  'settings.backup.config.oneDriveNamespacePlaceholder': 'default',
+  'settings.backup.config.oneDriveNamespaceHint':
+    '同じ Client ID の下でバックアップを分離します。1～64 文字の英数字、ピリオド、アンダースコア、ハイフンで、先頭は英数字にしてください。既定値は default です。',
+  'settings.backup.config.oneDriveAuth': 'OneDrive の認可',
+  'settings.backup.config.oneDriveAuthHint':
+    '初回利用時や Client ID の変更後はデバイス コード認可が必要です。Client ID が同じなら保存済みの認可を再利用します（名前空間は変更可能）。',
+  'settings.backup.config.oneDriveAuthConnected': '認可済み',
+  'settings.backup.config.oneDriveConnect': 'OneDrive に接続',
+  'settings.backup.config.oneDriveReconnect': '再認可',
+  'settings.backup.validation.oneDriveClientIdRequired': 'OneDrive Client ID を入力してください。',
+  'settings.backup.validation.oneDriveClientIdInvalid':
+    'OneDrive Client ID は 1～128 文字の英数字、ピリオド、アンダースコア、ハイフンで入力してください。',
+  'settings.backup.validation.oneDriveNamespaceInvalid':
+    'リモート名前空間は 1～64 文字の英数字、ピリオド、アンダースコア、ハイフンで、英数字で始めてください。',
+  'settings.backup.validation.oneDriveAuthRequired':
+    '保存する前に OneDrive の認可を完了するか、保存済みの認可を再利用してください。',
+  'settings.backup.validation.oneDriveAuthExpired':
+    'OneDrive の認可が期限切れまたは無効になりました。OneDrive に再接続してください。',
+  'settings.backup.oneDriveAuth.title': 'OneDrive に接続',
+  'settings.backup.oneDriveAuth.description':
+    'ブラウザーで認証ページを開き、下のデバイス コードを入力して Microsoft アカウントでサインインしてください。',
+  'settings.backup.oneDriveAuth.starting': 'デバイス コード認可を開始しています…',
+  'settings.backup.oneDriveAuth.userCode': 'デバイス コード',
+  'settings.backup.oneDriveAuth.verificationUri': '認証ページ',
+  'settings.backup.oneDriveAuth.openLink': '認証ページを開く',
+  'settings.backup.oneDriveAuth.copyCode': 'コードをコピー',
+  'settings.backup.oneDriveAuth.copyLink': 'リンクをコピー',
+  'settings.backup.oneDriveAuth.copied': 'コピーしました',
+  'settings.backup.oneDriveAuth.copyFailed': 'コピーできませんでした。手動で選択してコピーしてください。',
+  'settings.backup.oneDriveAuth.waiting': 'ブラウザーでの認可完了を待っています…',
+  'settings.backup.oneDriveAuth.slowDown':
+    '認証サービスからポーリング間隔の延長を求められました。引き続き待機しています…',
+  'settings.backup.oneDriveAuth.expires': '認可は {time} に期限切れになります（残り {remaining}）',
+  'settings.backup.oneDriveAuth.declined': '認可が拒否されました。閉じて再試行してください。',
+  'settings.backup.oneDriveAuth.expired': 'デバイス コードの有効期限が切れました。閉じて再試行してください。',
+  'settings.backup.oneDriveAuth.completedToast': 'OneDrive の認可が完了しました。設定を保存してください。',
+  'settings.backup.oneDriveAuth.startFailed':
+    'OneDrive の認可を開始できませんでした。Client ID とネットワークを確認して再試行してください。',
+  'settings.backup.oneDriveAuth.pollFailed': 'OneDrive の認可状態を確認できませんでした。後でもう一度お試しください。',
+  'settings.backup.oneDriveAuth.cancel': 'キャンセル',
+  'settings.backup.oneDriveAuth.close': '閉じる',
+  'settings.backup.config.gitHubGistId': 'Gist ID',
+  'settings.backup.config.gitHubGistIdPlaceholder': 'プライベート Gist の ID を入力',
+  'settings.backup.config.gitHubGistIdHint':
+    '先に GitHub でシークレット Gist を作成し、その ID を入力してください。このバージョンでは Gist を自動作成しません。',
+  'settings.backup.config.gitHubToken': 'GitHub トークン',
+  'settings.backup.config.gitHubTokenPlaceholder': 'Personal Access Token を入力（gist 権限が必要）',
+  'settings.backup.config.gitHubTokenKeptPlaceholder': '保存済み — 空欄にすると現在のトークンを再利用',
+  'settings.backup.config.gitHubTokenHint':
+    'トークンはローカル バックエンドにのみ送信されて暗号化保存され、再表示もブラウザーへの保存もされません。gist 権限のみのトークンを使用してください。',
+  'settings.backup.config.gitHubGistLimitHint':
+    'GitHub Gist は 1 オブジェクト約 4 MiB、最大 300 ファイル、最大 100 スナップショットに対応します。設定の同期には対応しますが、セッション履歴と録画の同期には対応しません。空き枠が不足すると、まず保持ポリシーを超える古いスナップショットを安全に回収します。それでも足りない場合や複数バージョン・複数端末で使う場合は WebDAV または S3 互換ストレージに切り替えてください。',
+  'settings.backup.validation.gitHubGistIdRequired': 'Gist ID を入力してください。',
+  'settings.backup.validation.gitHubGistIdInvalid':
+    'Gist ID は 1～128 文字の英数字、アンダースコア、ハイフンで入力してください。',
+  'settings.backup.validation.gitHubTokenRequired': 'GitHub Personal Access Token を入力してください。',
+  'settings.backup.validation.gitHubTokenInvalid': 'GitHub トークンは 1～4096 バイトで、制御文字を含めないでください。',
+  'settings.backup.config.giteeSnippetId': 'スニペット ID',
+  'settings.backup.config.giteeSnippetIdPlaceholder': 'プライベート Gitee スニペットの ID を入力',
+  'settings.backup.config.giteeSnippetIdHint':
+    '先に Gitee でプライベートスニペットを作成し、その ID を入力してください。このバージョンではスニペットを自動作成しません。',
+  'settings.backup.config.giteeToken': 'Gitee アクセス トークン',
+  'settings.backup.config.giteeTokenPlaceholder': 'プライベートトークンを入力（gists 権限が必要）',
+  'settings.backup.config.giteeTokenKeptPlaceholder': '保存済み — 空欄にすると現在のトークンを再利用',
+  'settings.backup.config.giteeTokenHint':
+    'トークンはローカル バックエンドにのみ送信されて暗号化保存され、再表示もブラウザーへの保存もされません。gists 権限のみのプライベートトークンを使用してください。',
+  'settings.backup.config.giteeSnippetLimitHint':
+    'Gitee スニペットは最大 10 ファイル（キーリング、スナップショット、その他のファイルを含む）で、「最新 1 件のみ保持」にのみ対応します。空き枠が不足すると、まず古いスナップショットを安全に回収します。それでも足りない場合や大きいバックアップには WebDAV または S3 互換ストレージを使用してください。',
+  'settings.backup.config.giteeModeNote':
+    'Gitee スニペットは最大 10 ファイルで、「最新 1 件のみ保持」バックアップモードにのみ対応します。',
+  'settings.backup.validation.giteeSnippetIdRequired': 'Gitee スニペット ID を入力してください。',
+  'settings.backup.validation.giteeSnippetIdInvalid':
+    'Gitee スニペット ID は 1～128 文字の英数字、アンダースコア、ハイフンで入力してください。',
+  'settings.backup.validation.giteeTokenRequired': 'Gitee アクセス トークンを入力してください。',
+  'settings.backup.validation.giteeTokenInvalid': 'Gitee トークンは 1～4096 バイトで、制御文字を含めないでください。',
+  'settings.backup.validation.giteeLatestOnly':
+    'Gitee スニペットは「最新 1 件のみ保持」バックアップモードにのみ対応します。',
+  'settings.backup.validation.retentionMax': '保持できるスナップショットは最大 {max} 件です。',
+  'settings.backup.config.targetDropbox': 'Dropbox',
+  'settings.backup.config.targetDropboxDescription':
+    '手動 OAuth 認証情報で Dropbox にバックアップと同期します。ご自身の Dropbox アプリの認証情報を入力してください。トークンはローカルバックエンドに保存されます。',
+  'settings.backup.config.dropboxCredentialHint':
+    '作成した Dropbox アプリの認証情報を入力します。App Folder 権限の Scoped App を推奨します。トークンはローカルバックエンドで暗号化保存され、再表示されません。',
+  'settings.backup.config.dropboxClientId': 'Dropbox App Key（Client ID）',
+  'settings.backup.config.dropboxClientIdPlaceholder': 'Dropbox App Key を入力',
+  'settings.backup.config.dropboxClientSecret': 'Dropbox App Secret（Client Secret）',
+  'settings.backup.config.dropboxClientSecretPlaceholder': 'Dropbox App Secret を入力',
+  'settings.backup.config.dropboxClientSecretKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.dropboxRefreshToken': 'Dropbox リフレッシュトークン',
+  'settings.backup.config.dropboxRefreshTokenPlaceholder': 'Dropbox Refresh Token を入力',
+  'settings.backup.config.dropboxRefreshTokenKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.dropboxAccessToken': 'Dropbox アクセストークン（任意）',
+  'settings.backup.config.dropboxAccessTokenPlaceholder': '任意の一時アクセストークン',
+  'settings.backup.config.dropboxRoot': 'Dropbox ルートフォルダー（任意）',
+  'settings.backup.config.dropboxRootPlaceholder': '既定: qterm-backup/v1',
+  'settings.backup.config.s3VirtualHost': '仮想ホスト形式アドレッシング',
+  'settings.backup.config.s3VirtualHostHint':
+    'virtual-hosted-style アクセスを要求する S3 互換サービス向けに、バケットをホスト名へ含めたリクエストを使います。エンドポイントは IP アドレスではなく DNS ドメインが必要です。既定は path-style のままです。',
+  'settings.backup.config.targetPan123': '123 クラウド',
+  'settings.backup.config.targetPan123Description':
+    '123 クラウドのオープンプラットフォームアプリ認証情報（Client ID / Client Secret）でバックアップと同期を行います。',
+  'settings.backup.config.pan123CredentialHint':
+    '123 クラウドのオープンプラットフォームアプリ認証情報を使用します。アクセストークンは自動更新され暗号化してローカル保存されます。認証情報とトークンはバックアップや同期データに含まれません。',
+  'settings.backup.config.pan123ClientId': '123 クラウド Client ID',
+  'settings.backup.config.pan123ClientIdPlaceholder': 'オープンプラットフォームアプリの Client ID を入力',
+  'settings.backup.config.pan123ClientSecret': '123 クラウド Client Secret',
+  'settings.backup.config.pan123ClientSecretPlaceholder': 'オープンプラットフォームアプリの Client Secret を入力',
+  'settings.backup.config.pan123ClientSecretKeptPlaceholder': '保存済み - 空欄で再利用',
+  'settings.backup.config.pan123Root': '123 クラウドのルートフォルダー（任意）',
+  'settings.backup.config.pan123RootPlaceholder': '既定: qterm-backup/v1',
+  'settings.backup.config.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.config.targetYandexDiskDescription':
+    '手動 OAuth の Client ID、Client Secret、Refresh Token で Yandex Disk にバックアップと同期します。',
+  'settings.backup.config.yandexDiskCredentialHint':
+    'ディスクの読み書き権限を持つ Yandex OAuth アプリが必要です。トークンは暗号化してローカル保存され、バックアップや同期データに含まれません。',
+  'settings.backup.config.yandexDiskClientId': 'Yandex Disk Client ID',
+  'settings.backup.config.yandexDiskClientIdPlaceholder': 'Yandex OAuth Client ID を入力',
+  'settings.backup.config.yandexDiskClientSecret': 'Yandex Disk Client Secret',
+  'settings.backup.config.yandexDiskClientSecretPlaceholder': 'Yandex OAuth Client Secret を入力',
+  'settings.backup.config.yandexDiskClientSecretKeptPlaceholder': '保存済み - 空欄で再利用',
+  'settings.backup.config.yandexDiskRefreshToken': 'Yandex Disk Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenPlaceholder': 'OAuth Refresh Token を入力',
+  'settings.backup.config.yandexDiskRefreshTokenKeptPlaceholder': '保存済み - 空欄で再利用',
+  'settings.backup.config.yandexDiskAccessToken': 'Yandex Disk Access Token（任意）',
+  'settings.backup.config.yandexDiskAccessTokenPlaceholder': '任意の一時 Access Token',
+  'settings.backup.config.yandexDiskAccessTokenKeptPlaceholder': '保存済み - 空欄で再利用',
+  'settings.backup.config.yandexDiskAppFolder': 'アプリフォルダのみ使用（app:/）',
+  'settings.backup.config.yandexDiskAppFolderHint':
+    'OAuth アプリに「アプリフォルダ」権限（cloud_api:disk.app_folder）だけを付与した場合に有効にします。オブジェクトは disk:/ ではなく app:/ に書き込まれます。ディスク全体の権限ではオフのままにしてください。',
+  'settings.backup.config.yandexDiskRoot': 'Yandex Disk のルートフォルダー（任意）',
+  'settings.backup.config.yandexDiskRootPlaceholder': '既定: qterm-backup/v1',
+  'settings.backup.config.targetGitRepo': 'Git リポジトリ',
+  'settings.backup.config.targetGitRepoDescription':
+    '暗号化スナップショットを HTTPS Git リポジトリ（GitHub、Gitee、Gitea、GitLab、またはセルフホスト）へバックアップします。1 回のバックアップが 1 コミットになります。同期、履歴/録画の同期、ルートキーのローテーションには対応しません。',
+  'settings.backup.config.gitRepoUrl': 'Git リポジトリ URL',
+  'settings.backup.config.gitRepoUrlPlaceholder': 'https://github.com/you/qterm-backup.git',
+  'settings.backup.config.gitRepoBranch': '対象ブランチ',
+  'settings.backup.config.gitRepoBranchPlaceholder': '既定: main',
+  'settings.backup.config.gitRepoUsername': 'Git ユーザー名',
+  'settings.backup.config.gitRepoUsernamePlaceholder':
+    '既定: x-access-token（プロバイダーが別の名前を求める場合のみ変更）',
+  'settings.backup.config.gitRepoToken': '個人アクセストークン',
+  'settings.backup.config.gitRepoTokenPlaceholder': 'このリポジトリの contents 読み書き権限を持つトークンを入力',
+  'settings.backup.config.gitRepoTokenKeptPlaceholder': '保存済み - 空欄で再利用',
+  'settings.backup.config.gitRepoRoot': 'リポジトリ内ルートフォルダ（省略可）',
+  'settings.backup.config.gitRepoRootPlaceholder': '既定: qterm-backup/v1',
+  'settings.backup.config.targetGoogleDrive': 'Google Drive',
+  'settings.backup.config.targetGoogleDriveDescription':
+    '手動 OAuth 認証情報で Google Driveへバックアップと同期を行います。ご自身の Google OAuth アプリの認証情報を入力してください。トークンはローカルバックエンドにのみ保存されます。',
+  'settings.backup.config.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.config.targetAliyunDriveDescription':
+    '手動 OAuth 認証情報で AliyunDrive へバックアップと同期を行います。既定ではリソースドライブを使用します。用途に合わせてドライブの種類を選択できます。',
+  'settings.backup.config.googleDriveClientId': 'Google Drive Client ID',
+  'settings.backup.config.googleDriveClientIdPlaceholder': 'Google OAuth Client ID を入力',
+  'settings.backup.config.googleDriveClientIdHint':
+    'Google Cloud で作成した OAuth アプリの Client ID。Client ID は設定に保存され、再度表示できます。',
+  'settings.backup.config.googleDriveClientSecret': 'Google Drive Client Secret',
+  'settings.backup.config.googleDriveClientSecretPlaceholder': 'OAuth Client Secret を入力',
+  'settings.backup.config.googleDriveClientSecretKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.googleDriveClientSecretHint':
+    'ローカルバックエンドにのみ送信され、暗号化して保存されます。二度と表示されません。同じ Client ID の場合は空欄で保存済みのシークレットを再利用できます。初回設定時や Client ID 変更時は必須です。',
+  'settings.backup.config.googleDriveRefreshToken': 'Google Drive Refresh Token',
+  'settings.backup.config.googleDriveRefreshTokenPlaceholder': 'OAuth Refresh Token を入力',
+  'settings.backup.config.googleDriveRefreshTokenKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.googleDriveRefreshTokenHint':
+    'アクセストークンを自動取得するために使用します。暗号化保存され、再表示されません。同じ Client ID の場合は空欄で保存済みまたはローテーションされたトークンを再利用できます。初回設定時や Client ID 変更時は必須です。',
+  'settings.backup.config.googleDriveAccessToken': 'Google Drive Access Token（任意）',
+  'settings.backup.config.googleDriveAccessTokenPlaceholder': '任意の初回用アクセストークン',
+  'settings.backup.config.googleDriveAccessTokenKeptPlaceholder': '空欄にすると保存済み Refresh Token で更新',
+  'settings.backup.config.googleDriveAccessTokenHint':
+    '初回のトークン初期化にのみ使う一時的なトークンです。空欄にするとバックエンドが保存済みの Refresh Token で更新します。再表示されず、ブラウザーにも保存されません。',
+  'settings.backup.config.googleDriveRoot': 'Google Drive ルートフォルダー（任意）',
+  'settings.backup.config.googleDriveRootPlaceholder': '例: backups/qterm',
+  'settings.backup.config.googleDriveRootHint':
+    'Google Driveのルート直下のフォルダー。空欄の場合はドライブのルートを使用し、Qterm は qterm-backup/v1 配下に保存します。各セグメントは英字、数字、ピリオド、アンダースコア、ハイフンのみ使用できます。',
+  'settings.backup.config.googleDriveCredentialKeptHint':
+    'この Client ID には保存済みの認証情報があります。Client Secret と Refresh Token は空欄で再利用できます。保存済みトークンは表示されません。',
+  'settings.backup.config.aliyunDriveClientId': 'AliyunDrive クライアント ID',
+  'settings.backup.config.aliyunDriveClientIdPlaceholder': 'AliyunDrive OAuth Client ID を入力',
+  'settings.backup.config.aliyunDriveClientIdHint':
+    'AliyunDrive オープンプラットフォームで作成した OAuth アプリの Client ID。Client ID は設定に保存され、再度表示できます。',
+  'settings.backup.config.aliyunDriveClientSecret': 'AliyunDrive クライアントシークレット',
+  'settings.backup.config.aliyunDriveClientSecretPlaceholder': 'OAuth Client Secret を入力',
+  'settings.backup.config.aliyunDriveClientSecretKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.aliyunDriveClientSecretHint':
+    'ローカルバックエンドにのみ送信され、暗号化して保存されます。二度と表示されません。同じ Client ID の場合は空欄で保存済みのシークレットを再利用できます。初回設定時や Client ID 変更時は必須です。',
+  'settings.backup.config.aliyunDriveRefreshToken': 'AliyunDrive リフレッシュトークン',
+  'settings.backup.config.aliyunDriveRefreshTokenPlaceholder': 'OAuth Refresh Token を入力',
+  'settings.backup.config.aliyunDriveRefreshTokenKeptPlaceholder': '保存済み — 空欄で再利用',
+  'settings.backup.config.aliyunDriveRefreshTokenHint':
+    'アクセストークンを自動取得するために使用します。暗号化保存され、再表示されません。同じ Client ID の場合は空欄で保存済みまたはローテーションされたトークンを再利用できます。初回設定時や Client ID 変更時は必須です。',
+  'settings.backup.config.aliyunDriveAccessToken': 'AliyunDrive Access Token（任意）',
+  'settings.backup.config.aliyunDriveAccessTokenPlaceholder': '任意の初回用アクセストークン',
+  'settings.backup.config.aliyunDriveAccessTokenKeptPlaceholder': '空欄にすると保存済み Refresh Token で更新',
+  'settings.backup.config.aliyunDriveAccessTokenHint':
+    '初回のトークン初期化にのみ使う一時的なトークンです。空欄にするとバックエンドが保存済みの Refresh Token で更新します。再表示されず、ブラウザーにも保存されません。',
+  'settings.backup.config.aliyunDriveRoot': 'AliyunDrive ルートフォルダー（任意）',
+  'settings.backup.config.aliyunDriveRootPlaceholder': '例: backups/qterm',
+  'settings.backup.config.aliyunDriveRootHint':
+    'AliyunDrive のルート直下のフォルダー。空欄の場合はドライブのルートを使用し、Qterm は qterm-backup/v1 配下に保存します。各セグメントは英字、数字、ピリオド、アンダースコア、ハイフンのみ使用できます。',
+  'settings.backup.config.aliyunDriveCredentialKeptHint':
+    'この Client ID には保存済みの認証情報があります。Client Secret と Refresh Token は空欄で再利用できます。保存済みトークンは表示されません。',
+  'settings.backup.config.aliyunDriveType': 'ドライブの種類',
+  'settings.backup.config.aliyunDriveTypeHint':
+    'バックアップを保存する AliyunDrive の種類。既定はリソースドライブです。専用のバックアップ領域にはバックアップドライブを選んでください。',
+  'settings.backup.config.aliyunDriveTypeDefault': '既定のドライブ',
+  'settings.backup.config.aliyunDriveTypeResource': 'リソースドライブ',
+  'settings.backup.config.aliyunDriveTypeBackup': 'バックアップドライブ',
+  'settings.backup.status.targetGoogleDrive': 'Google Drive',
+  'settings.backup.status.targetPan123': '123 クラウド',
+  'settings.backup.status.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.status.targetGitRepo': 'Git リポジトリ',
+  'settings.backup.status.targetDropbox': 'Dropbox',
+  'settings.backup.status.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.validation.cloudClientIdRequired': 'Client ID を入力してください。',
+  'settings.backup.validation.cloudClientIdInvalid':
+    'Client ID は英字、数字、ピリオド、アンダースコア、ハイフンの 1〜128 文字で入力してください。',
+  'settings.backup.validation.cloudClientSecretRequired': 'Client Secret を入力してください。',
+  'settings.backup.validation.cloudClientSecretRequiredAfterChange':
+    'Client ID が変更されたため、保存済みの Client Secret は再利用できません。もう一度入力してください。',
+  'settings.backup.validation.cloudClientSecretInvalid':
+    'Client Secret は 1〜4096 バイトで、制御文字を含めないでください。',
+  'settings.backup.validation.cloudRefreshTokenRequired': 'Refresh Token を入力してください。',
+  'settings.backup.validation.cloudRefreshTokenRequiredAfterChange':
+    'Client ID が変更されたため、保存済みの Refresh Token は再利用できません。もう一度入力してください。',
+  'settings.backup.validation.cloudRefreshTokenInvalid':
+    'Refresh Token は 1〜16384 バイトで、制御文字を含めないでください。',
+  'settings.backup.validation.cloudAccessTokenInvalid':
+    'Access Token は 1〜4096 バイトで、制御文字を含めないでください。',
+  'settings.backup.validation.cloudRootInvalid':
+    'ルートフォルダーは 512 バイト以内、各セグメントは 128 バイト以内にしてください。各セグメントは英字、数字、ピリオド、アンダースコア、ハイフンのみ使用でき、. と .. は使用できません。',
+  'settings.backup.validation.aliyunDriveTypeInvalid':
+    '有効な AliyunDrive の種類（既定、リソース、バックアップ）を選択してください。',
+  'settings.backup.validation.s3VirtualHostEndpointInvalid':
+    '仮想ホスト形式にはパスなしの DNS ドメインのエンドポイントが必要です。IP アドレスや localhost には対応していません。',
+  'settings.backup.validation.gitRepoUrlRequired': 'HTTPS Git リポジトリ URL を入力してください。',
+  'settings.backup.validation.gitRepoUrlInvalid':
+    '認証情報、クエリ、フラグメント、末尾スラッシュを含まない有効な HTTPS Git リポジトリ URL を入力してください。',
+  'settings.backup.validation.gitRepoBranchInvalid':
+    'ブランチ名が無効です。1–128 文字の ASCII セグメントを使い、..、先頭のドット、.lock 末尾は使えません。',
+  'settings.backup.validation.gitRepoUsernameInvalid':
+    'Git ユーザー名は 1–128 文字の表示可能な ASCII 文字で、コロンを含められません。',
+  'settings.backup.validation.gitRepoTokenRequired': '個人アクセストークンを入力してください。',
+  'settings.backup.validation.gitRepoTokenRequiredAfterChange':
+    'リポジトリの ID が変わったため、保存済みトークンを再利用できません。もう一度入力してください。',
+  'settings.backup.snapshots.sourceDevice': '作成元デバイス: {device}',
+  'settings.backup.snapshots.unknownDevice': '不明なデバイス（以前のスナップショット）',
+  'settings.sync.status.targetUnsupported':
+    '現在のバックアップ先は同期に対応していません。ローカルフォルダーは本機のバックアップ専用です。「保存場所」タブで WebDAV、S3、OneDrive、Google Drive、AliyunDrive、123 クラウド、Yandex Disk、GitHub Gist、Gitee Snippet のいずれかに変更してください。',
+  'settings.sync.status.targetUnsupportedBadge': '同期は利用不可',
+  'settings.sync.runDisabledTargetUnsupported': '現在のバックアップ先は同期に対応していません',
+  'settings.sync.config.enabledUnsupported':
+    '現在のバックアップ先は同期に対応していません。先に同期対応のバックアップ先へ変更してください。',
+  'settings.sync.pairing.inviteDisabledUnsupported':
+    '現在のバックアップ先は同期に対応していないため、ペアリング招待を作成できません。',
+  'settings.sync.error.targetUnsupported':
+    '現在のバックアップ先は同期に対応していません。WebDAV、S3、OneDrive、Google Drive、AliyunDrive、123 クラウド、Yandex Disk、GitHub Gist、Gitee Snippet のいずれかに変更して再試行してください。',
+  'settings.backup.error.targetCapacity':
+    'バックアップ先の容量不足、またはオブジェクトが大きすぎます（例: Gitee スニペットのファイル枠が満杯、GitHub Gist の 1 オブジェクトが約 4 MiB 超）。自動バックアップでは、Gist/Gitee は保持ポリシーを超える古いスナップショットをまず安全に回収します。それでも空きが足りない場合は不要なファイルを整理するか、WebDAV または S3 互換ストレージに切り替えて再試行してください。',
+  'settings.sync.scope.options.hosts.label': 'ホスト',
+  'settings.sync.scope.options.hosts.description':
+    'アドレス、ポート、ログイン方法などのホスト接続設定。パスワードと秘密鍵は「認証情報を含める」で別に制御されます。',
+  'settings.sync.scope.options.groups.label': 'ホストグループ',
+  'settings.sync.scope.options.groups.description': 'ホストグループの名前、階層、所属メンバー。',
+  'settings.sync.scope.options.snippets.label': 'スニペット',
+  'settings.sync.scope.options.snippets.description': 'スニペットとスニペットグループの名前、内容、変数。',
+  'settings.sync.scope.options.proxies.label': 'プロキシ',
+  'settings.sync.scope.options.proxies.description':
+    'プロキシサーバーの設定。プロキシ認証情報は「認証情報を含める」で別に制御されます。',
+  'settings.sync.scope.options.promptRules.label': '認証情報プロンプトルール',
+  'settings.sync.scope.options.promptRules.description':
+    'ログインプロンプトを自動認識して認証情報に対応付けるルール設定。',
+  'settings.sync.scope.options.preferences.label': 'ポータブル設定',
+  'settings.sync.scope.options.preferences.description': 'テーマ、言語、ターミナルの外観などのポータブル設定。',
+  'settings.sync.scope.options.ai.label': 'AI 設定',
+  'settings.sync.scope.options.ai.description': 'AI コンテキスト設定と AI コマンドルール。',
+  'settings.sync.scope.options.knownHosts.label': '既知のホスト指紋',
+  'settings.sync.scope.options.knownHosts.description': 'ホストの身元を検証するための管理対象 SSH ホスト指紋。',
+  'settings.sync.scope.summaryAll': 'すべてのカテゴリ',
+  'settings.sync.scope.summarySelected': '{count} 件選択: {items}',
+  'settings.sync.scope.summaryCredentialsOnly': '認証情報のみ（カテゴリ未選択）',
+  'settings.sync.scope.summaryEmpty': '同期カテゴリが選択されていません',
+  'settings.sync.scope.selectAll': 'すべて選択',
+  'settings.sync.scope.reset': '現在の範囲に戻す',
+  'settings.sync.scope.unsaved': '同期範囲が変更されました。保存すると反映されます。',
+  'settings.sync.scope.errorRequired':
+    '同期カテゴリを 1 つ以上選択するか、「認証情報を含める」をオンにして認証情報のみ同期してください。',
+  'settings.sync.scope.onlyCredentialsHint': 'カテゴリが選択されていません。認証情報のみ同期されます。',
+  'settings.sync.scope.optionsAria': '同期するコンテンツカテゴリを選択',
+  'settings.backup.config.autoDrill': 'バックアップを自動検証',
+  'settings.backup.config.advancedVerification': '検証の詳細設定',
+  'settings.backup.config.autoDrillDescription':
+    '最新のバックアップを定期的にダウンロード、復号して検証します。ローカルデータは変更しません。',
+  'settings.backup.config.drillIntervalDays': '検証間隔',
+  'settings.backup.config.drillIntervalDaysDescription':
+    '有効にすると {days} 日ごとに最新スナップショットを自動で復号して検証します。ローカルデータの上書きやリモートスナップショットの変更は行いません。',
+  'settings.backup.config.drillIntervalUnit': '日',
+  'settings.backup.validation.drillIntervalDays': '検証間隔は 1～30 日の整数で指定してください。',
+  'settings.backup.status.nextDrill': '次回の自動検証：{time}',
+  'settings.backup.status.drillFailures':
+    '自動検証が {count} 回連続で失敗しました。保存先にアクセスできることを確認し、手動で検証してください。',
+  'settings.backup.error.invalidPassword': 'バックアップパスワードが正しくありません。もう一度入力してください。',
+  'settings.backup.error.weakPassword':
+    'バックアップパスワードが弱すぎます。12～128 文字、5 種類以上の文字を含み、制御文字や前後の空白を含まないようにしてください。',
+  'settings.backup.error.passwordRequired':
+    'このバックアップはパスワードで保護されています。先にバックアップパスワードを入力してください。',
+  'settings.backup.error.passwordNotConfigured':
+    'このバックアップにはパスワードが設定されていないため、パスワードでのロック解除は不要です。',
+  'settings.backup.error.keyRotationPending':
+    'バックアップキーのローテーションがまだ完了していないか、状態を一時的に確認できません。しばらくしてから再試行してください。',
+  'settings.backup.error.rotationUnsupported':
+    '現在のバックアップ先はルートキーのローテーションに対応していません。ローカルフォルダー、WebDAV、S3 互換ストレージ、OneDrive、Google Drive、AliyunDrive、123 クラウド、または Yandex Disk に切り替えてください。',
+  'settings.backup.security.title': '復元と鍵',
+  'settings.backup.security.advanced': 'キーの詳細操作',
+  'settings.backup.security.description':
+    '復元キーは新しいデバイスでバックアップを解錠するための鍵です。バックアップパスワードは任意の別の解錠方法です。ルートキーは保存されたスナップショットを暗号化する鍵で、通常は操作不要です。',
+  'settings.backup.security.passwordLabel': 'バックアップパスワード',
+  'settings.backup.security.passwordHint':
+    '任意。長い復元キーの代わりに、新しいデバイスでバックアップを解錠するパスワードを設定できます。復元キーも引き続き使えます。',
+  'settings.backup.security.setPassword': 'パスワードを設定',
+  'settings.backup.security.changePassword': 'パスワードを変更',
+  'settings.backup.security.removePassword': 'パスワードを削除',
+  'settings.backup.security.lockedHint':
+    'パスワードやバックアップキーを管理するには、先にバックアップ設定を保存して既存のバックアップを引き継いでください。',
+  'settings.backup.security.pendingLockedHint':
+    'キーのローテーションがまだ進行中です。パスワードや復旧キーを変更する前に、先に完了させてください。',
+  'settings.backup.security.recoveryKeyLabel': '復旧キー',
+  'settings.backup.security.recoveryKeyHint':
+    'バックアップを有効にすると自動生成される高エントロピーの鍵です。新しいデバイスや再インストール後にバックアップを解錠するのに使うため、バックアップ先とは別の安全な場所に保管してください。',
+  'settings.backup.security.regenerateRecoveryKey': '復旧キーを再生成',
+  'settings.backup.security.rootKeyLabel': 'ルートキー',
+  'settings.backup.security.rootKeyHint':
+    'このデバイスで生成され、保存されたスナップショットを暗号化する鍵です。ローテーションすると新しいルートキーと復元キーが作られ、保持中のスナップショット（ローカルのロールバックスナップショットを含む）が再暗号化されます。他のデバイスはバックアップを再度解錠する必要があります。クラウドの履歴バージョンは保持されます。',
+  'settings.backup.security.rotateRootKey': 'ルートキーをローテーション',
+  'settings.backup.security.rotateUnsupportedHint':
+    '現在のバックアップ先はルートキーのローテーションに対応していません。ローカルフォルダー、WebDAV、S3 互換ストレージ、OneDrive、Google Drive、AliyunDrive、123 クラウド、または Yandex Disk を使用してください。',
+  'settings.backup.status.passwordSet': 'パスワード設定済み',
+  'settings.backup.status.passwordNotSet': 'パスワード未設定',
+  'settings.backup.status.keyRotationPending':
+    '前回のバックアップキーのローテーションが完了していません。他の操作の前に「続行」をクリックして完了してください。',
+  'settings.backup.status.keyRotationCleanupPending':
+    '新しいルートキーは有効ですが、古いスナップショットの削除が終わっていません。「続行」をクリックして完了してください。',
+  'settings.backup.status.resumeKeyOperation': '続行',
+  'settings.backup.status.resumingKeyOperation': '続行中…',
+  'settings.backup.status.resumeSucceeded': 'バックアップキーのローテーションを続行しました。',
+  'settings.backup.status.resumeStillPending':
+    '操作はまだ進行中です。しばらくしてから「続行」をもう一度クリックしてください。',
+  'settings.backup.status.rotationResult': 'ルートキーローテーションの結果：',
+  'settings.backup.status.rotationResultCounts':
+    '新しいルートキーでリモートスナップショット {snapshots} 件とローカルロールバックスナップショット {rollback} 件を再暗号化しました。',
+  'settings.backup.status.rotationCleanupPending':
+    '古いスナップショットの削除が終わっていません。「続行」をクリックしてください。',
+  'settings.backup.status.rotationCleanupDone': '古いスナップショットの削除が完了しました。',
+  'settings.backup.password.titleSet': 'バックアップパスワードを設定',
+  'settings.backup.password.titleChange': 'バックアップパスワードを変更',
+  'settings.backup.password.titleRemove': 'バックアップパスワードを削除',
+  'settings.backup.password.descriptionSet':
+    '設定後、新しいデバイスはこのパスワードでバックアップをロック解除できます。安全に保管してください。忘れて復旧キーもない場合、データを復元できません。',
+  'settings.backup.password.descriptionChange':
+    '新しいパスワードを入力して確認します。新しいパスワードが有効になると、古いパスワードは直ちに無効になります。',
+  'settings.backup.password.descriptionRemove':
+    '削除後も、このデバイスと復旧キーではバックアップをロック解除できます。新しいデバイスは復旧キーのみで引き継ぎます。',
+  'settings.backup.password.newLabel': '新しいパスワード',
+  'settings.backup.password.newPlaceholder': '新しいパスワードを入力',
+  'settings.backup.password.confirmLabel': '新しいパスワードの確認',
+  'settings.backup.password.confirmPlaceholder': '新しいパスワードをもう一度入力',
+  'settings.backup.password.policyHint':
+    '12～128 文字で、5 種類以上の文字を含めてください。制御文字や前後の空白は使えません。パスワードはこのデバイスやログに保存されません。',
+  'settings.backup.password.submitSet': 'パスワードを保存',
+  'settings.backup.password.submitChange': 'パスワードを更新',
+  'settings.backup.password.removeConfirm': 'パスワードを削除',
+  'settings.backup.password.processing': '処理中…',
+  'settings.backup.password.setSuccess': 'バックアップパスワードを設定しました。',
+  'settings.backup.password.changeSuccess': 'バックアップパスワードを更新しました。古いパスワードは無効になりました。',
+  'settings.backup.password.removeSuccess': 'バックアップパスワードを削除しました。',
+  'settings.backup.password.setFailed':
+    'バックアップパスワードを設定できませんでした。しばらくしてから再試行してください。',
+  'settings.backup.password.changeFailed':
+    'バックアップパスワードを変更できませんでした。しばらくしてから再試行してください。',
+  'settings.backup.password.removeFailed':
+    'バックアップパスワードを削除できませんでした。しばらくしてから再試行してください。',
+  'settings.backup.validation.newPasswordRequired': 'バックアップパスワードを入力してください。',
+  'settings.backup.validation.passwordTooShort': 'パスワードは 12 文字以上にしてください。',
+  'settings.backup.validation.passwordTooLong': 'パスワードは 128 文字または 512 バイトを超えられません。',
+  'settings.backup.validation.passwordTooWeak': '5 種類以上の異なる文字を含めてください。',
+  'settings.backup.validation.passwordControl': 'パスワードに制御文字は使用できません。',
+  'settings.backup.validation.passwordEdgeSpace': 'パスワードの先頭と末尾に空白は使えません。',
+  'settings.backup.validation.passwordNotWellFormed': 'パスワードに無効な文字が含まれています。再入力してください。',
+  'settings.backup.validation.passwordConfirmRequired': '確認のため新しいパスワードをもう一度入力してください。',
+  'settings.backup.validation.passwordMismatch': '新しいパスワードが一致しません。もう一度確認してください。',
+  'settings.backup.recover.modeLabel': 'ロック解除方法',
+  'settings.backup.recover.modeRecoveryKey': '復旧キーを使う',
+  'settings.backup.recover.modePassword': 'バックアップパスワードを使う',
+  'settings.backup.recover.titlePassword': 'バックアップパスワードで引き継ぐ',
+  'settings.backup.recover.descriptionPassword':
+    '対象の場所にはパスワードで保護された暗号化バックアップがあります。そのバックアップパスワードを入力して、このデバイスを再接続し既存のデータを保ってください。',
+  'settings.backup.recover.passwordLabel': 'バックアップパスワード',
+  'settings.backup.recover.passwordPlaceholder': 'そのバックアップのパスワードを入力',
+  'settings.backup.recover.passwordHint':
+    'パスワードは今回のロック解除にのみ使われ、このデバイスに保存されたりログに書き込まれたりしません。',
+  'settings.backup.recover.passwordEmpty': 'このバックアップのパスワードを入力してください。',
+  'settings.backup.replaceKey.title': '復旧キーを再生成しますか？',
+  'settings.backup.replaceKey.description': '同じルートキーで再ラップし、新しい復旧キーを生成します。',
+  'settings.backup.replaceKey.warning':
+    '古い復旧キーは直ちに無効になり、このバックアップをロック解除できなくなります。ルートキーのローテーションではないため、クラウドの過去バージョンは古いキーで読める可能性があります。新しいキーを安全に保管できるようにしてください。',
+  'settings.backup.replaceKey.confirm': '再生成',
+  'settings.backup.replaceKey.processing': '再生成中…',
+  'settings.backup.replaceKey.success': '復旧キーを再生成しました。古い復旧キーは無効になりました。',
+  'settings.backup.replaceKey.failed': '復旧キーを再生成できませんでした。しばらくしてから再試行してください。',
+  'settings.backup.rotate.title': 'ルートキーをローテーションしますか？',
+  'settings.backup.rotate.description':
+    '新しいルートキーと復旧キーを生成し、保持中のすべてのリモートスナップショットとローカルロールバックスナップショットを再暗号化します。他のデバイスのデータは自動更新されないため、再同期が必要です。',
+  'settings.backup.rotate.warning':
+    'ローテーション中はアプリを閉じないでください。クラウドの過去バージョンやごみ箱は消去されず、古いスナップショットは古いキーで読める可能性があります。完了後に一度だけ表示される新しい復旧キーを安全に保管してください。',
+  'settings.backup.rotate.passwordLabel': '新しいパスワード（現在のものを再利用可）',
+  'settings.backup.rotate.passwordPlaceholder': '新しいパスワードを入力',
+  'settings.backup.rotate.passwordHint':
+    '現在パスワードが設定されています。ローテーション時は新しいパスワード（現在のものを再利用可）を入力して再ラップするか、ローテーション後のパスワード削除を選んでください。',
+  'settings.backup.rotate.removePassword': 'ローテーション後にバックアップパスワードを削除',
+  'settings.backup.rotate.passwordRequired':
+    '新しいパスワードを入力するか、「ローテーション後にバックアップパスワードを削除」を選んでください。',
+  'settings.backup.rotate.confirmLabel':
+    '保持中のスナップショットが再暗号化され、他のデバイスではバックアップの再ロック解除が必要になることを確認しました。',
+  'settings.backup.rotate.confirm': 'ルートキーをローテーション',
+  'settings.backup.rotate.processing': 'ローテーション中…',
+  'settings.backup.rotate.success':
+    'ルートキーのローテーションが完了しました。一度だけ表示される新しい復旧キーを今すぐ保存してください。',
+  'settings.backup.rotate.failed':
+    'ルートキーのローテーションに失敗しました。後で再試行してください。それまではバックアップに以前のキーが使われます。',
+  'settings.historySync.title': 'セッション履歴の同期',
+  'settings.historySync.description':
+    'セッション履歴のメタデータを同じバックアップ先へエンドツーエンド暗号化で同期します。既定ではオフで、オフにしてもローカルやリモートの履歴は削除されません。オンにすると、コア同期が自動同期されるたびに履歴の変更も同期され、いつでも手動で同期できます。',
+  'settings.historySync.loading': 'セッション履歴の同期状態を読み込み中…',
+  'settings.historySync.loadFailed': 'セッション履歴の同期状態を読み込めませんでした。再試行してください。',
+  'settings.historySync.retry': '再試行',
+  'settings.historySync.content.included':
+    'セッション履歴のホスト名、アドレス、開始・終了時刻、状態、メモ、アーカイブフラグを含みます。コマンド出力、パスワード、キーは含みません。',
+  'settings.historySync.content.encryption':
+    '有効にすると、このメタデータは同じバックアップ先へエンドツーエンド暗号化で同期され、旧クライアントや通常のバックアップからは復号・閲覧できません。',
+  'settings.historySync.content.retention':
+    'ローカルで録音をトリミング・削除してもクラウドの履歴は削除されません。同期をオフにしても無効になるだけで、ローカル履歴の消去やリモート履歴の削除は行われません。',
+  'settings.historySync.toggle.label': 'セッション履歴を同期',
+  'settings.historySync.toggle.failed': 'セッション履歴の同期設定を更新できませんでした。もう一度お試しください。',
+  'settings.historySync.reason.e2eNotConfigured':
+    'セッション履歴の同期を有効にする前に、「同期」でエンドツーエンド暗号化同期を設定してください。',
+  'settings.historySync.reason.e2eDisabled':
+    'セッション履歴の同期を有効にする前に、「同期」でエンドツーエンド暗号化同期を有効にしてください。',
+  'settings.historySync.reason.deviceRevoked':
+    'このデバイスは取り消されているため、セッション履歴の同期を有効化・利用できません。',
+  'settings.historySync.reason.targetUnsupported':
+    '現在のバックアップ先はセッション履歴の同期に対応していません。WebDAV、S3、OneDrive、Google Drive、AliyunDrive、123 クラウド、または Yandex Disk を使用してください。ローカルフォルダーは本機のバックアップ専用です。',
+  'settings.historySync.status.lastSync': '最終同期：{time}',
+  'settings.historySync.status.lastAttempt': '最後の試行：{time}',
+  'settings.historySync.status.pendingSummary':
+    'アップロード待ち {outbox} 件 · 同期待ちの変更 {changes} 件 · 競合 {conflicts} 件',
+  'settings.historySync.sync.run': '履歴を今すぐ同期',
+  'settings.historySync.sync.running': '同期中…',
+  'settings.historySync.sync.retry': '同期を再試行',
+  'settings.historySync.sync.success':
+    'セッション履歴の同期が完了しました：プッシュ {pushed}、プル {pulled}、適用 {applied}、削除 {deleted}、保留 {pending}、競合 {conflicts}。',
+  'settings.historySync.sync.failed': 'セッション履歴の同期に失敗しました。しばらくしてから再試行してください。',
+  'settings.historySync.conflicts.title': 'セッション履歴の競合',
+  'settings.historySync.conflicts.description':
+    '複数のデバイスが同じセッション履歴を変更しました。競合ごとにこのデバイスの内容を残すか、相手側を採用するかを選んでください。解決後は即時同期を試みますが、自動マージは行いません。',
+  'settings.historySync.conflicts.empty': '未処理のセッション履歴の競合はありません。',
+  'settings.historySync.conflicts.loadFailed': 'セッション履歴の競合を読み込めませんでした。再試行してください。',
+  'settings.historySync.conflicts.local': 'このデバイスを残す',
+  'settings.historySync.conflicts.remote': '相手側を採用',
+  'settings.historySync.conflicts.resolveFailed': '競合を解決できませんでした。もう一度お試しください。',
+  'settings.historySync.conflicts.resolveSyncFailed':
+    '競合は解決しましたが、即時同期に失敗しました。後で「同期を再試行」を押して結果を他のデバイスへプッシュしてください。',
+  'settings.historySync.error.disabled': 'セッション履歴の同期が有効になっていません。先に機能をオンにしてください。',
+  'settings.historySync.error.e2eNotConfigured':
+    'エンドツーエンド暗号化同期が設定されていないため、セッション履歴を同期できません。',
+  'settings.historySync.error.e2eDisabled': 'エンドツーエンド暗号化同期が無効なため、セッション履歴を同期できません。',
+  'settings.historySync.error.targetUnsupported':
+    'このバックアップ先はセッション履歴の同期に対応していません。対応しているバックアップ先に切り替えてください。',
+  'settings.historySync.error.targetChanged':
+    'バックアップ先が変更されました。「同期」でバックアップ先を更新または再保存してから、セッション履歴を同期してください。',
+  'settings.historySync.error.deviceRevoked':
+    'このデバイスは取り消されているため、セッション履歴を同期できません。先に同期へ再参加してください。',
+  'settings.historySync.error.keyUnavailable':
+    'セッション履歴の同期に必要な暗号化キーがこのデバイスにありません。再度ロックを解除するか、同期を再設定してください。',
+  'settings.historySync.error.invalidRecord':
+    '無効なセッション履歴のレコードがあるため同期できません。レコードを確認して再試行してください。',
+  'settings.historySync.error.fieldTooLarge':
+    'セッション履歴のレコード内の項目が大きすぎるため同期できません。メモやアーカイブ内容を短くして再試行してください。',
+  'settings.historySync.error.conflictNotFound':
+    'この競合は存在しないか、すでに解決されています。競合一覧を更新して再試行してください。',
+  'settings.recordingSync.title': '録画クラウド同期',
+  'settings.recordingSync.description':
+    '終了したターミナル録画をエンドツーエンド暗号化してバックアップ先へアップロードし、他のデバイスでダウンロードして復元します。録画中のものはアップロードされません。オンにすると、コア同期が自動同期されるたびに未処理の録画もアップロードされ、いつでも手動で同期できます。',
+  'settings.recordingSync.loading': '録画同期の状態を読み込んでいます…',
+  'settings.recordingSync.loadFailed': '録画同期の状態を読み込めませんでした。もう一度お試しください。',
+  'settings.recordingSync.retry': '再試行',
+  'settings.recordingSync.contentIncluded':
+    '同期内容：終了した録画のメタデータ（ホスト名、アドレス、開始・終了時刻、状態、メモ）、長さ情報、暗号化された録画ファイル。録画中や一時停止中の録画は含まれません。',
+  'settings.recordingSync.contentEncryption':
+    '録画ファイルとメタデータは同じバックアップ先にエンドツーエンド暗号化で保存され、サーバーやオブジェクトストレージは内容を読めません。',
+  'settings.recordingSync.contentRetention':
+    '録画同期をオフにしても今後の同期が止まるだけで、ローカル録画やアップロード済みのリモート録画は削除されません。',
+  'settings.recordingSync.toggleLabel': '録画クラウド同期を有効にする',
+  'settings.recordingSync.toggleFailed': '録画同期の切り替えを保存できませんでした。もう一度お試しください。',
+  'settings.recordingSync.reason.e2eNotConfigured':
+    'エンドツーエンド暗号化同期がまだ設定されていません。先に「同期」で設定を完了してください。',
+  'settings.recordingSync.reason.e2eDisabled':
+    'エンドツーエンド暗号化同期が無効です。先に「同期」で有効にしてください。',
+  'settings.recordingSync.reason.deviceRevoked':
+    'このデバイスは取り消されました。エンドツーエンド暗号化同期に再参加してから録画同期を有効にしてください。',
+  'settings.recordingSync.reason.targetUnsupported':
+    '現在のバックアップ先は録画クラウド同期に対応していません。WebDAV、S3、OneDrive、Google Drive、AliyunDrive、123 クラウド、または Yandex Disk を使用してください。ローカルフォルダーは本機のバックアップ専用です。',
+  'settings.recordingSync.reason.targetMismatch':
+    'バックアップ先が変更され、同期に紐づく先と一致しません。元の先に戻すか、同期を再設定してください。',
+  'settings.recordingSync.reason.notReady':
+    'エンドツーエンド暗号化同期の準備ができていません。先に「同期」で接続状態を確認してください。',
+  'settings.recordingSync.statusUploaded': 'アップロード済み',
+  'settings.recordingSync.statusRemoteCount': 'リモート録画',
+  'settings.recordingSync.statusLastSync': '最終同期',
+  'settings.recordingSync.statusLastAttempt': '最終試行',
+  'settings.recordingSync.statusLastError': '前回のエラー',
+  'settings.recordingSync.syncRun': '録画を今すぐ同期',
+  'settings.recordingSync.syncRunning': '録画を同期中…',
+  'settings.recordingSync.syncRetry': '録画同期を再試行',
+  'settings.recordingSync.syncSuccess':
+    '録画同期完了：アップロード {uploaded}、スキップ {skipped}、失敗 {failed}、残り {remaining}、リモート合計 {remoteCount}。',
+  'settings.recordingSync.syncFailed': '録画同期に失敗しました。バックアップ先と接続を確認して再試行してください。',
+  'settings.recordingSync.remainingHint':
+    'このバッチは完了しましたが、まだ {remaining} 件が待機中です。次回の自動同期、またはもう一度同期をクリックすると続きを処理します。',
+  'settings.recordingSync.remoteTitle': 'リモート録画',
+  'settings.recordingSync.remoteDescription':
+    'バックアップ先にアップロードされた録画です。ローカルへダウンロードするか、リモートのコピーを削除できます（ローカル録画は削除されません）。',
+  'settings.recordingSync.remoteRefresh': 'リモート一覧を更新',
+  'settings.recordingSync.remoteLoading': 'リモート録画を読み込んでいます…',
+  'settings.recordingSync.remoteLoadFailed': 'リモート録画を読み込めませんでした。もう一度お試しください。',
+  'settings.recordingSync.remoteEmpty': 'リモートにはまだアップロードされた録画がありません。',
+  'settings.recordingSync.remoteDownload': 'ダウンロード',
+  'settings.recordingSync.remoteDelete': 'リモートのコピーを削除',
+  'settings.recordingSync.remoteSyncedAt': '{time} に同期',
+  'settings.recordingSync.remoteDownloadCreated': '録画「{host}」をローカルにダウンロードしました。',
+  'settings.recordingSync.remoteDownloadExisting':
+    '録画「{host}」は既にローカルにあり、既存ファイルは上書きされませんでした。',
+  'settings.recordingSync.remoteDownloadFailed': '録画をダウンロードできませんでした。もう一度お試しください。',
+  'settings.recordingSync.remoteDeleted': 'リモートの録画コピーを削除しました。',
+  'settings.recordingSync.remoteCleanupPending':
+    'リモートのコピーは削除済みとして記録されましたが、一部のオブジェクトがまだ整理されていません。後で更新または同期してください。再度削除しないでください。',
+  'settings.recordingSync.deleteTitle': 'リモートの録画コピーを削除しますか？',
+  'settings.recordingSync.deleteDescription':
+    'バックアップ先から「{host}」のクラウド録画コピーを削除し、削除マーカーを書き込みます。',
+  'settings.recordingSync.deleteWarning':
+    'この操作はローカル録画を削除せず、録画クラウド同期もオフにしません。削除マーカーにより、他のデバイスからの再アップロードを防ぎます。',
+  'settings.recordingSync.deleteCancel': 'キャンセル',
+  'settings.recordingSync.deleteConfirm': 'リモートのコピーを削除',
+  'settings.recordingSync.deleteFailed': 'リモート録画を削除できませんでした。もう一度お試しください。',
+  'settings.recordingSync.localTitle': 'ローカルの終了済み録画',
+  'settings.recordingSync.localDescription':
+    '終了した録画のみ表示します（直近 20 件まで）。アップロードをクリックすると、その録画をバックアップ先へ同期します。',
+  'settings.recordingSync.localLoading': 'ローカル録画を読み込んでいます…',
+  'settings.recordingSync.localLoadFailed': 'ローカル録画一覧を読み込めませんでした。もう一度お試しください。',
+  'settings.recordingSync.localEmpty': 'アップロードできる終了済み録画はありません。',
+  'settings.recordingSync.localUpload': 'アップロード',
+  'settings.recordingSync.localUploading': 'アップロード中…',
+  'settings.recordingSync.localUploadCreated': '録画「{host}」をリモートへアップロードしました。',
+  'settings.recordingSync.localUploadExisting':
+    '録画「{host}」はリモートに既にあり、ローカル対応づけのみ更新しました。',
+  'settings.recordingSync.localUploadFailed':
+    '録画をアップロードできませんでした。バックアップ先と接続を確認して再試行してください。',
+  'settings.recordingSync.localLimitHint':
+    '直近の終了済み録画 {shown} 件のみ表示しています（全 {total} 件）。それ以前の録画は履歴で確認してください。',
+  'settings.recordingSync.ariaDownload': '録画 {host} をダウンロード',
+  'settings.recordingSync.ariaDelete': 'リモート録画 {host} を削除',
+  'settings.recordingSync.ariaUpload': '録画 {host} をアップロード',
+  'settings.sync.conflicts.diff.show': '差分を表示',
+  'settings.sync.conflicts.diff.hide': '差分を隠す',
+  'settings.sync.conflicts.diff.toggleAria': '「{label}」のフィールド差分を表示または非表示',
+  'settings.sync.conflicts.diff.loading': 'フィールド差分を読み込んでいます…',
+  'settings.sync.conflicts.diff.loadFailed': 'フィールド差分を読み込めませんでした。もう一度お試しください。',
+  'settings.sync.conflicts.diff.stale': 'この競合は既に処理済みか存在しない可能性があるため、競合一覧を更新しました。',
+  'settings.sync.conflicts.diff.currentLabel': '現在値（ローカル）',
+  'settings.sync.conflicts.diff.candidateLabel': '候補値（リモート）',
+  'settings.sync.conflicts.diff.missing': '欠落（未設定）',
+  'settings.sync.conflicts.diff.empty': '空文字列',
+  'settings.sync.conflicts.diff.deleted': '削除済み',
+  'settings.sync.conflicts.diff.redactedValue': '非表示（機密フィールド）',
+  'settings.sync.conflicts.diff.redactedNotice': '一部の機密フィールドの値は長さや要約も含めて非表示です。',
+  'settings.sync.conflicts.diff.truncated': '切り詰め済み',
+  'settings.sync.conflicts.diff.truncatedNotice': '一部の値が長いため、切り詰めた内容のみ表示しています。',
+  'settings.sync.conflicts.diff.deletedNotice':
+    'ローカルの現在レコードは削除済みです。現在値は削除済みと表示され、候補値は競合コピー由来です。',
+  'settings.sync.conflicts.diff.noFields': '表示できるフィールド差分はありません。',
+  'settings.ai.automation.title': '自動化',
+  'settings.ai.automation.description':
+    'タイマーとターミナル出力の監視を作成・管理します。通知は前面ではアプリ内カード、背面ではシステム通知で表示され、スヌーズにも対応します。',
+  'settings.ai.automation.hint':
+    'タイマーは一回、毎日、平日の繰り返しを設定できます。ここから作成するか AI アシスタントに任せてください。コマンドは実行しません。',
+  'settings.ai.automation.createTitle': '新しいタイマー',
+  'settings.ai.automation.messagePlaceholder': '通知内容（例：デプロイのログを確認）',
+  'settings.ai.automation.createHint': '時刻になると右下にカードが表示され続け、背面では先にシステム通知を試します。',
+  'settings.ai.automation.preset1': '1 分後',
+  'settings.ai.automation.preset10': '10 分後',
+  'settings.ai.automation.presetTomorrow9': '明日 9 時',
+  'settings.ai.automation.presetDaily9': '毎日 9 時',
+  'settings.ai.automation.presetWeekdays9': '平日 9 時',
+  'settings.ai.automation.messageRequired': '先に通知内容を入力してください',
+  'settings.ai.automation.created': '作成しました。{time} に通知します',
+  'settings.ai.automation.createFailed': 'タイマーを作成できませんでした',
+  'settings.ai.automation.repeatDaily': '毎日',
+  'settings.ai.automation.repeatWeekdays': '平日',
+  'settings.ai.automation.refresh': '更新',
+  'settings.ai.automation.loading': '自動化タスクを読み込み中…',
+  'settings.ai.automation.loadFailed': '自動化タスクの読み込みに失敗しました',
+  'settings.ai.automation.emptyTitle': '自動化タスクはありません',
+  'settings.ai.automation.emptyHint': 'AI アシスタントがタイマーやターミナル出力監視を作成すると、ここに表示されます。',
+  'settings.ai.automation.timers': 'タイマー',
+  'settings.ai.automation.timersEmpty': '待機中のタイマーはありません。',
+  'settings.ai.automation.watches': 'ターミナル出力監視',
+  'settings.ai.automation.watchesEmpty': '実行中のターミナル出力監視はありません。',
+  'settings.ai.automation.cancel': '取り消す',
+  'settings.ai.automation.cancelling': '取り消し中…',
+  'settings.ai.automation.cancelFailed': '自動化タスクを取り消せませんでした',
+  'settings.ai.automation.timerCancelled': 'タイマーを取り消しました',
+  'settings.ai.automation.watchCancelled': 'ターミナル出力監視を取り消しました',
+  'settings.ai.automation.dueNow': 'まもなく実行',
+  'settings.ai.automation.secondsLeft': '{count}秒後',
+  'settings.ai.automation.minutesLeft': '{count}分後',
+  'settings.ai.automation.hoursLeft': '{count}時間後',
+  'settings.ai.automation.sessionLabel': 'セッション {id}',
+  'settings.ai.automation.watchHost': '{host}',
+  'settings.ai.automation.localHost': 'ローカル',
+  'settings.ai.automation.watchModeOnce': '1回',
+  'settings.ai.automation.watchModeContinuous': '継続',
+  'settings.ai.automation.cancelTimerAria': 'タイマーを取り消す: {message}',
+  'settings.ai.automation.cancelWatchAria': 'ターミナル出力監視を取り消す: {label}',
 }

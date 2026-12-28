@@ -37,6 +37,11 @@ import { PROJECT_ISSUES_URL, docsUrlForLocale } from '../../services/projectLink
 import { dataDirectory, dataDirectoryAvailable, describeDataDirectoryError } from '../../services/dataDirectory'
 import type { DataDirectoryInfo } from '../../../bindings/changeme/internal/app/models'
 import { updatesAvailable } from '../../services/updates'
+import {
+  loadNotificationPermission,
+  requestNotificationPermission,
+  type NotificationPermission,
+} from '../../services/aiNotifications'
 import AiMessageText from '../ai/AiMessageText.vue'
 import AssetTransferPanel from './AssetTransferPanel.vue'
 
@@ -56,6 +61,19 @@ const environment = ref({ runtime: t('about.environment.browser'), os: browserOS
 
 const dataDirectoryInfo = ref<DataDirectoryInfo | null>(null)
 const dataDirectoryBusy = ref(false)
+const notificationPermission = ref<NotificationPermission | null>(null)
+const notificationPermissionBusy = ref(false)
+const notificationPermissionStatusKey = computed(() => {
+  const permission = notificationPermission.value
+  if (!permission) return 'about.notificationPermission.description'
+  if (!permission.available) return 'about.notificationPermission.unavailable'
+  return permission.authorized ? 'about.notificationPermission.authorized' : 'about.notificationPermission.unauthorized'
+})
+const notificationPermissionActionLabel = computed(() =>
+  notificationPermission.value?.available && !notificationPermission.value.authorized
+    ? t('about.notificationPermission.request')
+    : t('about.notificationPermission.check'),
+)
 
 const dataDirectoryDescriptionKey = computed(() => {
   switch (dataDirectoryInfo.value?.kind) {
@@ -198,6 +216,39 @@ onMounted(() => {
 onMounted(() => {
   void refreshDataDirectory()
 })
+
+onMounted(() => {
+  void refreshNotificationPermission()
+})
+
+async function refreshNotificationPermission(): Promise<void> {
+  try {
+    notificationPermission.value = await loadNotificationPermission()
+  } catch {
+    notificationPermission.value = { available: false, authorized: false }
+  }
+}
+
+async function checkNotificationPermission(): Promise<void> {
+  if (notificationPermissionBusy.value) return
+  notificationPermissionBusy.value = true
+  try {
+    const current = await loadNotificationPermission()
+    const next = current.available && !current.authorized ? await requestNotificationPermission() : current
+    notificationPermission.value = next
+    if (next.available && next.authorized) {
+      toast.success(t('about.notificationPermission.enabledToast'))
+    } else if (next.available) {
+      toast.warning(t('about.notificationPermission.deniedToast'), { duration: 10_000 })
+    } else {
+      toast.warning(t('about.notificationPermission.unavailable'), { duration: 10_000 })
+    }
+  } catch {
+    toast.error(t('about.notificationPermission.checkFailed'))
+  } finally {
+    notificationPermissionBusy.value = false
+  }
+}
 
 async function refreshDataDirectory(): Promise<void> {
   if (!dataDirectoryAvailable()) return
@@ -399,6 +450,35 @@ async function downloadLog(): Promise<void> {
         <QtermButton v-if="canInstall" type="button" data-update-install @click="installNow">
           <RotateCcw :size="14" aria-hidden="true" />
           {{ installing ? t('about.update.installing') : t('about.update.install') }}
+        </QtermButton>
+      </div>
+    </section>
+
+    <section
+      class="settings-card p-4 border border-solid border-qt-border rounded-xl [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+      :aria-label="t('about.notificationPermission.title')"
+      data-about-notification-permission
+      :data-authorized="notificationPermission?.authorized ? 'true' : 'false'"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <strong class="text-sm">{{ t('about.notificationPermission.title') }}</strong>
+          <small class="text-xs text-qt-muted" data-about-notification-status>
+            {{ t(notificationPermissionStatusKey) }}
+          </small>
+        </span>
+        <QtermButton
+          variant="outline"
+          type="button"
+          class="shrink-0 text-xs"
+          :disabled="notificationPermissionBusy"
+          data-about-notification-check
+          @click="checkNotificationPermission"
+        >
+          <RefreshCw :size="14" :class="{ 'animate-spin': notificationPermissionBusy }" aria-hidden="true" />
+          {{
+            notificationPermissionBusy ? t('about.notificationPermission.checking') : notificationPermissionActionLabel
+          }}
         </QtermButton>
       </div>
     </section>

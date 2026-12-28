@@ -61,6 +61,8 @@ import {
   type AIMessage,
   type AIUsage,
 } from '../../services/ai'
+import { resolvedUsageTotal } from '../../services/aiUsage'
+import { notifyAgentApproval } from '../../services/aiNotifications'
 import {
   destructiveCommandReason,
   isClearlyReadOnlyCommand,
@@ -71,12 +73,22 @@ import {
   type AIExecutionChannel,
 } from '../../services/aiApproval'
 import { applyCustomPrompt, loadAIContextSettings } from '../../services/aiContext'
+import { loadAIMemoryPrompt } from '../../services/aiMemory'
+import { hasWailsRuntime, whenWailsRuntime } from '../../services/runtime'
 import {
   combineAIContextPrompt,
   loadAIPromptLibrary,
   toSlashSkillItems,
   type AIPromptSkill,
 } from '../../services/aiPromptLibrary'
+import {
+  expandMentions,
+  formatSnippetMention,
+  formatSkillMention,
+  formatTemplateMention,
+  splitSkillMentions,
+  type SkillMentionSegment,
+} from '../../services/aiSkillMentions'
 import { translateErrorKey } from '../../services/errors'
 import { recordAudit } from '../../services/aiAudit'
 import { clearAILaunch, useAILaunch } from '../../services/aiAgentLaunch'
@@ -193,6 +205,8 @@ interface ChatMessage extends AIMessage {
   legacy?: boolean
   reasoning?: string
   output?: string
+
+  mentionText?: string
   executions?: StoredMessage['executions']
   usage?: AIUsage
 
@@ -254,6 +268,8 @@ function removePendingImage(index: number): void {
 interface QueuedMessage {
   id: string
   text: string
+
+  mentionText?: string
 
   images?: string[]
 }
@@ -482,6 +498,7 @@ const agentTurn = useAiAgentTurn({
     if (identityKeyForAgent(identity) !== identityKeyForAgent(currentConversationIdentity())) return
     const target = agentRunMessage(run)
     if (!target) return
+    const wasWaitingApproval = target.agentRun?.state === RunState.RunWaitingApproval
     messages.value = messages.value.map((message) =>
       message.id === target.id
         ? {
@@ -500,9 +517,35 @@ const agentTurn = useAiAgentTurn({
           }
         : message,
     )
+    notifyTimerPermissionWarnings(run)
     persistUnifiedConversation()
+    if (!wasWaitingApproval && run.state === RunState.RunWaitingApproval) notifyApprovalIfAway()
   },
 })
+
+function notifyApprovalIfAway(): void {
+  if (typeof document === 'undefined') return
+  if (document.visibilityState === 'visible' && document.hasFocus()) return
+  void notifyAgentApproval(
+    t('shell.aiChat.agent.approvalNotificationTitle'),
+    t('shell.aiChat.agent.approvalNotificationBody'),
+  ).catch(() => undefined)
+}
+
+const warnedTimerPermissionSteps = new Set<string>()
+
+function notifyTimerPermissionWarnings(run: AgentRun): void {
+  for (const step of run.steps ?? []) {
+    if (step.kind !== StepKind.StepKindScheduleTimer) continue
+    if (!step.observation?.includes('"notification_warning"')) continue
+    if (warnedTimerPermissionSteps.has(step.id)) continue
+    warnedTimerPermissionSteps.add(step.id)
+    toast.warning(t('shell.aiChat.tool.timerNotificationWarning'), {
+      id: `timer-notification-warning-${step.id}`,
+      duration: 10_000,
+    })
+  }
+}
 
 function isRunLive(run: AgentRun): boolean {
   return run.state === RunState.RunRunning || run.state === RunState.RunWaitingApproval
@@ -555,6 +598,16 @@ function displayText(message: ChatMessage): string {
   if (message.role !== 'assistant' || message.agentRun) return message.content
   const base = structuredReply(message)?.text ?? message.content
   return extractThinkContent(base).visible
+}
+
+function messageMentionSegments(message: ChatMessage): SkillMentionSegment[] {
+  return splitSkillMentions(message.mentionText ?? message.content)
+}
+
+function mentionSegmentLabel(segment: SkillMentionSegment): string {
+  if (segment.type === 'text') return segment.text
+  if (segment.type === 'skill') return `@${segment.name}`
+  return `@${segment.label || segment.id}`
 }
 
 function insertStructuredCommand(command: string): void {
@@ -760,7 +813,13 @@ const latestRequestContext = computed<{ breakdown: AIContextBreakdown; mode: 'as
 })
 
 const sessionUsage = computed<AIUsage | null>(() => {
-  const values = messages.value.map((message) => message.usage).filter((value): value is AIUsage => Boolean(value))
+  const providerTypes = new Map(readProviders().map((item) => [item.id, item.type]))
+  const values: AIUsage[] = []
+  for (const message of messages.value) {
+    if (!message.usage) continue
+    const totalTokens = resolvedUsageTotal(message.usage, providerTypes.get(message.providerId ?? ''))
+    values.push(totalTokens === undefined ? message.usage : { ...message.usage, totalTokens })
+  }
   if (!values.length) return null
   return values.reduce<AIUsage>(
     (total, value) => ({
@@ -981,17 +1040,55 @@ function continueSource(id: string): void {
   contextSourcesError.value = ''
 }
 
-const slashDismissed = ref(false)
+interface SlashSegment {
+  query: string
+  start: number
+  end: number
+}
+
+function isSlashBoundary(beforeSlash: string): boolean {
+  if (!beforeSlash) return true
+  const last = beforeSlash.slice(-1)
+  if (/\s/u.test(last)) return true
+  if ('。！？；，、：…）】」』”’》!?;,)'.includes(last)) return true
+  if (last === '.') return /[\p{L}\p{N}]/u.test(beforeSlash.slice(-2, -1))
+  if (last === '`') return beforeSlash.endsWith('```')
+  if (last === '}') {
+    const segments = splitSkillMentions(beforeSlash)
+
+    return segments[segments.length - 1]?.type !== 'text'
+  }
+  return false
+}
+
+function slashDismissKey(segment: SlashSegment): string {
+  return `${segment.start}:${segment.end}:${segment.query}`
+}
+
+const slashDismissedKey = ref<string | null>(null)
+const slashCaretOffset = ref<number | null>(null)
 const slashActiveIndex = ref(0)
 const slashSnippets = ref<Snippet[]>([])
 const slashSkills = ref<AIPromptSkill[]>([])
 const composerAreaRef = ref<HTMLElement | null>(null)
+const composerRef = ref<InstanceType<typeof AiComposer> | null>(null)
 
-const slashQuery = computed<string | null>(() => {
-  if (!draft.value.startsWith('/')) return null
+const slashSegment = computed<SlashSegment | null>(() => {
   if (viewingLegacyHistory.value || !connectionAvailable.value) return null
-  return draft.value.slice(1)
+  const end = slashCaretOffset.value
+  if (end === null || !Number.isInteger(end) || end < 0 || end > draft.value.length) return null
+
+  const before = draft.value.slice(0, end)
+  const lineStart = before.lastIndexOf('\n') + 1
+  const start = before.lastIndexOf('/')
+  if (start < lineStart) return null
+  if (!isSlashBoundary(before.slice(0, start))) return null
+  const query = before.slice(start + 1)
+  if (query.includes('/') || query.includes('\n')) return null
+  return { query, start, end }
 })
+
+const slashQuery = computed<string | null>(() => slashSegment.value?.query ?? null)
 
 const slashTemplateItems = computed<SlashMenuItem[]>(() => {
   const ids = ['explainError', 'resource', 'logs', 'ports'] as const
@@ -1004,21 +1101,24 @@ const slashTemplateItems = computed<SlashMenuItem[]>(() => {
   }))
 })
 
+function snippetPrompt(snippet: Snippet): string {
+  const command = snippet.content.trim()
+  return props.chatMode === 'agent'
+    ? t('shell.aiChat.slash.snippetAgent', { command })
+    : t('shell.aiChat.slash.snippetAsk', { command })
+}
+
 const slashSnippetItems = computed<SlashMenuItem[]>(() =>
   slashSnippets.value
     .filter((snippet) => snippet.content.trim())
     .map((snippet) => {
       const command = snippet.content.trim()
-      const prompt =
-        props.chatMode === 'agent'
-          ? t('shell.aiChat.slash.snippetAgent', { command })
-          : t('shell.aiChat.slash.snippetAsk', { command })
       return {
         id: `snippet-${snippet.id}`,
         kind: 'snippet' as const,
         label: snippet.name || command,
         description: command,
-        content: prompt,
+        content: snippetPrompt(snippet),
       }
     }),
 )
@@ -1036,29 +1136,62 @@ const slashMatches = computed<SlashMenuItem[]>(() => {
   })
 })
 
-const slashMenuOpen = computed(
-  () => slashQuery.value !== null && !slashDismissed.value && slashMatches.value.length > 0,
-)
+const slashMenuOpen = computed(() => {
+  const segment = slashSegment.value
+  return segment !== null && slashDismissedKey.value !== slashDismissKey(segment) && slashMatches.value.length > 0
+})
+
+let slashSnippetLibraryReady = false
+let slashLibraryPromise: Promise<void> | null = null
 
 async function loadSlashSnippets(): Promise<void> {
-  const [snippets, library] = await Promise.all([
-    createSnippetGateway()
-      .list()
-      .catch(() => null),
-    loadAIPromptLibrary(),
-  ])
-  if (snippets) slashSnippets.value = snippets
-  slashSkills.value = library.skills
+  if (slashLibraryPromise) return slashLibraryPromise
+  slashLibraryPromise = (async () => {
+    const [snippets, library] = await Promise.all([
+      createSnippetGateway()
+        .list()
+        .catch(() => null),
+      loadAIPromptLibrary(),
+    ])
+    if (snippets) {
+      slashSnippets.value = snippets
+      slashSnippetLibraryReady = true
+    }
+    slashSkills.value = library.skills
+  })()
+  try {
+    await slashLibraryPromise
+  } finally {
+    slashLibraryPromise = null
+  }
+}
+
+function draftNeedsSnippetLibrary(value: string): boolean {
+  return !slashSnippetLibraryReady && value.includes('{{snippet:')
+}
+
+function expandDraftMentions(value: string): string {
+  if (!value) return value
+  const templates = new Map(slashTemplateItems.value.map((item) => [item.id.replace(/^template-/, ''), item.content]))
+  const snippets = new Map(
+    slashSnippets.value
+      .filter((snippet) => snippet.content.trim())
+      .map((snippet) => [snippet.id, snippetPrompt(snippet)]),
+  )
+  return expandMentions(value, { skills: slashSkills.value, templates, snippets })
 }
 
 watch(draft, () => {
-  slashDismissed.value = false
-
   if (draft.value.trim()) refreshAutoTerminalSource()
+})
+
+watch(slashSegment, (segment) => {
+  if (!segment) slashDismissedKey.value = null
 })
 
 let slashSnippetsLoaded = false
 watch(slashQuery, (query) => {
+  slashActiveIndex.value = 0
   if (query === null) {
     slashSnippetsLoaded = false
     return
@@ -1082,16 +1215,67 @@ function onSlashHover(index: number): void {
 }
 
 function closeSlashMenu(): void {
-  slashDismissed.value = true
+  const segment = slashSegment.value
+  slashDismissedKey.value = segment ? slashDismissKey(segment) : null
+}
+
+function onComposerCaret(offset: number | null): void {
+  slashCaretOffset.value = offset
+}
+
+function dismissSlashAfterChange(): void {
+  const segment = slashSegment.value
+  slashDismissedKey.value = segment ? slashDismissKey(segment) : null
 }
 
 function chooseSlashItem(item: SlashMenuItem): void {
-  draft.value = item.content
-  slashDismissed.value = true
+  const segment = slashSegment.value
+
+  if (!segment) return
+  let content = item.content
+  if (item.kind === 'skill') {
+    const index = Number(item.id.replace(/^skill-/, ''))
+    const skill = slashSkills.value[index]
+    if (skill) content = formatSkillMention(skill.name)
+  } else if (item.kind === 'template') {
+    content = formatTemplateMention(item.id.replace(/^template-/, ''), item.label)
+  } else if (item.kind === 'snippet') {
+    content = formatSnippetMention(item.id.replace(/^snippet-/, ''), item.label)
+  }
+  const insertionEnd = segment.start + content.length
+  draft.value = `${draft.value.slice(0, segment.start)}${content}${draft.value.slice(segment.end)}`
+  slashCaretOffset.value = insertionEnd
+
+  dismissSlashAfterChange()
   void nextTick(() => {
-    composerAreaRef.value?.querySelector('textarea')?.focus()
+    composerRef.value?.focusRichOffset(insertionEnd)
   })
 }
+
+function applyAttachSkill(skill: AIPromptSkill): void {
+  composerRef.value?.insertSkillMention(skill)
+  dismissSlashAfterChange()
+  void nextTick(() => {
+    composerRef.value?.focusInput()
+    dismissSlashAfterChange()
+  })
+}
+
+async function loadAttachSkills(): Promise<void> {
+  const library = await loadAIPromptLibrary()
+  slashSkills.value = library.skills
+
+  if (!library.skills.length && !hasWailsRuntime()) {
+    stopSkillsRuntimeWait?.()
+    stopSkillsRuntimeWait = whenWailsRuntime(() => {
+      stopSkillsRuntimeWait = undefined
+      void loadAttachSkills()
+      if (slashSnippetsLoaded) void loadSlashSnippets()
+    })
+  }
+}
+
+let stopSkillsRuntimeWait: (() => void) | undefined
 
 function onSlashKeydown(event: KeyboardEvent): void {
   if (!slashMenuOpen.value) return
@@ -1119,7 +1303,7 @@ function onSlashKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()
-    slashDismissed.value = true
+    closeSlashMenu()
   }
 }
 function openContextDetails(): void {
@@ -1609,6 +1793,7 @@ function applyAgentDraft(payload: { runId?: string; draft?: string; reasoning?: 
 
 onMounted(() => {
   void nextTick(bindScrollViewport)
+  void loadAttachSkills()
   try {
     stopAgentDraftEvents = Events.On(AGENT_DRAFT_EVENT, (event: { data?: unknown }) => {
       if (event?.data) applyAgentDraft(event.data as { runId?: string; draft?: string; reasoning?: string })
@@ -1637,6 +1822,8 @@ watch(
 onBeforeUnmount(() => {
   stopAgentDraftEvents?.()
   stopAgentDraftEvents = undefined
+  stopSkillsRuntimeWait?.()
+  stopSkillsRuntimeWait = undefined
   window.removeEventListener(AGENT_SETTINGS_CHANGED_EVENT, reloadDisplayLevel)
   disposed = true
   clearContextSources()
@@ -1678,6 +1865,7 @@ function storedMessages(): StoredMessage[] {
     .map((message) => ({
       role: message.role,
       content: message.content,
+      ...(message.mentionText ? { mentionText: message.mentionText } : {}),
       ...(message.reasoning ? { reasoning: message.reasoning } : {}),
       ...(message.output ? { output: message.output } : {}),
       ...(message.executions?.length ? { executions: message.executions } : {}),
@@ -2244,7 +2432,7 @@ function beginEditMessage(index: number): void {
   const message = messages.value[index]
   if (!message || message.role !== 'user') return
   editingIndex.value = index
-  draft.value = message.content
+  draft.value = message.mentionText ?? message.content
   pendingImages.value = [...(message.images ?? [])]
 }
 
@@ -2415,14 +2603,17 @@ function agentHistory(withImages = false): Array<{ role: 'user' | 'assistant'; c
 async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
   if (!connectionAvailable.value || viewingLegacyHistory.value) return
   const presetText = typeof preset === 'string' ? preset : ''
-  const text = (presetText || draft.value).trim()
+  const rawDraft = presetText ? '' : draft.value
+  if (!presetText && draftNeedsSnippetLibrary(rawDraft)) await loadSlashSnippets()
+  const text = (presetText || expandDraftMentions(rawDraft)).trim()
+  const mentionText = !presetText && rawDraft.trim() !== text ? rawDraft.trim() : undefined
   if (!text) return
   if (composerBusy.value || executing.value || reviewBusy.value) {
     if (presetText) {
       toast.info(t('shell.aiChat.busyHint'))
       return
     }
-    enqueueMessage(text)
+    enqueueMessage(text, mentionText)
     draft.value = ''
     return
   }
@@ -2458,6 +2649,7 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
     : makeMessage({
         role: 'user',
         content: text,
+        ...(mentionText ? { mentionText } : {}),
         mode: 'agent',
         targetTitle: props.sessionTitle || props.sessionId,
         providerId: provider.value.id,
@@ -2505,7 +2697,7 @@ async function sendAgent(preset?: unknown, reuseUser = false): Promise<void> {
   }
 }
 
-function enqueueMessage(text: string): void {
+function enqueueMessage(text: string, mentionText?: string): void {
   const images = [...pendingImages.value]
   pendingImages.value = []
   queuedMessages.value = [
@@ -2513,6 +2705,7 @@ function enqueueMessage(text: string): void {
     {
       id: `queued-${Date.now()}-${queuedMessages.value.length}`,
       text,
+      ...(mentionText ? { mentionText } : {}),
       ...(images.length ? { images } : {}),
     },
   ]
@@ -2525,7 +2718,7 @@ function removeQueued(id: string): void {
 function editQueued(id: string): void {
   const target = queuedMessages.value.find((item) => item.id === id)
   if (!target) return
-  draft.value = target.text
+  draft.value = target.mentionText ?? target.text
 
   if (target.images?.length) pendingImages.value = [...target.images]
   removeQueued(id)
@@ -2537,7 +2730,7 @@ async function flushQueue(): Promise<void> {
   if (!next) return
   queuedMessages.value = queuedMessages.value.slice(1)
 
-  draft.value = next.text
+  draft.value = next.mentionText ?? next.text
   pendingImages.value = next.images ? [...next.images] : []
   await send()
 }
@@ -2550,7 +2743,10 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
   }
 
   const presetText = typeof preset === 'string' ? preset : ''
-  const text = (presetText || draft.value).trim()
+  const rawDraft = presetText ? '' : draft.value
+  if (!presetText && draftNeedsSnippetLibrary(rawDraft)) await loadSlashSnippets()
+  const text = (presetText || expandDraftMentions(rawDraft)).trim()
+  const mentionText = !presetText && rawDraft.trim() !== text ? rawDraft.trim() : undefined
   if (!text) return
 
   if (composerBusy.value || executing.value || reviewBusy.value) {
@@ -2558,7 +2754,7 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
       toast.info(t('shell.aiChat.busyHint'))
       return
     }
-    enqueueMessage(text)
+    enqueueMessage(text, mentionText)
     draft.value = ''
     return
   }
@@ -2589,6 +2785,7 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
     : makeMessage({
         role: 'user',
         content: text,
+        ...(mentionText ? { mentionText } : {}),
         mode: 'ask',
         providerId: target.id,
         model: target.model,
@@ -2633,7 +2830,11 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
   try {
     if (!currentRequest()) return
 
-    const [contextSettings, promptLibrary] = await Promise.all([loadAIContextSettings(), loadAIPromptLibrary()])
+    const [contextSettings, promptLibrary, memoryPrompt] = await Promise.all([
+      loadAIContextSettings(),
+      loadAIPromptLibrary(),
+      loadAIMemoryPrompt(props.hostId ?? ''),
+    ])
     const session = await startChatStream(
       {
         providerId: target.id,
@@ -2646,7 +2847,10 @@ async function send(preset?: unknown, reuseUser = false): Promise<void> {
             role: 'system',
             content: applyCustomPrompt(
               `${t('shell.aiChat.systemPrompt')}\n\n${t('shell.aiChat.structuredFormat')}`,
-              combineAIContextPrompt(contextSettings.customPrompt, promptLibrary.rulesPrompt),
+              combineAIContextPrompt(
+                combineAIContextPrompt(contextSettings.customPrompt, memoryPrompt),
+                promptLibrary.rulesPrompt,
+              ),
             ),
           },
           ...requestHistory,
@@ -3071,6 +3275,65 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                       >{{ t('shell.aiChat.continueRun') }}</QtermButton
                     >
                   </div>
+
+                  <div v-if="message.agentRun" class="mt-2 flex flex-col gap-1" data-ai-agent-pending>
+                    <template v-for="step in message.agentRun?.steps ?? []" :key="`agent-pending-${step.id}`">
+                      <AiUserQuestion
+                        v-if="shouldRenderAgentApproval(step) && isAskUserStep(step)"
+                        class="mt-1"
+                        :step="step"
+                        :disabled="
+                          viewingLegacyHistory ||
+                          !connectionAvailable ||
+                          agentDeciding ||
+                          activeAgentRunId !== message.agentRun?.id
+                        "
+                        @select="(choice) => answerAgentStep(step, choice)"
+                        @cancel="decideAgentStep(step, false)"
+                      />
+                      <AiConfirmation
+                        v-else-if="shouldRenderAgentApproval(step) && isCommandStep(step)"
+                        class="mt-1"
+                        :command="step.command || step.title || ''"
+                        :risk="agentRisk(step)"
+                        :disabled="
+                          viewingLegacyHistory ||
+                          !connectionAvailable ||
+                          agentDeciding ||
+                          activeAgentRunId !== message.agentRun?.id
+                        "
+                        @confirm="decideAgentStep(step, true)"
+                        @cancel="decideAgentStep(step, false)"
+                      />
+                      <AiMcpCallConfirmation
+                        v-else-if="shouldRenderAgentApproval(step) && isMcpCallStep(step)"
+                        class="mt-1"
+                        :step="step"
+                        :disabled="
+                          viewingLegacyHistory ||
+                          !connectionAvailable ||
+                          agentDeciding ||
+                          activeAgentRunId !== message.agentRun?.id
+                        "
+                        @confirm="decideAgentStep(step, true)"
+                        @cancel="decideAgentStep(step, false)"
+                      />
+                      <AiToolConfirmation
+                        v-else-if="shouldRenderAgentApproval(step)"
+                        class="mt-1"
+                        :step="step"
+                        :rememberable="isRememberableTool(step)"
+                        :disabled="
+                          viewingLegacyHistory ||
+                          !connectionAvailable ||
+                          agentDeciding ||
+                          activeAgentRunId !== message.agentRun?.id
+                        "
+                        @confirm="decideAgentStep(step, true, $event)"
+                        @cancel="decideAgentStep(step, false)"
+                      />
+                    </template>
+                  </div>
                   <Task v-if="message.agentRun" :default-open="agentRunLive(message)" class="mt-2">
                     <template #title>
                       {{ agentRunStatus(message) }}
@@ -3178,63 +3441,6 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                         :key="`agent-auto-${step.id}`"
                         :step="step"
                       />
-
-                      <template v-for="step in message.agentRun?.steps ?? []" :key="`agent-step-${step.id}`">
-                        <AiUserQuestion
-                          v-if="shouldRenderAgentApproval(step) && isAskUserStep(step)"
-                          class="mt-1"
-                          :step="step"
-                          :disabled="
-                            viewingLegacyHistory ||
-                            !connectionAvailable ||
-                            agentDeciding ||
-                            activeAgentRunId !== message.agentRun?.id
-                          "
-                          @select="(choice) => answerAgentStep(step, choice)"
-                          @cancel="decideAgentStep(step, false)"
-                        />
-                        <AiConfirmation
-                          v-else-if="shouldRenderAgentApproval(step) && isCommandStep(step)"
-                          class="mt-1"
-                          :command="step.command || step.title || ''"
-                          :risk="agentRisk(step)"
-                          :disabled="
-                            viewingLegacyHistory ||
-                            !connectionAvailable ||
-                            agentDeciding ||
-                            activeAgentRunId !== message.agentRun?.id
-                          "
-                          @confirm="decideAgentStep(step, true)"
-                          @cancel="decideAgentStep(step, false)"
-                        />
-                        <AiMcpCallConfirmation
-                          v-else-if="shouldRenderAgentApproval(step) && isMcpCallStep(step)"
-                          class="mt-1"
-                          :step="step"
-                          :disabled="
-                            viewingLegacyHistory ||
-                            !connectionAvailable ||
-                            agentDeciding ||
-                            activeAgentRunId !== message.agentRun?.id
-                          "
-                          @confirm="decideAgentStep(step, true)"
-                          @cancel="decideAgentStep(step, false)"
-                        />
-                        <AiToolConfirmation
-                          v-else-if="shouldRenderAgentApproval(step)"
-                          class="mt-1"
-                          :step="step"
-                          :rememberable="isRememberableTool(step)"
-                          :disabled="
-                            viewingLegacyHistory ||
-                            !connectionAvailable ||
-                            agentDeciding ||
-                            activeAgentRunId !== message.agentRun?.id
-                          "
-                          @confirm="decideAgentStep(step, true, $event)"
-                          @cancel="decideAgentStep(step, false)"
-                        />
-                      </template>
                     </div>
                   </Task>
 
@@ -3282,12 +3488,24 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                   />
                 </template>
                 <p v-else class="m-0 whitespace-pre-wrap break-words leading-6">
-                  <template v-for="(part, partIndex) in searchSegments(message.content, index)" :key="partIndex"
-                    ><mark v-if="part.hit" class="rounded-sm bg-qt-accent/30 px-0.5 text-inherit" data-ai-search-mark>{{
-                      part.text
-                    }}</mark
-                    ><template v-else>{{ part.text }}</template></template
-                  >
+                  <template v-for="(part, partIndex) in messageMentionSegments(message)" :key="partIndex">
+                    <span
+                      v-if="part.type !== 'text'"
+                      class="mx-0.5 inline-flex max-w-full items-center rounded bg-qt-accent/15 px-1 font-medium whitespace-nowrap text-qt-accent align-baseline"
+                      :data-ai-message-mention="part.type"
+                      >{{ mentionSegmentLabel(part) }}</span
+                    >
+                    <template v-else>
+                      <template v-for="(segment, segmentIndex) in searchSegments(part.text, index)" :key="segmentIndex">
+                        <mark
+                          v-if="segment.hit"
+                          class="rounded-sm bg-qt-accent/30 px-0.5 text-inherit"
+                          data-ai-search-mark
+                          >{{ segment.text }}</mark
+                        ><template v-else>{{ segment.text }}</template>
+                      </template>
+                    </template>
+                  </template>
                 </p>
 
                 <Trace v-if="message.output" class="mt-1">
@@ -3560,6 +3778,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           @close="mentionOpen = false"
         />
         <AiComposer
+          ref="composerRef"
           v-model="draft"
           :mode="props.chatMode === 'agent' ? 'agent' : 'ask'"
           :approval-mode="approvalMode"
@@ -3570,6 +3789,7 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           :context-count="contextSources.length"
           :images="pendingImages"
           :images-enabled="true"
+          :skills="slashSkills"
           :disabled="!provider || !connectionAvailable || viewingLegacyHistory"
           :placeholder="t(props.chatMode === 'agent' ? 'shell.aiChat.agent.placeholder' : 'shell.aiChat.placeholder')"
           @update:mode="emit('update:mode', $event)"
@@ -3581,6 +3801,8 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           @add-images="addPendingImages"
           @remove-image="removePendingImage"
           @files="addFiles"
+          @skill="applyAttachSkill"
+          @caret="onComposerCaret"
         >
           <template v-if="globalMode && selectedHosts.length" #scope>
             <div class="ai-scope-row flex w-full min-w-0 items-center gap-1 overflow-x-auto px-2 pt-2" data-ai-scope>

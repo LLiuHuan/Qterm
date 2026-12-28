@@ -58,7 +58,7 @@ func (m *Manager) saveRollbackGuardLocked(state rollbackGuardState) error {
 	return writePrivateFile(m.guardPath(), data)
 }
 
-func targetFingerprint(t TargetConfig) string {
+func TargetFingerprint(t TargetConfig) string {
 	parts := []string{string(t.Kind)}
 	switch t.Kind {
 	case TargetLocal:
@@ -67,9 +67,42 @@ func targetFingerprint(t TargetConfig) string {
 		parts = append(parts, t.WebDAVURL, t.WebDAVUsername)
 	case TargetS3:
 		parts = append(parts, t.S3Endpoint, t.S3Region, t.S3Bucket, t.S3Prefix, t.S3AccessKeyID)
+	case TargetOneDrive:
+		parts = append(parts, t.OneDriveClientID, t.OneDriveNamespace)
+	case TargetGitHubGist:
+		parts = append(parts, t.GitHubGistID)
+	case TargetGiteeSnippet:
+		parts = append(parts, t.GiteeSnippetID)
+	case TargetGoogleDrive:
+		parts = append(parts, t.GoogleDriveClientID, t.GoogleDriveRoot)
+	case TargetAliyunDrive:
+		parts = append(parts, t.AliyunDriveClientID, t.AliyunDriveRoot, t.AliyunDriveDriveType)
+	case TargetDropbox:
+		parts = append(parts, t.DropboxClientID, t.DropboxRoot)
+	case TargetPan123:
+		parts = append(parts, t.Pan123ClientID, t.Pan123Root)
+	case TargetYandexDisk:
+
+		mode := "disk"
+		if t.YandexDiskAppFolder {
+			mode = "app"
+		}
+		parts = append(parts, t.YandexDiskClientID, t.YandexDiskRoot, mode)
+	case TargetGitRepo:
+
+		parts = append(parts, t.GitRepoURL, t.GitRepoBranch, t.GitRepoUsername, t.GitRepoRoot)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
+}
+
+func targetFingerprint(t TargetConfig) string {
+	return TargetFingerprint(t)
+}
+
+func sameOneDriveTargetIdentity(a TargetConfig, b TargetInput) bool {
+	return a.Kind == TargetOneDrive && b.Kind == TargetOneDrive &&
+		a.OneDriveClientID != "" && a.OneDriveClientID == b.OneDriveClientID
 }
 
 func sameS3TargetIdentity(a TargetConfig, b TargetInput) bool {

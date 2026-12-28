@@ -281,6 +281,7 @@ async function confirmDelete(): Promise<void> {
       :entries="props.otpEntries ?? []"
       :hosts="props.hosts ?? []"
       mode="manage"
+      flush
       @update:entries="emit('update:otpEntries', $event)"
     />
     <div

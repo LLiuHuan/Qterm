@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.3.1
+
+Published on GitHub: 2026-12-28 (UTC).
+
+New
+
+- **End-to-end encrypted cloud sync**: a separate sync switch now sits alongside backup, with an optional encrypted sync scope (8 categories), automatic sync, change debouncing, conflict field diffs and safe merging; remote operations are compacted and tombstones reclaimed only after all active devices confirm.
+- **More backup and sync targets**: Google Drive, AliyunDrive, OneDrive, Dropbox, 123 Pan, Yandex Disk, GitHub Gist, Gitee (with capacity protection) and Git repositories (pushing encrypted backups over HTTPS with system Git credentials); S3 adds virtual-hosted-style addressing. Targets support manual OAuth or device-code authorization with encrypted token storage and refresh.
+- **Session history and recording cloud sync**: history merges with field-level version vectors and keeps divergences as encrypted conflict copies; recordings use encrypted chunks, resumable uploads and quota checks, with downloads verified in a temporary file and imported atomically.
+- **Passphrase wrapping and recovery keys**: Argon2id passphrase wrapping, recovery-key re-wrapping and full URK rotation, plus automatic restore drills and pre-upgrade snapshots.
+- **Scheduled reminders and terminal output monitors**: create one-shot or continuous terminal output monitors and reminders, with snooze, daily and weekday recurrence; an automation task list in Settings with cancellation. Approval-wait notifications are sent when the window is hidden or unfocused.
+- **Notification authorization**: system notification permission is checked and requested, with in-app guidance when not granted.
+- **MCP tool-level policies and audit**: persistent per-tool allow/deny policies, audit coverage of MCP calls and write tools, a settings UI for policies and audit records, and JSON export.
+- **MCP OAuth and Streamable HTTP session reuse**: OAuth (authorization code + PKCE, dynamic client registration, token refresh) and per-server Streamable HTTP session reuse.
+- **Long-term memory**: preferences stored globally or per host (up to 100 entries, 1–500 characters each), injected for the current host, with CRUD in Settings.
+- **In-app rule and skill editing**: create, edit and delete local rules and skills in Settings; the composer supports inline skill references that expand the skill body on send and remain as mention blocks in the conversation.
+- **Improved history search**: searches body, thinking, command output and execution records, showing a context snippet and highlighting matches.
+
+Improved
+
+- **Backup & Sync settings**: independent switches, tabbed organization, separate save buttons, merged device management and restore entry points; added sync scope, key recovery, QR codes and automatic drill configuration.
+- **Backup experience**: manual-OAuth cloud targets refresh encrypted tokens and support resumable uploads; consistent target allowlists for sync, history and recordings; opening the storage location and showing safe connection diagnostics (S3 includes sanitized server-side details).
+- **Sync reliability**: WebDAV rejects redirects that change the request method; history and recording sync wake on writes or switch changes; backup and sync state capture is serialized to avoid races; shared storage settings and optional sync scope are supported.
+- **Restore and reset**: a syncing device must reset sync before restoring a backup; the new "Reset local sync" only renames the local sync directory, keeping local data and backups.
+- **AI experience**: Agent max steps default to 20 (cap 100); approval and choice cards are pinned on top; notification authorization and reminders are refined; provider model-refresh and test-connection errors share one slot; sent skill mention blocks survive editing and reloads.
+- **Notifications and reminders**: automatic reminder toasts stay for 10 seconds; persistent in-app toasts appear at the bottom-right; approval-wait notifications are sent only when the window is hidden or unfocused and never block on failure.
+
+Fixed
+
+- **Custom theme editor**: the last visual color item is no longer clipped at the bottom of the scroll area; the JSON editor now uses the wrapped scrollbar and grows with its content; added optional "Selection foreground" and "Inactive selection background"; shortened base color labels to Background, Foreground, Cursor and Selection background.
+- **Two-factor authentication in Settings**: the OTP panel no longer adds extra horizontal or top padding and aligns with the segmented tabs and credentials view.
+- **Web search**: built-in engines display their brand icons.
+- **Debian package**: isolated the package name and desktop entry to avoid collisions with other software.
+- **AI**: fixed slash-menu interactions and styling; placeholder overlap during IME composition; the long-term memory dialog failing to close; Agent audit labels and legacy record reads; total-token accounting; lost skill references.
+- **Backup and sync**: fixed WebDAV redirect failures; 123 Pan upload/download completion waiting, streaming upload and retries; Gist/Gitee snapshot slot recycling; history and recording sync object-key length limits; sanitized S3 error details; recording sync rejecting long keys; local folders are no longer allowed as device sync targets.
+
+Release notes
+
+- This release collects 65 feature and fix commits since v0.3.0, covering end-to-end encrypted cloud sync, session history and recording sync, new backup and sync targets, optional sync scope, AI scheduled reminders and terminal monitors, MCP OAuth and tool-level policies, long-term memory, rule and skill editing, and UI fixes including the custom theme editor and Settings pages.
+- Local checks passed: 36 release metadata and packaging script tests, Go build / vet, frontend type-check, website build and release dry run.
+- Known limits: full on-device regression on installers for all six platforms has not been performed; real Wails / WebKit visuals, real OAuth cloud targets, multi-device sync and remote MCP end-to-end verification remain limited — see the repository development log for details.
+
+Based on the [official v0.3.1 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.3.1).
+
 ## v0.3.0
 
 Published on GitHub: 2026-12-23 (UTC).

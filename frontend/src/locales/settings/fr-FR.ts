@@ -989,11 +989,14 @@ export const settingsCoreFr: Record<string, string> = {
   'appearance.core.colorGroupBase': 'Couleurs de base',
   'appearance.core.colorGroupAnsi': 'Couleurs ANSI normales',
   'appearance.core.colorGroupBrightAnsi': 'Couleurs ANSI vives',
-  'appearance.core.color.background': 'Couleur de fond',
-  'appearance.core.color.foreground': 'Couleur d’avant-plan',
-  'appearance.core.color.cursor': 'Couleur du curseur',
+  'appearance.core.color.background': 'Fond',
+  'appearance.core.color.foreground': 'Avant-plan',
+  'appearance.core.color.cursor': 'Curseur',
   'appearance.core.color.cursorAccent': 'Couleur d’accent du curseur',
   'appearance.core.color.selectionBackground': 'Fond de la sélection',
+  'appearance.core.color.selectionForeground': 'Avant-plan de la sélection',
+  'appearance.core.color.selectionInactiveBackground': 'Fond de la sélection inactive',
+  'appearance.core.color.fallbackHint': 'Laisser vide pour suivre {label}',
   'appearance.core.color.black': 'Noir',
   'appearance.core.color.red': 'Rouge',
   'appearance.core.color.green': 'Vert',
@@ -1276,7 +1279,7 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.title.suffix': ' paramètres',
   'settings.ai.mcp.title': 'Serveurs MCP',
   'settings.ai.mcp.description':
-    'Permet à l’assistant IA d’appeler des outils MCP externes (sous-processus stdio ou Streamable HTTP). Chaque appel d’outil externe demande toujours votre confirmation.',
+    'Permet à l’assistant IA d’appeler des outils MCP externes (sous-processus stdio ou Streamable HTTP). Chaque appel demande une confirmation par défaut ; définissez une politique par outil pour toujours autoriser ou refuser.',
   'settings.ai.mcp.hint':
     'Les configurations des serveurs sont enregistrées dans les préférences locales. Seuls les serveurs enregistrés et activés sont exposés à l’IA ; les commandes, variables d’environnement et en-têtes ne sont jamais envoyés au modèle.',
   'settings.ai.mcp.add': 'Ajouter un serveur',
@@ -1344,50 +1347,154 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.ai.mcp.externalTitle': 'Utiliser Qterm depuis des agents externes',
   'settings.ai.mcp.externalDescription':
     'Connectez le service MCP de qterm-cli à Claude Code, Codex ou tout agent compatible MCP. Ils ne reçoivent jamais vos mots de passe enregistrés et ne peuvent utiliser que les outils exposés par qterm-cli.',
+  'settings.ai.mcp.externalPromptLabel': 'Prompt',
+  'settings.ai.mcp.externalPrompt':
+    'Configurez Qterm comme serveur MCP (stdio). Dans votre client MCP, ajoutez un serveur nommé qterm avec la commande : {command} mcp. Ajoutez --read-only à la fin si vous n’avez besoin que de diagnostics en lecture seule. Une fois connecté, utilisez les outils MCP de qterm pour consulter les hôtes et les sessions et exécuter des opérations après ma confirmation.',
   'settings.ai.mcp.externalCommand': 'Commande qterm-cli',
   'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (lecture-écriture)',
   'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (lecture seule)',
   'settings.ai.mcp.externalJSONReadWrite': 'JSON MCP générique (lecture-écriture)',
   'settings.ai.mcp.externalJSONReadOnly': 'JSON MCP générique (lecture seule)',
+  'settings.ai.mcp.oauth.title': 'Autorisation OAuth',
+  'settings.ai.mcp.oauth.description':
+    'Autorisez « {server} » via OAuth. Les jetons sont chiffrés et stockés localement, jamais dans la configuration du serveur.',
+  'settings.ai.mcp.oauth.formLabel': 'Activer l’autorisation OAuth',
+  'settings.ai.mcp.oauth.formHelp':
+    'Une fois activé, la connexion utilise un jeton d’accès OAuth et remplace l’en-tête Authorization statique ci-dessus ; sinon, les en-têtes statiques sont utilisés.',
+  'settings.ai.mcp.oauth.clientIdLabel': 'ID client (facultatif)',
+  'settings.ai.mcp.oauth.clientIdPlaceholder': 'Laissez vide pour enregistrer dynamiquement un client OAuth',
+  'settings.ai.mcp.oauth.clientIdHelp':
+    'Seuls les serveurs MCP prenant en charge le code d’autorisation OAuth 2.0 avec PKCE peuvent être autorisés.',
+  'settings.ai.mcp.oauth.saveFirstHint':
+    'Enregistrez d’abord le serveur, puis choisissez Autoriser dans la liste. Avec OAuth activé, le test de connexion utilise le jeton enregistré.',
+  'settings.ai.mcp.oauth.authorized': 'Autorisé',
+  'settings.ai.mcp.oauth.unauthorized': 'Non autorisé',
+  'settings.ai.mcp.oauth.authorize': 'Autoriser',
+  'settings.ai.mcp.oauth.reauthorize': 'Réautoriser',
+  'settings.ai.mcp.oauth.disconnect': 'Déconnecter',
+  'settings.ai.mcp.oauth.starting': 'Obtention de l’URL d’autorisation…',
+  'settings.ai.mcp.oauth.urlLabel': 'URL d’autorisation',
+  'settings.ai.mcp.oauth.openAgain': 'Rouvrir le navigateur',
+  'settings.ai.mcp.oauth.callbackLabel': 'URL de rappel ou code d’autorisation',
+  'settings.ai.mcp.oauth.callbackPlaceholder':
+    'Collez l’adresse complète de la barre du navigateur, ou seulement la valeur de code',
+  'settings.ai.mcp.oauth.callbackHelp':
+    'Si le navigateur ne s’est pas ouvert, copiez l’URL d’autorisation ci-dessus. Après validation, copiez l’adresse de rappel depuis la barre d’adresse.',
+  'settings.ai.mcp.oauth.complete': 'Terminer l’autorisation',
+  'settings.ai.mcp.oauth.completing': 'Autorisation en cours…',
+  'settings.ai.mcp.oauth.callbackRequired': 'Collez d’abord l’URL de rappel ou le code d’autorisation.',
+  'settings.ai.mcp.oauth.stepHint':
+    '1. Connectez-vous et validez dans le navigateur. 2. Copiez l’URL de rappel complète (ou la valeur de code) depuis la barre d’adresse. 3. Collez-la ci-dessous puis choisissez Terminer l’autorisation.',
+  'settings.ai.mcp.oauth.startFailed': 'Impossible de démarrer l’autorisation OAuth',
+  'settings.ai.mcp.oauth.completeFailed': 'Échec de l’autorisation OAuth',
+  'settings.ai.mcp.oauth.disconnectFailed': 'Impossible de déconnecter l’autorisation OAuth',
+  'settings.ai.mcp.oauth.authorizedToast': 'Autorisation OAuth terminée',
+  'settings.ai.mcp.oauth.disconnectedToast': 'Autorisation OAuth déconnectée',
   'settings.ai.mcp.errorLoad': 'Impossible de charger les serveurs MCP',
   'settings.ai.mcp.errorSave': 'Impossible d’enregistrer le serveur MCP',
   'settings.ai.mcp.errorDelete': 'Impossible de supprimer le serveur MCP',
   'settings.ai.mcp.errorDiscover': 'Impossible de lire la liste des outils',
+  'settings.ai.mcp.toolPolicyHint':
+    'Politique par outil : Autoriser exécute sans demander et reste audité ; Refuser saute l’appel. Les changements s’appliquent immédiatement.',
+  'settings.ai.mcp.toolPolicyLabel': 'Politique d’appel pour « {tool} »',
+  'settings.ai.mcp.toolPolicyAsk': 'Demander à chaque fois',
+  'settings.ai.mcp.toolPolicyAllow': 'Toujours autoriser',
+  'settings.ai.mcp.toolPolicyDeny': 'Toujours refuser',
+  'settings.ai.mcp.toolPolicySaved': 'Politique d’appel de « {tool} » mise à jour',
+  'settings.ai.mcp.toolPolicyError': 'Échec de la mise à jour de la politique MCP',
+  'settings.ai.agentAudit.title': 'Audit des actions de l’agent',
+  'settings.ai.agentAudit.description':
+    'Consultez les commandes, appels MCP et écritures de fichiers, puis exportez-les en JSON.',
+  'settings.ai.agentAudit.hint':
+    'Seules les cibles masquées et les décisions sont enregistrées ; les arguments et la sortie des outils ne le sont jamais.',
+  'settings.ai.agentAudit.loading': 'Chargement de l’audit…',
+  'settings.ai.agentAudit.count': 'Derniers {count}',
+  'settings.ai.agentAudit.emptyTitle': 'Aucune entrée d’audit',
+  'settings.ai.agentAudit.emptyHint': 'Les commandes, appels MCP et écritures de fichiers apparaîtront ici.',
+  'settings.ai.agentAudit.copyLabel': 'Copier le résumé d’audit',
+  'settings.ai.agentAudit.copied': 'Résumé d’audit copié',
+  'settings.ai.agentAudit.export': 'Exporter en JSON',
+  'settings.ai.agentAudit.exporting': 'Export…',
+  'settings.ai.agentAudit.exported': 'Audit de l’agent exporté',
+  'settings.ai.agentAudit.exportFailed': 'Échec de l’export de l’audit de l’agent',
+  'settings.ai.agentAudit.loadFailed': 'Échec du chargement de l’audit de l’agent',
+  'settings.ai.agentAudit.kindCommand': 'Commande',
+  'settings.ai.agentAudit.kindMcpCall': 'Appel MCP',
+  'settings.ai.agentAudit.kindWrite': 'Écriture de fichier',
+  'settings.ai.agentAudit.kindOther': 'Autre action',
+  'settings.ai.agentAudit.decisionAuto': 'Auto-autorisé',
+  'settings.ai.agentAudit.decisionNeedsApproval': 'En attente',
+  'settings.ai.agentAudit.decisionApproved': 'Approuvé',
+  'settings.ai.agentAudit.decisionRejected': 'Refusé',
   'settings.ai.promptLibrary.title': 'Règles et compétences locales',
   'settings.ai.promptLibrary.description':
     'Étendez l’IA avec des fichiers Markdown locaux : les règles s’appliquent automatiquement, les compétences se choisissent via `/`.',
   'settings.ai.promptLibrary.hint':
-    'Les fichiers se trouvent dans le dossier ai/ du répertoire de données. Un dossier absent apparaît vide ; créez vos fichiers puis actualisez. Les règles et compétences restent sur cette machine et ne sont ni envoyées, ni synchronisées, ni sauvegardées.',
+    'Les fichiers sont stockés dans le dossier ai/ du répertoire de données et peuvent être créés, modifiés ou supprimés ici. Les fichiers eux-mêmes ne sont ni synchronisés ni sauvegardés. Les requêtes de questions et Agent transmettent le texte des règles dans l’invite système au service IA sélectionné. Choisir une compétence remplit seulement le brouillon ; son contenu est transmis lorsque vous envoyez le message. Ne saisissez pas de secrets ni d’informations sensibles.',
   'settings.ai.promptLibrary.loading': 'Chargement…',
   'settings.ai.promptLibrary.rules': 'Fichiers de règles',
   'settings.ai.promptLibrary.rulesCount': '{count} fichiers',
   'settings.ai.promptLibrary.rulesDescription':
     'Les fichiers ai/rules/*.md sont ajoutés à l’invite système à chaque exécution de l’IA (questions et Agent). Idéal pour les conventions du projet, le style des réponses et les limites.',
   'settings.ai.promptLibrary.rulesEmpty':
-    'Aucune règle pour l’instant. Créez un fichier .md dans le dossier ci-dessous, puis actualisez.',
+    'Aucun fichier de règle. Choisissez Nouvelle règle ci-dessus ou ajoutez un fichier .md dans le dossier ci-dessous, puis actualisez.',
   'settings.ai.promptLibrary.skillTemplates': 'Modèles de compétences',
+  'settings.ai.promptLibrary.skills': 'Compétences',
   'settings.ai.promptLibrary.skillsCount': '{count} compétences',
   'settings.ai.promptLibrary.skillsDescription':
     'Les fichiers ai/skills/*.md apparaissent dans le groupe Compétences du menu `/`. Le premier titre sert de nom, la première ligne de texte de description ; en sélectionner un remplit tout le fichier dans la zone de saisie.',
   'settings.ai.promptLibrary.skillsEmpty':
-    'Aucune compétence pour l’instant. Créez un fichier .md dans le dossier ci-dessous, puis actualisez.',
+    'Aucun modèle de compétence. Choisissez Nouvelle compétence ci-dessus ou ajoutez un fichier .md dans le dossier ci-dessous, puis actualisez.',
   'settings.ai.promptLibrary.copyPath': 'Copier le chemin',
   'settings.ai.promptLibrary.copied': 'Copié',
   'settings.ai.promptLibrary.copyFailed': 'Échec de la copie',
   'settings.ai.promptLibrary.refresh': 'Actualiser règles et compétences',
-  'settings.category.backup': 'Sauvegarde et restauration',
-  'settings.category.backup.description': 'Sauvegardes chiffrées de bout en bout, locales ou WebDAV',
+  'settings.ai.promptLibrary.addRule': 'Nouvelle règle',
+  'settings.ai.promptLibrary.addSkill': 'Nouvelle compétence',
+  'settings.ai.promptLibrary.editRule': 'Modifier la règle',
+  'settings.ai.promptLibrary.editSkill': 'Modifier la compétence',
+  'settings.ai.promptLibrary.ruleName': 'Nom de la règle',
+  'settings.ai.promptLibrary.skillFileName': 'Nom du fichier de compétence',
+  'settings.ai.promptLibrary.ruleNamePlaceholder': 'ex. project-style',
+  'settings.ai.promptLibrary.skillFileNamePlaceholder': 'ex. review',
+  'settings.ai.promptLibrary.fileNameReadonly': 'Nom du fichier : {name} (non modifiable après création)',
+  'settings.ai.promptLibrary.fileNameHint':
+    'Enregistré sous <nom>.md : 1 à 80 caractères (lettres, chiffres, espaces, - , _ ou .).',
+  'settings.ai.promptLibrary.content': 'Contenu',
+  'settings.ai.promptLibrary.ruleContentPlaceholder':
+    '# Conventions du projet\nDonnez d’abord la conclusion, puis les preuves.',
+  'settings.ai.promptLibrary.skillContentPlaceholder':
+    '# Revue de code\n- Listez d’abord les risques et les tests manquants.',
+  'settings.ai.promptLibrary.dialogHint':
+    'Les règles sont ajoutées à l’invite système à chaque exécution ; les compétences apparaissent dans le groupe Compétences du menu `/` et remplissent le champ de saisie.',
+  'settings.ai.promptLibrary.save': 'Enregistrer',
+  'settings.ai.promptLibrary.saving': 'Enregistrement…',
+  'settings.ai.promptLibrary.cancel': 'Annuler',
+  'settings.ai.promptLibrary.saved': 'Enregistré',
+  'settings.ai.promptLibrary.saveFailed': 'Échec de l’enregistrement',
+  'settings.ai.promptLibrary.deleteTitle': 'Supprimer la règle ou la compétence ?',
+  'settings.ai.promptLibrary.deleteConfirm': 'Supprimer le fichier .md de « {name} » ? Cette action est irréversible.',
+  'settings.ai.promptLibrary.delete': 'Supprimer',
+  'settings.ai.promptLibrary.deleting': 'Suppression…',
+  'settings.ai.promptLibrary.deleted': 'Supprimé',
+  'settings.ai.promptLibrary.deleteFailed': 'Échec de la suppression',
+  'settings.ai.promptLibrary.edit': 'Modifier',
+  'settings.category.backup': 'Sauvegarde et synchronisation',
+  'settings.category.backup.description':
+    'Sauvegarde automatique, restauration et synchronisation multi-appareils chiffrées de bout en bout',
   'settings.backup.cancel': 'Annuler',
   'settings.backup.loadFailed': 'Impossible de charger les paramètres de sauvegarde.',
   'settings.backup.loading': 'Chargement des paramètres de sauvegarde…',
   'settings.backup.retry': 'Réessayer',
-  'settings.backup.status.title': 'État de la sauvegarde',
+  'settings.backup.status.title': 'Sauvegarde et restauration',
+  'settings.backup.status.summaryTitle': 'État de la sauvegarde',
   'settings.backup.status.description':
     'Sauvegarde chiffrée de bout en bout des hôtes, groupes, extraits, proxys, règles d’invite et paramètres. Les identifiants sont facultatifs.',
   'settings.backup.status.configured': 'Configurée',
   'settings.backup.status.notConfigured': 'Non configurée',
+  'settings.backup.status.disabled': 'Sauvegardes en pause',
   'settings.backup.status.notConfiguredHint':
-    "Aucune destination de sauvegarde pour l'instant. Choisissez ci-dessous un dossier local, WebDAV ou un stockage compatible S3, puis enregistrez.",
+    'Enregistrez l’emplacement de stockage partagé ci-dessus avant d’activer les sauvegardes.',
   'settings.backup.status.notConfiguredRunHint': 'Configurez d’abord une destination de sauvegarde.',
   'settings.backup.status.targetLocal': 'Dossier local',
   'settings.backup.status.targetWebdav': 'WebDAV',
@@ -1404,6 +1511,7 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.status.httpWarning':
     'Cette URL WebDAV utilise HTTP non chiffré. N’importe qui sur le réseau peut voir les métadonnées et le contenu chiffré de la sauvegarde ; utilisez HTTPS dès que possible.',
   'settings.backup.status.run': 'Sauvegarder maintenant',
+  'settings.backup.status.runDisabledHint': 'Activez les sauvegardes avant de lancer une sauvegarde manuelle.',
   'settings.backup.status.running': 'Sauvegarde…',
   'settings.backup.status.runSuccess': 'Sauvegarde terminée.',
   'settings.backup.status.runFailed': 'La sauvegarde a échoué. Consultez le détail de l’erreur puis réessayez.',
@@ -1411,10 +1519,26 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.status.revealing': 'Chargement de la clé…',
   'settings.backup.status.revealFailed':
     'Impossible de récupérer la clé de récupération. Vérifiez que cet appareil est déverrouillé.',
-  'settings.backup.config.title': 'Destination et planification',
+  'settings.backup.config.title': 'Emplacement de stockage',
   'settings.backup.config.description':
-    'Choisissez la cible, le mode, le nombre de copies à conserver, le contenu à inclure et la planification des sauvegardes automatiques.',
-  'settings.backup.config.target': 'Destination de sauvegarde',
+    'Les sauvegardes et la synchronisation utilisent l’emplacement de stockage configuré ici.',
+  'settings.backup.config.policyTitle': 'Politique de sauvegarde',
+  'settings.backup.config.enabled': 'Activer les sauvegardes',
+  'settings.backup.config.enabledDescription':
+    'Désactivé, aucune nouvelle sauvegarde ni vérification automatique n’est créée. Les sauvegardes existantes restent restaurables.',
+  'settings.backup.config.settingsTitle': 'Paramètres de sauvegarde',
+  'settings.backup.config.settingsDescription':
+    'Réglez la sauvegarde automatique, la portée des identifiants et la rétention. Les modifications s’appliquent après enregistrement.',
+  'settings.backup.config.expand': 'Afficher les paramètres',
+  'settings.backup.config.collapse': 'Masquer les paramètres',
+  'settings.backup.config.pendingEnableHint':
+    'La sauvegarde est activée localement, mais pas encore active. Enregistrez la configuration avec succès pour démarrer les sauvegardes automatiques ; les sauvegardes existantes restent restaurables.',
+  'settings.backup.status.enabled': 'Sauvegarde activée',
+  'settings.backup.status.restoreEntry': 'Restaurer une sauvegarde',
+  'settings.backup.status.toggleFailed': 'Impossible de modifier le commutateur de sauvegarde. Veuillez réessayer.',
+  'settings.backup.config.disabledHint':
+    'Les sauvegardes sont désactivées. Réactivez-les pour modifier la stratégie ou créer de nouvelles sauvegardes ; les sauvegardes existantes restent restaurables ci-dessous.',
+  'settings.backup.config.target': 'Type de stockage',
   'settings.backup.config.targetLocal': 'Dossier local',
   'settings.backup.config.targetLocalDescription':
     'Enregistrer les instantanés chiffrés dans un dossier de cet ordinateur ou d’un lecteur monté.',
@@ -1448,14 +1572,20 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.config.includeCredentialsOnWarning':
     'Les mots de passe, clés privées et identifiants de proxy seront chiffrés et envoyés vers la destination. Toute personne capable de déchiffrer la sauvegarde peut les lire — gardez la destination et la clé de récupération en sécurité.',
   'settings.backup.config.includeCredentialsOffHint':
-    'Les identifiants sont exclus. Après une restauration, ils sont effacés et doivent être ressaisis ou reliés de nouveau ; des demandes de mot de passe peuvent réapparaître.',
+    'Les identifiants sont exclus des sauvegardes, mais ceux déjà présents sur cet appareil sont conservés. Après une restauration, les associations d’identifiants de l’hôte ou du proxy devront peut-être être saisies ou reliées de nouveau.',
   'settings.backup.config.autoBackup': 'Sauvegardes automatiques',
   'settings.backup.config.autoBackupDescription':
     'Exécuter une sauvegarde planifiée en arrière-plan tant que l’application est ouverte.',
   'settings.backup.config.interval': 'Intervalle de sauvegarde',
   'settings.backup.config.intervalUnit': 'min',
   'settings.backup.config.saving': 'Enregistrement…',
-  'settings.backup.config.save': 'Enregistrer la configuration',
+  'settings.backup.config.save': 'Enregistrer les paramètres de sauvegarde',
+  'settings.backup.config.saveStorage': 'Enregistrer l’emplacement de stockage',
+  'settings.backup.config.needStorageHint':
+    'Enregistrez d’abord un emplacement de stockage dans l’onglet Stockage, puis configurez et activez la sauvegarde ici.',
+  'settings.backup.config.goStorage': 'Aller à l’emplacement de stockage',
+  'settings.backup.config.saveStorageFirst':
+    'Enregistrez d’abord un emplacement de stockage, puis configurez la sauvegarde.',
   'settings.backup.config.saved': 'Paramètres de sauvegarde enregistrés.',
   'settings.backup.config.savedAndRecovered':
     'Paramètres enregistrés et la sauvegarde existante a été reprise avec votre clé de récupération.',
@@ -1516,7 +1646,7 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.snapshots.restoreWithCredentials':
     'Cet instantané contient des identifiants. Les mots de passe, clés privées et identifiants de proxy sont aussi remplacés — vérifiez que vous souhaitez écraser les actuels.',
   'settings.backup.snapshots.restoreNoCredentials':
-    'Cet instantané a été enregistré sans identifiants. La restauration efface les identifiants actuels ; il faudra les ressaisir ou les relier de nouveau.',
+    'Cet instantané a été enregistré sans identifiants. La restauration conserve le coffre d’identifiants de cet appareil, mais les associations d’identifiants de l’hôte ou du proxy restaurés devront peut-être être saisies ou reliées de nouveau.',
   'settings.backup.snapshots.restoreConfirm': 'Écraser et restaurer',
   'settings.backup.snapshots.restoring': 'Restauration…',
   'settings.backup.snapshots.restoreFailed':
@@ -1547,6 +1677,7 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.error.invalidInput':
     'Vérifiez la destination et les paramètres de sauvegarde — certaines valeurs ne sont pas acceptées.',
   'settings.backup.error.notConfigured': 'La sauvegarde n’est pas encore configurée.',
+  'settings.backup.error.disabled': 'Les sauvegardes sont en pause. Activez-les, puis réessayez.',
   'settings.backup.error.recoveryUnavailable':
     'La clé de récupération n’est pas disponible sur cet appareil. Déverrouillez l’application ou reprenez la sauvegarde avec votre clé.',
   'settings.backup.error.snapshotNotFound':
@@ -1556,8 +1687,10 @@ export const settingsBaseFr: Record<string, string> = {
     "La destination de sauvegarde a refusé les identifiants. Vérifiez le nom d'utilisateur et le mot de passe WebDAV, ou l'ID de clé d'accès et la clé d'accès secrète S3.",
   'settings.backup.error.targetTransport':
     'Impossible d’atteindre la destination de sauvegarde. Vérifiez le chemin ou la connexion réseau.',
+  'settings.backup.error.syncResetRequired':
+    'Cet appareil fait partie de la synchronisation entre appareils : une sauvegarde ne peut pas être restaurée directement, car les données restaurées risqueraient d’écraser des données plus récentes sur les autres appareils à la prochaine synchronisation. Réinitialisez d’abord la synchronisation locale, puis restaurez la sauvegarde.',
   'settings.backup.error.targetRejected':
-    'La destination a refusé la requête. Vérifiez ses permissions et son espace disponible.',
+    'La destination a refusé la requête. Vérifiez la configuration du stockage, ses permissions et son espace disponible.',
   'settings.backup.error.failed': 'L’opération de sauvegarde a échoué. Vérifiez la destination puis réessayez.',
   'settings.backup.error.dialogUnavailable':
     'Le sélecteur de dossier n’est pas disponible dans cet environnement. Saisissez le chemin à la main.',
@@ -1582,6 +1715,11 @@ export const settingsBaseFr: Record<string, string> = {
     'La clé de récupération permet de déchiffrer et de reprendre votre sauvegarde sur un nouvel appareil. Conservez-la en sécurité dès maintenant ; ce n’est pas votre mot de passe de déverrouillage et elle n’est jamais envoyée avec les sauvegardes.',
   'settings.backup.snapshots.restoredRollback':
     'L’instantané de rollback local de {time} a été restauré. L’état d’avant la restauration a été enregistré dans un nouvel instantané de rollback.',
+  'settings.backup.snapshots.restoreSyncResetHint':
+    'La réinitialisation de la synchronisation locale renomme simplement l’état de synchronisation de cet appareil en sauvegarde ; elle ne supprime ni les données de synchronisation dans le cloud ni vos données locales. Après la restauration, créez ou rejoignez à nouveau un groupe de synchronisation depuis « Synchronisation des appareils ».',
+  'settings.backup.snapshots.restoreSyncResetAction': 'Réinitialiser la synchronisation locale et restaurer',
+  'settings.backup.snapshots.restoredAfterSyncReset':
+    'Instantané du {time} restauré. La synchronisation locale des appareils a été réinitialisée ; créez ou rejoignez à nouveau un groupe de synchronisation pour reprendre la synchronisation.',
   'settings.backup.snapshots.localOnly': 'Sur cet appareil uniquement',
   'settings.backup.snapshots.restoreRollbackTitle': 'Restaurer à partir d’un instantané de rollback local ?',
   'settings.backup.snapshots.restoreRollbackDescription':
@@ -1621,10 +1759,10 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.backup.config.s3BucketPlaceholder': 'par ex. qterm-backups',
   'settings.backup.config.s3BucketHint':
     'De 3 à 63 lettres minuscules, chiffres, points ou tirets ; doit commencer et finir par une lettre ou un chiffre et ne pas contenir deux points consécutifs.',
-  'settings.backup.config.s3Prefix': "Préfixe d'objet (facultatif)",
+  'settings.backup.config.s3Prefix': 'Espace de noms distant (facultatif)',
   'settings.backup.config.s3PrefixPlaceholder': 'par ex. backups/qterm',
   'settings.backup.config.s3PrefixHint':
-    'Les sauvegardes sont stockées sous ce préfixe ; laissez vide pour la racine du compartiment. Les barres obliques de début et de fin sont supprimées automatiquement.',
+    'Les sauvegardes sont stockées sous cet espace de noms ; laissez vide pour la racine du bucket. Les barres obliques de début et de fin sont supprimées automatiquement.',
   'settings.backup.config.s3AccessKeyId': "ID de clé d'accès",
   'settings.backup.config.s3AccessKeyIdPlaceholder': "Saisissez l'ID de clé d'accès S3",
   'settings.backup.config.s3SecretAccessKey': "Clé d'accès secrète",
@@ -1660,28 +1798,992 @@ export const settingsBaseFr: Record<string, string> = {
     "Le point de terminaison S3, la région, le compartiment, le préfixe ou l'ID de clé d'accès a changé : le secret enregistré ne peut pas être réutilisé. Saisissez-le à nouveau.",
   'settings.backup.validation.s3SecretInvalid':
     "La clé d'accès secrète doit comporter de 1 à 1024 caractères et ne contenir ni retour à la ligne ni caractère nul.",
-  'settings.backup.snapshots.drill': 'Test de restauration',
-  'settings.backup.snapshots.drilling': 'Test en cours…',
+  'settings.backup.snapshots.drill': 'Vérifier la sauvegarde',
+  'settings.backup.snapshots.drilling': 'Vérification en cours…',
   'settings.backup.snapshots.drillHint':
-    "Télécharge et vérifie l'instantané distant le plus récent sans modifier les données actuelles.",
-  'settings.backup.snapshots.drillDisabledHint':
-    "Effectuez d'abord une sauvegarde avant de lancer un test de restauration.",
+    'Télécharge, déchiffre et vérifie le dernier instantané distant. Les données locales restent intactes.',
+  'settings.backup.snapshots.drillDisabledHint': 'Créez une sauvegarde avant de lancer la vérification.',
   'settings.backup.snapshots.drillSuccess':
-    'Test de restauration réussi : la sauvegarde du {time} ({objects} objets) a été vérifiée, sans modifier les données actuelles.',
-  'settings.backup.snapshots.drillFailed':
-    "Le test de restauration a échoué. Les données actuelles n'ont pas été modifiées.",
+    'La sauvegarde du {time} ({objects} objets) a été vérifiée. Les données locales restent intactes.',
+  'settings.backup.snapshots.drillFailed': 'La vérification a échoué. Les données locales restent intactes.',
   'settings.backup.snapshots.drillNever':
-    'Un test de restauration se contente de télécharger et vérifier la sauvegarde la plus récente, sans jamais modifier les données actuelles.',
-  'settings.backup.snapshots.lastDrillSuccess': 'Dernier test de restauration réussi · {time}',
-  'settings.backup.snapshots.lastDrillFailed': 'Dernier test de restauration échoué · {time} · {message}',
+    'Télécharge, déchiffre et vérifie le dernier instantané distant. Les données locales restent intactes.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Dernière vérification réussie · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Dernière vérification échouée · {time} · {message}',
   'settings.backup.notifications.failureTitle': 'Échec de la sauvegarde automatique Qterm',
   'settings.backup.notifications.failureBodyWithRetry':
-    'La sauvegarde automatique a échoué {failures} fois de suite. Une nouvelle tentative aura lieu à {time}. Ouvrez Réglages → Sauvegarde et restauration pour plus de détails.',
+    'La sauvegarde automatique a échoué {failures} fois de suite. Une nouvelle tentative aura lieu à {time}. Ouvrez Paramètres → Sauvegarde et synchronisation pour plus de détails.',
   'settings.backup.notifications.failureBodyNoRetry':
-    'La sauvegarde automatique a échoué {failures} fois de suite. Ouvrez Réglages → Sauvegarde et restauration pour plus de détails.',
+    'La sauvegarde automatique a échoué {failures} fois de suite. Ouvrez Paramètres → Sauvegarde et synchronisation pour plus de détails.',
   'settings.backup.error.rollbackDetected':
     "La sauvegarde distante est plus ancienne que l'enregistrement de cet appareil ou a été vidée : un retour arrière ou un remplacement est possible. L'opération a été refusée. Vérifiez que personne n'a modifié la destination, puis réessayez.",
   'settings.backup.error.notificationUnavailable':
     'Les notifications système ne sont pas disponibles dans cet environnement, peut-être non prises en charge ou sans autorisation.',
   'settings.backup.error.notificationFailed': "Échec de l'envoi de la notification système.",
+  'settings.category.sync': 'Synchronisation',
+  'settings.category.sync.description':
+    'Synchronisation chiffrée de bout en bout des ressources, préférences portables, paramètres IA et empreintes des hôtes connus',
+  'settings.sync.loading': 'Chargement des paramètres de synchronisation…',
+  'settings.sync.loadFailed': 'Impossible de charger les paramètres de synchronisation.',
+  'settings.sync.retry': 'Réessayer',
+  'settings.sync.cancel': 'Annuler',
+  'settings.sync.join.targetRequired':
+    'Aucune cible de sauvegarde n’est configurée. Enregistrez un emplacement dans Paramètres → Sauvegarde et synchronisation → Emplacement de stockage, puis saisissez le code d’appairage pour rejoindre.',
+  'settings.sync.saveConfirm.title': 'Enregistrer les réglages de synchronisation ?',
+  'settings.sync.saveConfirm.description':
+    'Après l’enregistrement, cet appareil devient le premier nœud (principal), crée le groupe de synchronisation et envoie ses données locales.',
+  'settings.sync.saveConfirm.warning':
+    'Choisissez « Enregistrer directement » uniquement si vous êtes sûr de vouloir créer un nouveau groupe. Si un autre appareil se synchronise déjà, un enregistrement direct crée un groupe séparé que les autres appareils ne pourront pas fusionner.',
+  'settings.sync.saveConfirm.joinExisting': 'Rejoindre un nœud de synchronisation existant',
+  'settings.sync.saveConfirm.directSave': 'Enregistrer directement',
+  'settings.sync.reset.title': 'Réinitialiser la synchronisation locale ?',
+  'settings.sync.reset.description':
+    'La réinitialisation efface uniquement l’état de synchronisation de cet appareil. Vos hôtes, identifiants, sauvegardes et données distantes sont conservés.',
+  'settings.sync.reset.entryTitle': 'Réinitialiser la synchronisation locale',
+  'settings.sync.reset.entryDescription':
+    'Efface l’identité de synchronisation, l’état de confiance, les modifications en attente et l’état local de synchronisation de l’historique et des enregistrements. À utiliser lorsque les données distantes ont été vidées ou qu’il faut reconstruire le groupe.',
+  'settings.sync.reset.entryButton': 'Réinitialiser la synchronisation locale',
+  'settings.sync.reset.confirm': 'Réinitialiser la synchronisation',
+  'settings.sync.reset.resetting': 'Réinitialisation…',
+  'settings.sync.reset.success':
+    'La synchronisation locale a été réinitialisée. Activez et enregistrez pour créer un nouveau groupe, ou rejoignez-le avec un nouveau code d’appairage.',
+  'settings.sync.reset.warning':
+    'L’ancien état de synchronisation est renommé en sauvegarde dans le dossier de données de l’application ; l’état local de synchronisation de l’historique et des enregistrements est aussi effacé. Les données distantes ne sont pas supprimées. Si elles ont été supprimées par erreur, restaurez-les d’abord depuis la corbeille du cloud. Sinon, réinitialisez, activez et enregistrez sur l’appareil principal, puis faites rejoindre les autres appareils avec de nouveaux codes d’appairage.',
+  'settings.sync.error.resetFailed':
+    'Impossible de réinitialiser la synchronisation locale. Attendez la fin des autres opérations de synchronisation puis réessayez.',
+  'settings.sync.close': 'Fermer',
+  'settings.sync.never': 'Jamais',
+  'settings.sync.status.title': 'Synchronisation des appareils',
+  'settings.sync.status.description':
+    'Consultez l’état de la synchronisation, les tâches en attente et les copies de conflit.',
+  'settings.sync.config.settingsTitle': 'Paramètres de synchronisation',
+  'settings.sync.config.settingsDescription':
+    'Configurez la synchronisation automatique, sa portée et la portée des identifiants. Les modifications s’appliquent après enregistrement.',
+  'settings.sync.config.expand': 'Afficher les paramètres',
+  'settings.sync.config.collapse': 'Masquer les paramètres',
+  'settings.sync.status.toggleFailed': 'Impossible de modifier le commutateur de synchronisation. Veuillez réessayer.',
+  'settings.sync.status.disabledHint':
+    'La synchronisation est désactivée. Les réglages, l’appairage et la gestion des appareils sont masqués ; la configuration existante est conservée et réapparaîtra à la réactivation.',
+  'settings.sync.status.disabledSaveHint':
+    'Enregistrez pour appliquer la désactivation. La configuration de synchronisation existante est conservée et réutilisable à la réactivation.',
+  'settings.sync.status.notConfigured': 'Non configuré',
+  'settings.sync.status.configured': 'Configuré',
+  'settings.sync.status.enabled': 'Activé',
+  'settings.sync.status.disabled': 'Désactivé',
+  'settings.sync.status.notConfiguredHint':
+    'La synchronisation est une configuration partagée unique : après l’enregistrement, cet appareil devient le premier nœud (principal), crée le groupe et envoie ses données locales. Pour connecter d’autres appareils, faites-les pointer vers la même cible de sauvegarde, puis rejoignez avec un code d’appairage généré ici plutôt que d’enregistrer un groupe distinct.',
+  'settings.sync.status.targetNotConfigured':
+    'Aucune cible de sauvegarde n’est configurée. Enregistrez un emplacement de stockage dans Paramètres → Sauvegarde et synchronisation avant d’activer la synchronisation.',
+  'settings.sync.status.revoked':
+    'Cet appareil a été révoqué par un autre appareil : il ne peut plus se synchroniser, inviter de nouveaux appareils ni enregistrer les réglages. Exécutez d’abord « Réinitialiser la synchronisation locale », puis rejoignez à nouveau avec un nouveau code d’appairage généré sur un appareil de confiance.',
+  'settings.sync.status.targetMismatch':
+    'La cible de sauvegarde a changé après la liaison de la synchronisation : l’emplacement actuel ne correspond plus aux enregistrements. Restaurez la cible d’origine ou utilisez « Réinitialiser la synchronisation locale » pour effacer l’ancienne liaison et rejoindre à nouveau.',
+  'settings.sync.status.deviceNameLabel': 'Nom de cet appareil',
+  'settings.sync.status.lastSyncLabel': 'Dernière synchronisation',
+  'settings.sync.status.lastAttemptLabel': 'Dernière tentative',
+  'settings.sync.status.lastErrorLabel': 'Dernière erreur',
+  'settings.sync.status.pendingLabel': 'Envois en attente',
+  'settings.sync.status.conflictsLabel': 'Copies de conflit',
+  'settings.sync.status.errorCode': 'Code d’erreur : {code}',
+  'settings.sync.run': 'Synchroniser maintenant',
+  'settings.sync.runRetry': 'Réessayer la synchronisation',
+  'settings.sync.running': 'Synchronisation…',
+  'settings.sync.runSuccess':
+    'Synchronisation terminée : {pushed} envoyé(s), {pulled} reçu(s), {pending} en attente, {conflicts} conflit(s).',
+  'settings.sync.runFailed': 'La synchronisation a échoué. Vérifiez les détails de l’erreur, puis réessayez.',
+  'settings.sync.runDisabledNotConfigured': 'Configurez et enregistrez d’abord la synchronisation, puis lancez-la.',
+  'settings.sync.runDisabledDisabled': 'La synchronisation est désactivée ; activez-la et enregistrez d’abord.',
+  'settings.sync.runDisabledRevoked': 'Cet appareil a été révoqué et ne peut pas se synchroniser.',
+  'settings.sync.runDisabledTarget': 'Aucune cible de sauvegarde utilisable n’est configurée.',
+  'settings.sync.runDisabledMismatch': 'La cible de sauvegarde a changé, la synchronisation est impossible.',
+  'settings.sync.config.title': 'Paramètres de synchronisation',
+  'settings.sync.config.description':
+    'Configurez l’activation de la synchronisation, la politique d’identifiants, la synchronisation automatique et le périmètre de synchronisation.',
+  'settings.sync.config.enabled': 'Activer la synchronisation',
+  'settings.sync.config.enabledDescriptionNew':
+    'La première activation crée l’identité de synchronisation de cet appareil et verrouille la politique d’identifiants ; vous pourrez la désactiver ou la réactiver ensuite.',
+  'settings.sync.config.enabledDescriptionExisting':
+    'La désactivation arrête la synchronisation automatique et manuelle, mais conserve l’identité et l’enregistrement de cet appareil.',
+  'settings.sync.config.enabledLockedTarget':
+    'Configurez d’abord une cible de sauvegarde, puis activez la synchronisation.',
+  'settings.sync.config.includeCredentials': 'Inclure les identifiants dans la synchronisation',
+  'settings.sync.config.includeCredentialsDescription':
+    'Si cette option est activée, les mots de passe, clés privées et identifiants de proxy sont chiffrés de bout en bout et synchronisés vers les appareils de confiance ; si elle est désactivée, ces identifiants ne quittent jamais cet appareil. Ce réglage est verrouillé après la première activation et doit être identique sur tous les appareils.',
+  'settings.sync.config.includeCredentialsLocked':
+    'La politique d’identifiants est verrouillée depuis la première activation et ne peut plus être modifiée ; elle doit être identique sur tous les appareils de confiance.',
+  'settings.sync.config.autoSync': 'Synchronisation automatique',
+  'settings.sync.config.autoSyncDescription':
+    'Pendant l’exécution de l’application, les modifications sont synchronisées en arrière-plan avec les appareils de confiance.',
+  'settings.sync.config.saving': 'Enregistrement…',
+  'settings.sync.config.save': 'Enregistrer les paramètres de synchronisation',
+  'settings.sync.config.saved': 'Paramètres de synchronisation enregistrés.',
+  'settings.sync.config.enabledSaved': 'Synchronisation activée et enregistrée.',
+  'settings.sync.config.saveFailed': 'Impossible d’enregistrer les paramètres de synchronisation.',
+  'settings.sync.config.enableRequired': 'Activez « Activer la synchronisation » avant d’enregistrer.',
+  'settings.sync.config.deviceNameRequired': 'Saisissez un nom d’appareil.',
+  'settings.sync.config.deviceNameTooLong': 'Le nom de l’appareil ne doit pas dépasser 64 octets.',
+  'settings.sync.config.deviceNameInvalid':
+    'Le nom de l’appareil ne doit contenir ni caractères de contrôle ni espaces au début ou à la fin.',
+  'settings.sync.pairing.title': 'Appairage des appareils',
+  'settings.sync.pairing.description':
+    'Invitez un nouvel appareil avec un code d’appairage à usage unique, ou saisissez un code pour rejoindre un groupe de synchronisation existant.',
+  'settings.sync.pairing.inviteLabel': 'Inviter un nouvel appareil',
+  'settings.sync.pairing.inviteDescription':
+    'Générez un code d’appairage à usage unique et saisissez-le sur un nouvel appareil connecté à la même cible de sauvegarde pour rejoindre la synchronisation.',
+  'settings.sync.pairing.inviteCreate': 'Créer un code d’appairage',
+  'settings.sync.pairing.inviteDisabledHint':
+    'Activez et enregistrez d’abord la synchronisation, et vérifiez que cet appareil n’est pas révoqué, pour créer un code d’appairage.',
+  'settings.sync.pairing.inviteDisabledTarget':
+    'Configurez d’abord une cible de sauvegarde utilisable et vérifiez qu’elle correspond à la cible de synchronisation.',
+  'settings.sync.pairing.joinLabel': 'Rejoindre une synchronisation existante',
+  'settings.sync.pairing.joinDescription':
+    'Un autre appareil se synchronise déjà ? Saisissez le code d’appairage à usage unique qu’il a généré pour que cet appareil rejoigne le même groupe.',
+  'settings.sync.invite.title': 'Inviter un nouvel appareil',
+  'settings.sync.invite.description':
+    'Saisissez le nom du nouvel appareil pour générer un code d’appairage affiché ici une seule fois.',
+  'settings.sync.invite.nameLabel': 'Nom du nouvel appareil',
+  'settings.sync.invite.namePlaceholder': 'Par ex. iPhone ou ordinateur du bureau',
+  'settings.sync.invite.nameHint': 'Jusqu’à 64 octets ; les caractères de contrôle ne sont pas autorisés.',
+  'settings.sync.invite.generate': 'Générer le code d’appairage',
+  'settings.sync.invite.generating': 'Génération…',
+  'settings.sync.invite.codeLabel': 'Code d’appairage à usage unique',
+  'settings.sync.invite.expires': 'Valable jusqu’au {time} (expire dans 15 minutes)',
+  'settings.sync.invite.onceWarning':
+    'Le code d’appairage n’est affiché qu’une seule fois et disparaît à la fermeture de cette boîte de dialogue ; remettez-le au nouvel appareil en personne ou par un canal de confiance avant expiration.',
+  'settings.sync.invite.copy': 'Copier le code',
+  'settings.sync.invite.copied': 'Copié',
+  'settings.sync.invite.copyFailed':
+    'Impossible de copier automatiquement ; sélectionnez le code d’appairage et copiez-le manuellement.',
+  'settings.sync.invite.failed':
+    'Impossible de générer un code d’appairage. Vérifiez la cible de sauvegarde et l’état de synchronisation, puis réessayez.',
+  'settings.sync.invite.done': 'Terminé',
+  'settings.sync.join.codeLabel': 'Code d’appairage',
+  'settings.sync.join.codePlaceholder': 'Collez ou saisissez le code à usage unique commençant par QTSYNC-',
+  'settings.sync.join.codeRequired': 'Saisissez un code d’appairage.',
+  'settings.sync.join.submit': 'Rejoindre',
+  'settings.sync.join.submitting': 'Connexion…',
+  'settings.sync.join.success': 'Synchronisation rejointe ; tentative de synchronisation immédiate en cours.',
+  'settings.sync.join.failed':
+    'Impossible de rejoindre la synchronisation. Vérifiez le code d’appairage, la cible de sauvegarde et le réseau, puis réessayez.',
+  'settings.sync.join.syncFailed':
+    'La synchronisation a été rejointe, mais la synchronisation immédiate a échoué ; cliquez ultérieurement sur « Synchroniser maintenant » pour réessayer.',
+  'settings.sync.devices.title': 'Appareils de confiance',
+  'settings.sync.devices.description':
+    'Consultez les appareils de ce groupe de synchronisation ; les appareils révoqués ne peuvent plus se synchroniser.',
+  'settings.sync.devices.manageTitle': 'Gestion des appareils',
+  'settings.sync.devices.manageDescription':
+    'Appairez un nouvel appareil, vérifiez les appareils de confiance et révoquez un appareil perdu.',
+  'settings.sync.devices.emptyTitle': 'Aucun appareil de confiance',
+  'settings.sync.devices.empty': 'Activez la synchronisation ou rejoignez un autre appareil pour voir la liste ici.',
+  'settings.sync.devices.thisDevice': 'Cet appareil',
+  'settings.sync.devices.revoked': 'Révoqué',
+  'settings.sync.devices.revokedAt': 'Révoqué le {time}',
+  'settings.sync.devices.joinedAt': 'A rejoint le {time}',
+  'settings.sync.devices.revoke': 'Révoquer l’appareil',
+  'settings.sync.devices.revokeAria': 'Révoquer l’appareil {name}',
+  'settings.sync.revoke.title': 'Révoquer l’appareil ?',
+  'settings.sync.revoke.description':
+    'Après la révocation, cet appareil ne peut plus se synchroniser et la clé de synchronisation (epoch) est renouvelée pour que les modifications ultérieures ne lui soient plus visibles.',
+  'settings.sync.revoke.warning':
+    'Vous allez révoquer « {name} ». Cette action est irréversible ; pour le réintégrer, il faudra un nouveau code d’appairage.',
+  'settings.sync.revoke.confirm': 'Révoquer l’appareil',
+  'settings.sync.revoke.revoking': 'Révocation…',
+  'settings.sync.revoke.failed': 'Impossible de révoquer l’appareil. Réessayez plus tard.',
+  'settings.sync.revoke.success': 'Appareil révoqué et clé de synchronisation renouvelée.',
+  'settings.sync.conflicts.title': 'Conflits de synchronisation en attente',
+  'settings.sync.conflicts.description':
+    'Lorsque plusieurs appareils modifient le même enregistrement, Qterm conserve une copie en conflit en attendant votre choix ; l’enregistrement actuel n’est ni écrasé ni fusionné automatiquement avant votre décision.',
+  'settings.sync.conflicts.empty':
+    'Aucune copie de conflit à traiter ; elles ont peut-être été résolues ou fusionnées par un autre appareil.',
+  'settings.sync.conflicts.untitled': 'Enregistrement sans titre',
+  'settings.sync.conflicts.fromDevice': 'Provenance : {device}',
+  'settings.sync.conflicts.keep': 'Conserver la copie',
+  'settings.sync.conflicts.discard': 'Ignorer la copie',
+  'settings.sync.conflicts.keepAria': 'Conserver la copie de conflit de {label}',
+  'settings.sync.conflicts.discardAria': 'Ignorer la copie de conflit de {label}',
+  'settings.sync.conflicts.kept': 'Copie conservée et envoyée.',
+  'settings.sync.conflicts.discarded': 'Copie ignorée.',
+  'settings.sync.conflicts.failed': 'Impossible de traiter ce conflit. Actualisez et réessayez.',
+  'settings.sync.conflicts.keepSyncFailed':
+    'Copie conservée, mais l’envoi a échoué ; réessayez la synchronisation plus tard.',
+  'settings.sync.error.alreadyConfigured':
+    'La synchronisation est déjà configurée sur cet appareil ; impossible de la rejoindre à nouveau.',
+  'settings.sync.error.applyFailed':
+    'Certaines modifications synchronisées n’ont pas pu être appliquées aux données locales. Réessayez.',
+  'settings.sync.error.busy':
+    'Une autre opération de synchronisation est en cours ; attendez qu’elle se termine et réessayez.',
+  'settings.sync.error.conflictNotFound': 'Cette copie de conflit n’existe plus ; actualisez la liste et réessayez.',
+  'settings.sync.error.deviceNotFound':
+    'Appareil introuvable ; il a peut-être été supprimé ou révoqué. Actualisez et réessayez.',
+  'settings.sync.error.deviceRevoked':
+    'Cet appareil a été révoqué et ne peut plus se synchroniser. Réinitialisez d’abord la synchronisation locale, puis rejoignez à nouveau avec un nouveau code d’appairage généré sur un appareil de confiance.',
+  'settings.sync.error.failed': 'L’opération de synchronisation a échoué. Réessayez plus tard.',
+  'settings.sync.error.integrity':
+    'Le contrôle d’intégrité des données de synchronisation a échoué ; elles sont peut-être endommagées.',
+  'settings.sync.error.invalidInput':
+    'Les paramètres de synchronisation ou les informations d’appairage sont invalides. Vérifiez-les et réessayez.',
+  'settings.sync.error.invalidInvite':
+    'Le format du code d’appairage est invalide. Vérifiez qu’il a été collé en entier et réessayez.',
+  'settings.sync.error.inviteExpired':
+    'Le code d’appairage a expiré. Générez-en un nouveau sur l’autre appareil et réessayez.',
+  'settings.sync.error.inviteUnavailable':
+    'Le code d’appairage n’est plus valide ou n’existe pas. Générez-en un nouveau sur l’autre appareil et réessayez.',
+  'settings.sync.error.notConfigured': 'La synchronisation n’est pas encore prête. Réessayez plus tard.',
+  'settings.sync.error.notEnabled':
+    'La synchronisation n’est pas activée ou est déjà configurée ; activez-la et enregistrez-la d’abord.',
+  'settings.sync.error.policyLocked':
+    'La politique d’identifiants est verrouillée après la première activation de la synchronisation et ne peut pas être modifiée.',
+  'settings.sync.error.rollbackDetected':
+    'Les données de synchronisation distantes sont plus anciennes que l’enregistrement de cet appareil ou ont été effacées ; elles ont peut-être été restaurées ou remplacées, l’opération a donc été refusée. Si elles ont été supprimées par erreur, restaurez-les d’abord depuis la corbeille du cloud et réessayez. Si elles sont irrécupérables et que les anciens appareils sont arrêtés, utilisez « Réinitialiser la synchronisation locale » pour reconstruire le groupe ou rejoignez-le avec un nouveau code d’appairage.',
+  'settings.sync.error.targetAuth':
+    'La cible de synchronisation a refusé les identifiants. Vérifiez le nom d’utilisateur et le mot de passe ou la clé d’accès dans les paramètres de la cible de sauvegarde.',
+  'settings.sync.error.targetChanged':
+    'La cible de sauvegarde a changé après la liaison de la synchronisation : ce groupe ne peut plus se synchroniser. Restaurez la cible d’origine. Si le changement est voulu, réinitialisez d’abord la synchronisation locale, puis enregistrez et rejoignez à nouveau.',
+  'settings.sync.error.targetMismatch':
+    'La cible de sauvegarde ne correspond pas à celle liée à la synchronisation. Restaurez la cible d’origine ou utilisez « Réinitialiser la synchronisation locale » pour effacer l’ancienne liaison, puis enregistrez et rejoignez à nouveau.',
+  'settings.sync.error.targetNotConfigured':
+    'Aucune cible de sauvegarde n’est configurée. Enregistrez d’abord une cible dans Paramètres → Sauvegarde et synchronisation, puis utilisez la synchronisation.',
+  'settings.sync.error.targetRejected':
+    'La cible de sauvegarde a refusé la demande de synchronisation. Vérifiez la configuration du stockage, ses autorisations et son espace libre.',
+  'settings.sync.error.targetTransport':
+    'Impossible de joindre la cible de synchronisation. Vérifiez le chemin de sauvegarde ou la connexion réseau.',
+  'settings.sync.error.cancelled': 'L’opération a été annulée.',
+  'settings.sync.error.timeout': 'L’opération a expiré. Réessayez.',
+  'settings.sync.error.unknown': 'Une erreur inconnue s’est produite pendant la synchronisation. Réessayez.',
+  'settings.sync.scope.title': 'Périmètre de synchronisation',
+  'settings.sync.scope.description':
+    'Synchronise les ressources logiques telles que les hôtes, groupes, extraits, proxys et règles d’invite des identifiants, ainsi que les préférences portables (thème, langue, apparence du terminal), les paramètres de contexte IA, les règles de commandes IA et les empreintes des hôtes connus.',
+  'settings.sync.scope.credentials':
+    'Les identifiants (mots de passe, clés privées, identifiants de proxy, etc.) ne sont chiffrés de bout en bout et synchronisés vers les appareils de confiance que si « Inclure les identifiants » est activé ; sinon, ils ne quittent jamais cet appareil.',
+  'settings.sync.scope.excluded':
+    'Les jetons d’accès, les variables d’environnement MCP, les chemins locaux, la position des fenêtres, les enregistrements, les journaux et tout autre secret ou valeur propre à l’appareil ne sont jamais synchronisés.',
+  'settings.sync.conflicts.collections.host': 'Hôte',
+  'settings.sync.conflicts.collections.group': 'Groupe d’hôtes',
+  'settings.sync.conflicts.collections.snippet': 'Extrait',
+  'settings.sync.conflicts.collections.snippetGroup': 'Groupe d’extraits',
+  'settings.sync.conflicts.collections.credential': 'Identifiant',
+  'settings.sync.conflicts.collections.proxy': 'Proxy',
+  'settings.sync.conflicts.collections.promptRule': 'Règle d’invite des identifiants',
+  'settings.sync.conflicts.collections.preference': 'Préférences portables',
+  'settings.sync.conflicts.collections.aiContext': 'Paramètres de contexte IA',
+  'settings.sync.conflicts.collections.aiRules': 'Règles de commandes IA',
+  'settings.sync.conflicts.collections.knownHost': 'Empreintes des hôtes connus',
+  'settings.sync.conflicts.collections.unknown': 'Autres données synchronisées',
+  'settings.ai.memory.title': "Mémoire à long terme de l'IA",
+  'settings.ai.memory.description':
+    "Enregistrez des préférences, contraintes de projet ou notes d'hôte réutilisables entre les conversations. Elles sont injectées uniquement comme informations de référence, sans remplacer les instructions système ni la demande en cours.",
+  'settings.ai.memory.hint':
+    "Jusqu'à 100 souvenirs de 500 caractères. La mémoire globale s'applique à toutes les conversations, la mémoire d'hôte uniquement à cet hôte.",
+  'settings.ai.memory.add': 'Nouveau souvenir',
+  'settings.ai.memory.refresh': 'Actualiser la mémoire',
+  'settings.ai.memory.loading': 'Chargement de la mémoire à long terme…',
+  'settings.ai.memory.emptyTitle': "Aucun souvenir pour l'instant",
+  'settings.ai.memory.emptyHint':
+    'Cliquez sur « Nouveau souvenir » pour enregistrer une préférence globale ou une note propre à un hôte.',
+  'settings.ai.memory.scope': 'Portée',
+  'settings.ai.memory.scopeGlobal': 'Globale (toutes les conversations)',
+  'settings.ai.memory.scopeHostUnknown': 'Hôte inconnu',
+  'settings.ai.memory.edit': 'Modifier le souvenir',
+  'settings.ai.memory.delete': 'Supprimer le souvenir',
+  'settings.ai.memory.editTitle': 'Modifier le souvenir',
+  'settings.ai.memory.createTitle': 'Nouveau souvenir',
+  'settings.ai.memory.textLabel': 'Contenu du souvenir',
+  'settings.ai.memory.textPlaceholder':
+    'Ex. : les hôtes de production sont en lecture seule ; confirmer avant toute modification.',
+  'settings.ai.memory.textCount': '{count}/500 car.',
+  'settings.ai.memory.invalid': 'Saisissez 1 à 500 caractères (pas seulement des espaces).',
+  'settings.ai.memory.formHint':
+    'Les souvenirs enregistrés sont injectés comme référence dans les futures requêtes Agent et chat. Ils ne remplacent pas les instructions système, les règles de sécurité ni la demande en cours.',
+  'settings.ai.memory.cancel': 'Annuler',
+  'settings.ai.memory.save': 'Enregistrer',
+  'settings.ai.memory.saving': 'Enregistrement…',
+  'settings.ai.memory.saved': 'Souvenir enregistré',
+  'settings.ai.memory.saveFailed': "Échec de l'enregistrement du souvenir",
+  'settings.ai.memory.deleteTitle': 'Supprimer ce souvenir ?',
+  'settings.ai.memory.deleteConfirm': 'Il ne sera plus utilisé par les futures requêtes Agent et chat : {text}',
+  'settings.ai.memory.deleting': 'Suppression…',
+  'settings.ai.memory.deleted': 'Souvenir supprimé',
+  'settings.ai.memory.deleteFailed': 'Échec de la suppression du souvenir',
+  'settings.ai.memory.loadFailed': 'Échec du chargement des souvenirs',
+  'settings.backup.config.targetOneDrive': 'OneDrive',
+  'settings.backup.config.targetOneDriveDescription':
+    'Sauvegardes chiffrées de bout en bout dans le dossier d’application OneDrive',
+  'settings.backup.config.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.config.targetGitHubGistDescription':
+    'Petites sauvegardes chiffrées dans un Gist secret (emplacements limités ; WebDAV ou S3 recommandé)',
+  'settings.backup.config.targetGiteeSnippet': 'Extrait de code Gitee',
+  'settings.backup.config.targetGiteeSnippetDescription':
+    'Une sauvegarde chiffrée unique dans un extrait privé (10 emplacements de fichiers ; WebDAV ou S3 recommandé)',
+  'settings.backup.config.gistGiteeRecommendation':
+    'Recommandé : pour des sauvegardes automatiques régulières, plusieurs versions à conserver ou davantage de données à synchroniser, utilisez WebDAV ou un stockage compatible S3 ; Gist/Gitee ne conviennent qu’aux petits volumes et aux sauvegardes peu fréquentes.',
+  'settings.backup.status.targetOneDrive': 'OneDrive',
+  'settings.backup.status.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.status.targetGiteeSnippet': 'Extrait de code Gitee',
+  'settings.backup.config.deviceName': 'Nom d’appareil par défaut',
+  'settings.backup.config.deviceNamePlaceholder': 'Ex. : Mon ordinateur portable',
+  'settings.backup.config.deviceNameHint':
+    'Identifie les nouvelles sauvegardes et l’appareil lors de la première activation de la synchronisation. Les appareils associés conservent leur nom actuel.',
+  'settings.backup.validation.deviceNameTooLong': 'Le nom de l’appareil ne doit pas dépasser 64 octets.',
+  'settings.backup.validation.deviceNameInvalid':
+    'Le nom de l’appareil contient des caractères non valides (les caractères de contrôle sont interdits).',
+  'settings.backup.config.oneDriveClientId': 'ID client OneDrive',
+  'settings.backup.config.oneDriveClientIdPlaceholder': 'Saisissez l’ID de l’application Entra (client public)',
+  'settings.backup.config.oneDriveClientIdHint':
+    'ID d’application cliente publique inscrite dans Microsoft Entra ID. Autorisez le flux de code d’appareil et l’accès aux fichiers OneDrive.',
+  'settings.backup.config.oneDriveNamespace': 'Espace de noms distant',
+  'settings.backup.config.oneDriveNamespacePlaceholder': 'default',
+  'settings.backup.config.oneDriveNamespaceHint':
+    'Sépare les sauvegardes sous un même Client ID. 1 à 64 lettres, chiffres, points, tirets bas ou traits d’union ; doit commencer par une lettre ou un chiffre ; par défaut default.',
+  'settings.backup.config.oneDriveAuth': 'Autorisation OneDrive',
+  'settings.backup.config.oneDriveAuthHint':
+    'Effectuez l’autorisation par code d’appareil lors de la première utilisation ou après avoir changé le Client ID. Avec le même Client ID, l’autorisation enregistrée est réutilisée (l’espace de noms peut changer).',
+  'settings.backup.config.oneDriveAuthConnected': 'Autorisé',
+  'settings.backup.config.oneDriveConnect': 'Connecter OneDrive',
+  'settings.backup.config.oneDriveReconnect': 'Réautoriser',
+  'settings.backup.validation.oneDriveClientIdRequired': 'Saisissez un OneDrive Client ID.',
+  'settings.backup.validation.oneDriveClientIdInvalid':
+    'Le Client ID OneDrive doit contenir 1 à 128 lettres, chiffres, points, tirets bas ou traits d’union.',
+  'settings.backup.validation.oneDriveNamespaceInvalid':
+    'L’espace de noms distant doit contenir 1 à 64 lettres, chiffres, points, tirets bas ou traits d’union et commencer par une lettre ou un chiffre.',
+  'settings.backup.validation.oneDriveAuthRequired':
+    'Effectuez l’autorisation OneDrive ou réutilisez l’autorisation enregistrée avant d’enregistrer.',
+  'settings.backup.validation.oneDriveAuthExpired':
+    'L’autorisation OneDrive a expiré ou n’est plus valide. Reconnectez OneDrive.',
+  'settings.backup.oneDriveAuth.title': 'Connecter OneDrive',
+  'settings.backup.oneDriveAuth.description':
+    'Ouvrez la page de vérification dans votre navigateur, saisissez le code d’appareil ci-dessous et connectez-vous avec votre compte Microsoft.',
+  'settings.backup.oneDriveAuth.starting': 'Démarrage de l’autorisation par code d’appareil…',
+  'settings.backup.oneDriveAuth.userCode': 'Code d’appareil',
+  'settings.backup.oneDriveAuth.verificationUri': 'Page de vérification',
+  'settings.backup.oneDriveAuth.openLink': 'Ouvrir la page de vérification',
+  'settings.backup.oneDriveAuth.copyCode': 'Copier le code',
+  'settings.backup.oneDriveAuth.copyLink': 'Copier le lien',
+  'settings.backup.oneDriveAuth.copied': 'Copié',
+  'settings.backup.oneDriveAuth.copyFailed': 'Échec de la copie. Sélectionnez et copiez manuellement.',
+  'settings.backup.oneDriveAuth.waiting': 'En attente de la fin de l’autorisation dans le navigateur…',
+  'settings.backup.oneDriveAuth.slowDown':
+    'Le service d’autorisation demande de ralentir l’interrogation ; toujours en attente…',
+  'settings.backup.oneDriveAuth.expires': 'L’autorisation expire à {time} ({remaining} restant)',
+  'settings.backup.oneDriveAuth.declined': 'L’autorisation a été refusée. Fermez et réessayez.',
+  'settings.backup.oneDriveAuth.expired': 'Le code d’appareil a expiré. Fermez et réessayez.',
+  'settings.backup.oneDriveAuth.completedToast': 'OneDrive autorisé. Enregistrez la configuration.',
+  'settings.backup.oneDriveAuth.startFailed':
+    'Impossible de démarrer l’autorisation OneDrive. Vérifiez le Client ID et le réseau, puis réessayez.',
+  'settings.backup.oneDriveAuth.pollFailed':
+    'Impossible de vérifier l’état de l’autorisation OneDrive. Réessayez plus tard.',
+  'settings.backup.oneDriveAuth.cancel': 'Annuler',
+  'settings.backup.oneDriveAuth.close': 'Fermer',
+  'settings.backup.config.gitHubGistId': 'ID du Gist',
+  'settings.backup.config.gitHubGistIdPlaceholder': 'Saisissez l’ID du Gist privé',
+  'settings.backup.config.gitHubGistIdHint':
+    'Créez d’abord un Gist secret sur GitHub, puis saisissez son ID. Cette version ne crée pas de Gist automatiquement.',
+  'settings.backup.config.gitHubToken': 'Jeton GitHub',
+  'settings.backup.config.gitHubTokenPlaceholder': 'Saisissez un Personal Access Token (portée gist requise)',
+  'settings.backup.config.gitHubTokenKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser le jeton actuel',
+  'settings.backup.config.gitHubTokenHint':
+    'Le jeton est envoyé uniquement au backend local et stocké chiffré ; il n’est jamais réaffiché ni enregistré dans le navigateur. Utilisez un jeton avec la seule portée gist.',
+  'settings.backup.config.gitHubGistLimitHint':
+    'GitHub Gist accepte des objets d’environ 4 Mio au maximum, jusqu’à 300 fichiers et 100 sauvegardes. Il prend en charge la synchronisation de configuration, mais pas celle de l’historique des sessions ni des enregistrements. En cas de saturation, Qterm récupère d’abord en sécurité les anciennes sauvegardes au-delà de la politique de conservation ; si l’espace reste insuffisant ou pour plusieurs versions/appareils, utilisez WebDAV ou un stockage compatible S3.',
+  'settings.backup.validation.gitHubGistIdRequired': 'Saisissez un ID de Gist.',
+  'settings.backup.validation.gitHubGistIdInvalid':
+    'L’ID du Gist doit contenir 1 à 128 lettres, chiffres, tirets bas ou traits d’union.',
+  'settings.backup.validation.gitHubTokenRequired': 'Saisissez un GitHub Personal Access Token.',
+  'settings.backup.validation.gitHubTokenInvalid':
+    'Le jeton GitHub doit contenir 1 à 4096 octets sans caractères de contrôle.',
+  'settings.backup.config.giteeSnippetId': 'ID de l’extrait',
+  'settings.backup.config.giteeSnippetIdPlaceholder': 'Saisissez l’ID de l’extrait Gitee privé',
+  'settings.backup.config.giteeSnippetIdHint':
+    'Créez d’abord un extrait privé sur Gitee, puis saisissez son ID. Cette version ne crée pas d’extrait automatiquement.',
+  'settings.backup.config.giteeToken': 'Jeton d’accès Gitee',
+  'settings.backup.config.giteeTokenPlaceholder': 'Saisissez un jeton privé (portée gists requise)',
+  'settings.backup.config.giteeTokenKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser le jeton actuel',
+  'settings.backup.config.giteeTokenHint':
+    'Le jeton est envoyé uniquement au backend local et stocké chiffré ; il n’est jamais réaffiché ni enregistré dans le navigateur. Utilisez un jeton privé avec la seule portée gists.',
+  'settings.backup.config.giteeSnippetLimitHint':
+    'Un extrait Gitee contient au maximum 10 fichiers (y compris le keyring, les sauvegardes et les autres fichiers) et ne prend en charge que « conserver uniquement la dernière ». En cas de saturation, Qterm récupère d’abord en sécurité les anciennes sauvegardes ; si l’espace reste insuffisant ou les sauvegardes sont volumineuses, utilisez WebDAV ou un stockage compatible S3.',
+  'settings.backup.config.giteeModeNote':
+    'Les extraits Gitee contiennent au maximum 10 fichiers et ne prennent en charge que le mode de sauvegarde « conserver uniquement la dernière ».',
+  'settings.backup.validation.giteeSnippetIdRequired': 'Saisissez un ID d’extrait Gitee.',
+  'settings.backup.validation.giteeSnippetIdInvalid':
+    'L’ID de l’extrait Gitee doit contenir 1 à 128 lettres, chiffres, tirets bas ou traits d’union.',
+  'settings.backup.validation.giteeTokenRequired': 'Saisissez un jeton d’accès Gitee.',
+  'settings.backup.validation.giteeTokenInvalid':
+    'Le jeton Gitee doit contenir 1 à 4096 octets sans caractères de contrôle.',
+  'settings.backup.validation.giteeLatestOnly':
+    'Les extraits Gitee ne prennent en charge que le mode « conserver uniquement la dernière ».',
+  'settings.backup.validation.retentionMax': 'Conservez au maximum {max} sauvegardes.',
+  'settings.backup.config.targetDropbox': 'Dropbox',
+  'settings.backup.config.targetDropboxDescription':
+    'Sauvegarde et synchronisation manuelles via OAuth vers Dropbox. Saisissez les identifiants de votre propre application Dropbox ; les jetons restent sur le backend local.',
+  'settings.backup.config.dropboxCredentialHint':
+    'Saisissez les identifiants de l’application Dropbox que vous avez créée. Une application à accès limité (App Folder) est recommandée ; les jetons sont chiffrés sur le backend local et ne sont plus jamais affichés.',
+  'settings.backup.config.dropboxClientId': 'Clé d’application Dropbox (Client ID)',
+  'settings.backup.config.dropboxClientIdPlaceholder': 'Saisissez votre clé d’application Dropbox',
+  'settings.backup.config.dropboxClientSecret': 'Secret d’application Dropbox (Client Secret)',
+  'settings.backup.config.dropboxClientSecretPlaceholder': 'Saisissez le secret de l’application Dropbox',
+  'settings.backup.config.dropboxClientSecretKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.dropboxRefreshToken': 'Jeton de rafraîchissement Dropbox',
+  'settings.backup.config.dropboxRefreshTokenPlaceholder': 'Saisissez le jeton de rafraîchissement Dropbox',
+  'settings.backup.config.dropboxRefreshTokenKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.dropboxAccessToken': 'Jeton d’accès Dropbox (facultatif)',
+  'settings.backup.config.dropboxAccessTokenPlaceholder': 'Jeton d’accès ponctuel facultatif',
+  'settings.backup.config.dropboxRoot': 'Dossier racine Dropbox (facultatif)',
+  'settings.backup.config.dropboxRootPlaceholder': 'Par défaut : qterm-backup/v1',
+  'settings.backup.config.s3VirtualHost': 'Adressage de type virtual-hosted-style',
+  'settings.backup.config.s3VirtualHostHint':
+    'Utilisez des requêtes avec le bucket dans le nom d’hôte pour les services compatibles S3 qui exigent l’accès virtual-hosted-style. Le point de terminaison doit être un nom DNS, pas une adresse IP. Le style path reste la valeur par défaut.',
+  'settings.backup.config.targetPan123': '123 Cloud',
+  'settings.backup.config.targetPan123Description':
+    'Sauvegardez et synchronisez vers 123 Cloud avec les identifiants d application Open Platform (Client ID et Client Secret).',
+  'settings.backup.config.pan123CredentialHint':
+    'Utilise les identifiants de votre application 123 Cloud Open Platform. Les jetons d accès sont actualisés automatiquement et stockés chiffrés localement ; ils n entrent pas dans les données de sauvegarde ou de synchronisation.',
+  'settings.backup.config.pan123ClientId': '123 Cloud Client ID',
+  'settings.backup.config.pan123ClientIdPlaceholder': 'Saisissez le Client ID de l application Open Platform',
+  'settings.backup.config.pan123ClientSecret': '123 Cloud Client Secret',
+  'settings.backup.config.pan123ClientSecretPlaceholder': 'Saisissez le Client Secret de l application Open Platform',
+  'settings.backup.config.pan123ClientSecretKeptPlaceholder': 'Enregistré - laissez vide pour réutiliser',
+  'settings.backup.config.pan123Root': 'Dossier racine 123 Cloud (facultatif)',
+  'settings.backup.config.pan123RootPlaceholder': 'Par défaut : qterm-backup/v1',
+  'settings.backup.config.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.config.targetYandexDiskDescription':
+    'Sauvegardez et synchronisez vers Yandex Disk avec un Client ID, un Client Secret et un Refresh Token OAuth manuels.',
+  'settings.backup.config.yandexDiskCredentialHint':
+    'Nécessite une application OAuth Yandex disposant des droits de lecture et écriture du disque. Les jetons sont stockés chiffrés localement et n entrent pas dans les données de sauvegarde ou de synchronisation.',
+  'settings.backup.config.yandexDiskClientId': 'Yandex Disk Client ID',
+  'settings.backup.config.yandexDiskClientIdPlaceholder': 'Saisissez le Client ID OAuth Yandex',
+  'settings.backup.config.yandexDiskClientSecret': 'Yandex Disk Client Secret',
+  'settings.backup.config.yandexDiskClientSecretPlaceholder': 'Saisissez le Client Secret OAuth Yandex',
+  'settings.backup.config.yandexDiskClientSecretKeptPlaceholder': 'Enregistré - laissez vide pour réutiliser',
+  'settings.backup.config.yandexDiskRefreshToken': 'Yandex Disk Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenPlaceholder': 'Saisissez le Refresh Token OAuth',
+  'settings.backup.config.yandexDiskRefreshTokenKeptPlaceholder': 'Enregistré - laissez vide pour réutiliser',
+  'settings.backup.config.yandexDiskAccessToken': 'Yandex Disk Access Token (facultatif)',
+  'settings.backup.config.yandexDiskAccessTokenPlaceholder': 'Access Token temporaire facultatif',
+  'settings.backup.config.yandexDiskAccessTokenKeptPlaceholder': 'Enregistré - laissez vide pour réutiliser',
+  'settings.backup.config.yandexDiskAppFolder': 'Utiliser uniquement le dossier de l’application (app:/)',
+  'settings.backup.config.yandexDiskAppFolderHint':
+    'Activez uniquement si l’application OAuth ne dispose que de l’autorisation Dossier de l’application (cloud_api:disk.app_folder). Les objets utilisent app:/ au lieu de disk:/ ; laissez désactivé pour un jeton disque complet.',
+  'settings.backup.config.yandexDiskRoot': 'Dossier racine Yandex Disk (facultatif)',
+  'settings.backup.config.yandexDiskRootPlaceholder': 'Par défaut : qterm-backup/v1',
+  'settings.backup.config.targetGitRepo': 'Dépôt Git',
+  'settings.backup.config.targetGitRepoDescription':
+    'Sauvegardez les instantanés chiffrés vers un dépôt Git HTTPS (GitHub, Gitee, Gitea, GitLab ou auto-hébergé). Chaque sauvegarde crée un commit ; la synchronisation, l’historique/l’enregistrement et la rotation de la clé racine ne sont pas pris en charge.',
+  'settings.backup.config.gitRepoUrl': 'URL du dépôt Git',
+  'settings.backup.config.gitRepoUrlPlaceholder': 'https://github.com/vous/qterm-backup.git',
+  'settings.backup.config.gitRepoBranch': 'Branche cible',
+  'settings.backup.config.gitRepoBranchPlaceholder': 'Par défaut : main',
+  'settings.backup.config.gitRepoUsername': 'Nom d’utilisateur Git',
+  'settings.backup.config.gitRepoUsernamePlaceholder':
+    'Par défaut : x-access-token (à modifier seulement si votre fournisseur l’exige)',
+  'settings.backup.config.gitRepoToken': 'Jeton d’accès personnel',
+  'settings.backup.config.gitRepoTokenPlaceholder': 'Saisissez un jeton autorisé à lire et écrire le contenu du dépôt',
+  'settings.backup.config.gitRepoTokenKeptPlaceholder': 'Enregistré - laissez vide pour réutiliser',
+  'settings.backup.config.gitRepoRoot': 'Dossier racine dans le dépôt (facultatif)',
+  'settings.backup.config.gitRepoRootPlaceholder': 'Par défaut : qterm-backup/v1',
+  'settings.backup.config.targetGoogleDrive': 'Google Drive',
+  'settings.backup.config.targetGoogleDriveDescription':
+    'Sauvegarde et synchronisation manuelles par OAuth vers Google Drive. Saisissez les identifiants de votre propre application OAuth Google ; les jetons restent sur le backend local.',
+  'settings.backup.config.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.config.targetAliyunDriveDescription':
+    'Sauvegarde et synchronisation manuelles par OAuth vers AliyunDrive. Utilise le disque de ressources par défaut ; choisissez le type de disque adapté à vos données.',
+  'settings.backup.config.googleDriveClientId': 'Client ID Google Drive',
+  'settings.backup.config.googleDriveClientIdPlaceholder': 'Entrez votre Client ID OAuth Google',
+  'settings.backup.config.googleDriveClientIdHint':
+    'Client ID de l’application OAuth créée dans Google Cloud. Le Client ID est enregistré dans les paramètres et peut être réaffiché.',
+  'settings.backup.config.googleDriveClientSecret': 'Client Secret Google Drive',
+  'settings.backup.config.googleDriveClientSecretPlaceholder': 'Entrez le Client Secret OAuth',
+  'settings.backup.config.googleDriveClientSecretKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.googleDriveClientSecretHint':
+    'Envoyé uniquement au backend local et chiffré au repos. Jamais réaffiché. Avec un Client ID identique, laissez vide pour réutiliser le secret enregistré ; obligatoire lors de la première configuration ou si le Client ID change.',
+  'settings.backup.config.googleDriveRefreshToken': 'Jeton de rafraîchissement Google Drive',
+  'settings.backup.config.googleDriveRefreshTokenPlaceholder': 'Entrez le Refresh Token OAuth',
+  'settings.backup.config.googleDriveRefreshTokenKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.googleDriveRefreshTokenHint':
+    'Sert à obtenir automatiquement des jetons d’accès. Enregistré chiffré et jamais réaffiché. Avec un Client ID identique, laissez vide pour réutiliser le jeton enregistré ou renouvelé ; obligatoire lors de la première configuration ou si le Client ID change.',
+  'settings.backup.config.googleDriveAccessToken': 'Jeton d’accès Google Drive (facultatif)',
+  'settings.backup.config.googleDriveAccessTokenPlaceholder': 'Jeton d’accès unique facultatif',
+  'settings.backup.config.googleDriveAccessTokenKeptPlaceholder':
+    'Laissez vide pour actualiser avec le jeton de rafraîchissement enregistré',
+  'settings.backup.config.googleDriveAccessTokenHint':
+    'Jeton ponctuel utilisé uniquement pour l’initialisation. Laissez vide pour que le backend actualise avec le jeton de rafraîchissement enregistré. Il n’est jamais réaffiché ni stocké dans le navigateur.',
+  'settings.backup.config.googleDriveRoot': 'Dossier racine Google Drive (facultatif)',
+  'settings.backup.config.googleDriveRootPlaceholder': 'ex. backups/qterm',
+  'settings.backup.config.googleDriveRootHint':
+    'Dossier sous la racine de Google Drive. Laissez vide pour utiliser la racine. Qterm stocke les données sous qterm-backup/v1. Chaque segment ne peut contenir que lettres, chiffres, points, tirets bas et traits d’union.',
+  'settings.backup.config.googleDriveCredentialKeptHint':
+    'Des identifiants sont déjà enregistrés pour ce Client ID. Laissez le Client Secret et le Refresh Token vides pour les réutiliser ; les jetons enregistrés ne sont jamais affichés.',
+  'settings.backup.config.aliyunDriveClientId': 'Client ID AliyunDrive',
+  'settings.backup.config.aliyunDriveClientIdPlaceholder': 'Entrez votre Client ID OAuth AliyunDrive',
+  'settings.backup.config.aliyunDriveClientIdHint':
+    'Client ID de l’application OAuth créée dans AliyunDrive Open Platform. Le Client ID est enregistré dans les paramètres et peut être réaffiché.',
+  'settings.backup.config.aliyunDriveClientSecret': 'Client Secret AliyunDrive',
+  'settings.backup.config.aliyunDriveClientSecretPlaceholder': 'Entrez le Client Secret OAuth',
+  'settings.backup.config.aliyunDriveClientSecretKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.aliyunDriveClientSecretHint':
+    'Envoyé uniquement au backend local et chiffré au repos. Jamais réaffiché. Avec un Client ID identique, laissez vide pour réutiliser le secret enregistré ; obligatoire lors de la première configuration ou si le Client ID change.',
+  'settings.backup.config.aliyunDriveRefreshToken': 'Jeton de rafraîchissement AliyunDrive',
+  'settings.backup.config.aliyunDriveRefreshTokenPlaceholder': 'Entrez le Refresh Token OAuth',
+  'settings.backup.config.aliyunDriveRefreshTokenKeptPlaceholder': 'Enregistré — laissez vide pour réutiliser',
+  'settings.backup.config.aliyunDriveRefreshTokenHint':
+    'Sert à obtenir automatiquement des jetons d’accès. Enregistré chiffré et jamais réaffiché. Avec un Client ID identique, laissez vide pour réutiliser le jeton enregistré ou renouvelé ; obligatoire lors de la première configuration ou si le Client ID change.',
+  'settings.backup.config.aliyunDriveAccessToken': 'Jeton d’accès AliyunDrive (facultatif)',
+  'settings.backup.config.aliyunDriveAccessTokenPlaceholder': 'Jeton d’accès unique facultatif',
+  'settings.backup.config.aliyunDriveAccessTokenKeptPlaceholder':
+    'Laissez vide pour actualiser avec le jeton de rafraîchissement enregistré',
+  'settings.backup.config.aliyunDriveAccessTokenHint':
+    'Jeton ponctuel utilisé uniquement pour l’initialisation. Laissez vide pour que le backend actualise avec le jeton de rafraîchissement enregistré. Il n’est jamais réaffiché ni stocké dans le navigateur.',
+  'settings.backup.config.aliyunDriveRoot': 'Dossier racine AliyunDrive (facultatif)',
+  'settings.backup.config.aliyunDriveRootPlaceholder': 'ex. backups/qterm',
+  'settings.backup.config.aliyunDriveRootHint':
+    'Dossier sous la racine d’AliyunDrive. Laissez vide pour utiliser la racine. Qterm stocke les données sous qterm-backup/v1. Chaque segment ne peut contenir que lettres, chiffres, points, tirets bas et traits d’union.',
+  'settings.backup.config.aliyunDriveCredentialKeptHint':
+    'Des identifiants sont déjà enregistrés pour ce Client ID. Laissez le Client Secret et le Refresh Token vides pour les réutiliser ; les jetons enregistrés ne sont jamais affichés.',
+  'settings.backup.config.aliyunDriveType': 'Type de disque',
+  'settings.backup.config.aliyunDriveTypeHint':
+    'Disque AliyunDrive sur lequel stocker les sauvegardes. Le disque de ressources est utilisé par défaut ; choisissez le disque de sauvegarde pour un espace dédié.',
+  'settings.backup.config.aliyunDriveTypeDefault': 'Disque par défaut',
+  'settings.backup.config.aliyunDriveTypeResource': 'Disque de ressources',
+  'settings.backup.config.aliyunDriveTypeBackup': 'Disque de sauvegarde',
+  'settings.backup.status.targetGoogleDrive': 'Google Drive',
+  'settings.backup.status.targetPan123': '123 Cloud',
+  'settings.backup.status.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.status.targetGitRepo': 'Dépôt Git',
+  'settings.backup.status.targetDropbox': 'Dropbox',
+  'settings.backup.status.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.validation.cloudClientIdRequired': 'Saisissez un Client ID.',
+  'settings.backup.validation.cloudClientIdInvalid':
+    'Le Client ID doit comporter 1 à 128 lettres, chiffres, points, tirets bas ou traits d’union.',
+  'settings.backup.validation.cloudClientSecretRequired': 'Saisissez un Client Secret.',
+  'settings.backup.validation.cloudClientSecretRequiredAfterChange':
+    'Le Client ID a changé : le Client Secret enregistré ne peut plus être réutilisé. Saisissez-le à nouveau.',
+  'settings.backup.validation.cloudClientSecretInvalid':
+    'Le Client Secret doit comporter 1 à 4096 octets sans caractères de contrôle.',
+  'settings.backup.validation.cloudRefreshTokenRequired': 'Saisissez un Refresh Token.',
+  'settings.backup.validation.cloudRefreshTokenRequiredAfterChange':
+    'Le Client ID a changé : le Refresh Token enregistré ne peut plus être réutilisé. Saisissez-le à nouveau.',
+  'settings.backup.validation.cloudRefreshTokenInvalid':
+    'Le Refresh Token doit comporter 1 à 16384 octets sans caractères de contrôle.',
+  'settings.backup.validation.cloudAccessTokenInvalid':
+    'Le jeton d’accès doit comporter 1 à 4096 octets sans caractères de contrôle.',
+  'settings.backup.validation.cloudRootInvalid':
+    'Le dossier racine doit faire au plus 512 octets, avec au plus 128 octets par segment. Chaque segment ne peut contenir que lettres, chiffres, points, tirets bas ou traits d’union, et ne peut être . ou ..',
+  'settings.backup.validation.aliyunDriveTypeInvalid':
+    'Choisissez un type de disque AliyunDrive valide : par défaut, ressources ou sauvegarde.',
+  'settings.backup.validation.s3VirtualHostEndpointInvalid':
+    'Le style virtual-hosted exige un point de terminaison de nom DNS sans chemin. Les adresses IP et localhost ne sont pas pris en charge.',
+  'settings.backup.validation.gitRepoUrlRequired': 'Saisissez une URL de dépôt Git HTTPS.',
+  'settings.backup.validation.gitRepoUrlInvalid':
+    'Saisissez une URL Git HTTPS valide, sans identifiants, requête, fragment ni barre oblique finale.',
+  'settings.backup.validation.gitRepoBranchInvalid':
+    'Nom de branche invalide : 1 à 128 caractères ASCII par segment, sans .., point initial ni suffixe .lock.',
+  'settings.backup.validation.gitRepoUsernameInvalid':
+    'Le nom d’utilisateur Git doit comporter 1 à 128 caractères ASCII visibles, sans deux-points.',
+  'settings.backup.validation.gitRepoTokenRequired': 'Saisissez un jeton d’accès personnel.',
+  'settings.backup.validation.gitRepoTokenRequiredAfterChange':
+    'L’identité du dépôt a changé ; le jeton enregistré ne peut pas être réutilisé. Saisissez-le à nouveau.',
+  'settings.backup.snapshots.sourceDevice': 'Appareil source : {device}',
+  'settings.backup.snapshots.unknownDevice': 'Appareil inconnu (ancienne sauvegarde)',
+  'settings.sync.status.targetUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation. Les dossiers locaux servent uniquement aux sauvegardes locales. Choisissez WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, Yandex Disk, GitHub Gist ou Gitee Snippet dans l’onglet Emplacement de stockage.',
+  'settings.sync.status.targetUnsupportedBadge': 'Synchronisation indisponible',
+  'settings.sync.runDisabledTargetUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation',
+  'settings.sync.config.enabledUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation. Choisissez d’abord une cible compatible.',
+  'settings.sync.pairing.inviteDisabledUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation ; impossible de créer une invitation d’appairage.',
+  'settings.sync.error.targetUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation. Choisissez WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, Yandex Disk, GitHub Gist ou Gitee Snippet, puis réessayez.',
+  'settings.backup.error.targetCapacity':
+    'La cible de sauvegarde est saturée ou l’objet est trop volumineux (par exemple, un extrait Gitee plein ou un objet GitHub Gist supérieur à environ 4 Mio). Lors d’une sauvegarde automatique, Gist/Gitee récupèrent d’abord en sécurité les anciennes sauvegardes au-delà de la politique de conservation ; si l’espace reste insuffisant, supprimez les fichiers inutiles ou utilisez WebDAV ou un stockage compatible S3, puis réessayez.',
+  'settings.sync.scope.options.hosts.label': 'Hôtes',
+  'settings.sync.scope.options.hosts.description':
+    'Paramètres de connexion des hôtes (adresse, port, méthode de connexion) ; les mots de passe et clés privées sont contrôlés séparément par « Inclure les identifiants ».',
+  'settings.sync.scope.options.groups.label': 'Groupes d’hôtes',
+  'settings.sync.scope.options.groups.description': 'Noms, hiérarchie et appartenance des groupes d’hôtes.',
+  'settings.sync.scope.options.snippets.label': 'Extraits',
+  'settings.sync.scope.options.snippets.description': 'Noms, contenus et variables des extraits et de leurs groupes.',
+  'settings.sync.scope.options.proxies.label': 'Proxys',
+  'settings.sync.scope.options.proxies.description':
+    'Paramètres des serveurs proxy ; les identifiants de proxy sont contrôlés séparément par « Inclure les identifiants ».',
+  'settings.sync.scope.options.promptRules.label': 'Règles d’invite des identifiants',
+  'settings.sync.scope.options.promptRules.description':
+    'Règles qui détectent les invites de connexion et les associent aux identifiants.',
+  'settings.sync.scope.options.preferences.label': 'Préférences portables',
+  'settings.sync.scope.options.preferences.description':
+    'Paramètres portables tels que le thème, la langue et l’apparence du terminal.',
+  'settings.sync.scope.options.ai.label': 'Paramètres IA',
+  'settings.sync.scope.options.ai.description': 'Paramètres de contexte IA et règles de commandes IA.',
+  'settings.sync.scope.options.knownHosts.label': 'Empreintes des hôtes connus',
+  'settings.sync.scope.options.knownHosts.description':
+    'Empreintes SSH des hôtes gérés, utilisées pour vérifier leur identité.',
+  'settings.sync.scope.summaryAll': 'Toutes les catégories',
+  'settings.sync.scope.summarySelected': '{count} sélectionnées : {items}',
+  'settings.sync.scope.summaryCredentialsOnly': 'Identifiants uniquement (aucune catégorie sélectionnée)',
+  'settings.sync.scope.summaryEmpty': 'Aucune catégorie de synchronisation sélectionnée',
+  'settings.sync.scope.selectAll': 'Tout sélectionner',
+  'settings.sync.scope.reset': 'Revenir à la portée actuelle',
+  'settings.sync.scope.unsaved': 'Portée de synchronisation modifiée ; enregistrez pour l’appliquer.',
+  'settings.sync.scope.errorRequired':
+    'Sélectionnez au moins une catégorie de synchronisation ou activez « Inclure les identifiants » pour synchroniser uniquement les identifiants.',
+  'settings.sync.scope.onlyCredentialsHint':
+    'Aucune catégorie sélectionnée : seuls les identifiants sont synchronisés.',
+  'settings.sync.scope.optionsAria': 'Choisissez les catégories de contenu à synchroniser',
+  'settings.backup.config.autoDrill': 'Vérifier automatiquement les sauvegardes',
+  'settings.backup.config.advancedVerification': 'Vérification avancée',
+  'settings.backup.config.autoDrillDescription':
+    'Planifie le téléchargement, le déchiffrement et la vérification de la dernière sauvegarde. Les données locales restent intactes.',
+  'settings.backup.config.drillIntervalDays': 'Intervalle de vérification',
+  'settings.backup.config.drillIntervalDaysDescription':
+    'Lorsque cette option est activée, déchiffre et vérifie automatiquement le dernier instantané tous les {days} jours, sans écraser les données locales ni modifier les instantanés distants.',
+  'settings.backup.config.drillIntervalUnit': 'jours',
+  'settings.backup.validation.drillIntervalDays': 'Choisissez un nombre entier de jours entre 1 et 30.',
+  'settings.backup.status.nextDrill': 'Prochaine vérification automatique : {time}',
+  'settings.backup.status.drillFailures':
+    'La vérification automatique a échoué {count} fois de suite. Vérifiez que le stockage est accessible, puis lancez une vérification manuelle.',
+  'settings.backup.error.invalidPassword': 'Le mot de passe de sauvegarde est incorrect. Saisissez-le à nouveau.',
+  'settings.backup.error.weakPassword':
+    'Le mot de passe de sauvegarde est trop faible : utilisez 12 à 128 caractères dont au moins 5 distincts, sans caractères de contrôle ni espaces au début ou à la fin.',
+  'settings.backup.error.passwordRequired':
+    'Cette sauvegarde est protégée par un mot de passe. Saisissez d’abord le mot de passe de sauvegarde.',
+  'settings.backup.error.passwordNotConfigured':
+    'Aucun mot de passe n’est configuré pour cette sauvegarde ; nul besoin de l’utiliser pour la déverrouiller.',
+  'settings.backup.error.keyRotationPending':
+    'La rotation de la clé de sauvegarde n’est pas encore terminée ou son état est temporairement indisponible. Réessayez plus tard.',
+  'settings.backup.error.rotationUnsupported':
+    'La destination de sauvegarde actuelle ne prend pas en charge la rotation de la clé racine. Utilisez un dossier local, WebDAV, un stockage compatible S3, OneDrive, Google Drive AliyunDrive, 123 Cloud Drive ou Yandex Disk.',
+  'settings.backup.security.title': 'Récupération et clés',
+  'settings.backup.security.advanced': 'Opérations avancées sur les clés',
+  'settings.backup.security.description':
+    'Votre clé de récupération déverrouille les sauvegardes sur un nouvel appareil. Un mot de passe de sauvegarde facultatif est une autre façon de les déverrouiller. La clé racine chiffre les instantanés conservés et ne demande normalement aucune action.',
+  'settings.backup.security.passwordLabel': 'Mot de passe de sauvegarde',
+  'settings.backup.security.passwordHint':
+    'Facultatif. Définissez un mot de passe pour déverrouiller les sauvegardes sur un nouvel appareil sans utiliser la longue clé de récupération. Votre clé de récupération reste valable.',
+  'settings.backup.security.setPassword': 'Définir un mot de passe',
+  'settings.backup.security.changePassword': 'Modifier le mot de passe',
+  'settings.backup.security.removePassword': 'Supprimer le mot de passe',
+  'settings.backup.security.lockedHint':
+    'Enregistrez la configuration de sauvegarde et reprenez la sauvegarde existante avant de gérer les mots de passe ou les clés.',
+  'settings.backup.security.pendingLockedHint':
+    'La rotation de clé est encore en cours. Terminez-la avant de modifier le mot de passe ou la clé de récupération.',
+  'settings.backup.security.recoveryKeyLabel': 'Clé de récupération',
+  'settings.backup.security.recoveryKeyHint':
+    'Clé à forte entropie générée à l’activation des sauvegardes. Utilisez-la pour déverrouiller les sauvegardes sur un nouvel appareil ou après une réinstallation ; conservez-la en lieu sûr, hors de l’emplacement de sauvegarde.',
+  'settings.backup.security.regenerateRecoveryKey': 'Régénérer la clé de récupération',
+  'settings.backup.security.rootKeyLabel': 'Clé racine',
+  'settings.backup.security.rootKeyHint':
+    'Clé générée sur cet appareil pour chiffrer les instantanés conservés. La rotation crée une nouvelle clé racine et une nouvelle clé de récupération, puis rechiffre les instantanés conservés (y compris les instantanés locaux de restauration). Les autres appareils devront redéverrouiller les sauvegardes ; l’historique cloud est conservé.',
+  'settings.backup.security.rotateRootKey': 'Effectuer une rotation de la clé racine',
+  'settings.backup.security.rotateUnsupportedHint':
+    'La destination de sauvegarde actuelle ne prend pas en charge la rotation de la clé racine. Utilisez un dossier local, WebDAV, un stockage compatible S3, OneDrive, Google Drive AliyunDrive, 123 Cloud Drive ou Yandex Disk.',
+  'settings.backup.status.passwordSet': 'Mot de passe défini',
+  'settings.backup.status.passwordNotSet': 'Aucun mot de passe',
+  'settings.backup.status.keyRotationPending':
+    'La rotation précédente de la clé de sauvegarde n’est pas terminée. Cliquez sur « Continuer » pour la terminer avant toute autre opération.',
+  'settings.backup.status.keyRotationCleanupPending':
+    'La nouvelle clé racine est active, mais le nettoyage des anciens instantanés n’est pas terminé. Cliquez sur « Continuer » pour le terminer.',
+  'settings.backup.status.resumeKeyOperation': 'Continuer',
+  'settings.backup.status.resumingKeyOperation': 'Poursuite…',
+  'settings.backup.status.resumeSucceeded': 'La rotation de la clé de sauvegarde a été poursuivie.',
+  'settings.backup.status.resumeStillPending':
+    'L’opération est toujours en cours. Cliquez de nouveau sur « Continuer » dans un instant.',
+  'settings.backup.status.rotationResult': 'Résultat de la rotation de la clé racine :',
+  'settings.backup.status.rotationResultCounts':
+    '{snapshots} instantanés distants et {rollback} instantanés de retour arrière locaux ont été rechiffrés avec la nouvelle clé racine.',
+  'settings.backup.status.rotationCleanupPending':
+    'Le nettoyage des anciens instantanés n’est pas terminé. Cliquez sur « Continuer ».',
+  'settings.backup.status.rotationCleanupDone': 'Le nettoyage des anciens instantanés est terminé.',
+  'settings.backup.password.titleSet': 'Définir le mot de passe de sauvegarde',
+  'settings.backup.password.titleChange': 'Modifier le mot de passe de sauvegarde',
+  'settings.backup.password.titleRemove': 'Supprimer le mot de passe de sauvegarde',
+  'settings.backup.password.descriptionSet':
+    'Une fois défini, les nouveaux appareils peuvent déverrouiller la sauvegarde avec ce mot de passe ; conservez-le en lieu sûr. L’oublier sans la clé de récupération rend la récupération impossible.',
+  'settings.backup.password.descriptionChange':
+    'Saisissez et confirmez un nouveau mot de passe. L’ancien cesse de fonctionner dès que le nouveau prend effet.',
+  'settings.backup.password.descriptionRemove':
+    'Après suppression, cet appareil et la clé de récupération peuvent toujours déverrouiller la sauvegarde ; les nouveaux appareils devront la reprendre uniquement avec la clé de récupération.',
+  'settings.backup.password.newLabel': 'Nouveau mot de passe',
+  'settings.backup.password.newPlaceholder': 'Saisissez un nouveau mot de passe',
+  'settings.backup.password.confirmLabel': 'Confirmer le nouveau mot de passe',
+  'settings.backup.password.confirmPlaceholder': 'Saisissez à nouveau le nouveau mot de passe',
+  'settings.backup.password.policyHint':
+    'Utilisez 12 à 128 caractères dont au moins 5 distincts, sans caractère de contrôle ni espace au début ou à la fin. Le mot de passe n’est jamais stocké sur cet appareil ni dans les journaux.',
+  'settings.backup.password.submitSet': 'Enregistrer le mot de passe',
+  'settings.backup.password.submitChange': 'Mettre à jour le mot de passe',
+  'settings.backup.password.removeConfirm': 'Supprimer le mot de passe',
+  'settings.backup.password.processing': 'Traitement…',
+  'settings.backup.password.setSuccess': 'Mot de passe de sauvegarde défini.',
+  'settings.backup.password.changeSuccess':
+    'Mot de passe de sauvegarde mis à jour ; l’ancien mot de passe ne fonctionne plus.',
+  'settings.backup.password.removeSuccess': 'Mot de passe de sauvegarde supprimé.',
+  'settings.backup.password.setFailed': 'Impossible de définir le mot de passe de sauvegarde. Réessayez plus tard.',
+  'settings.backup.password.changeFailed': 'Impossible de modifier le mot de passe de sauvegarde. Réessayez plus tard.',
+  'settings.backup.password.removeFailed':
+    'Impossible de supprimer le mot de passe de sauvegarde. Réessayez plus tard.',
+  'settings.backup.validation.newPasswordRequired': 'Saisissez un mot de passe de sauvegarde.',
+  'settings.backup.validation.passwordTooShort': 'Le mot de passe doit comporter au moins 12 caractères.',
+  'settings.backup.validation.passwordTooLong': 'Le mot de passe ne doit pas dépasser 128 caractères ou 512 octets.',
+  'settings.backup.validation.passwordTooWeak': 'Utilisez au moins 5 caractères distincts.',
+  'settings.backup.validation.passwordControl': 'Le mot de passe ne peut pas contenir de caractères de contrôle.',
+  'settings.backup.validation.passwordEdgeSpace': 'Le mot de passe ne peut pas commencer ou finir par un espace.',
+  'settings.backup.validation.passwordNotWellFormed':
+    'Le mot de passe contient des caractères non valides. Saisissez-le à nouveau.',
+  'settings.backup.validation.passwordConfirmRequired': 'Saisissez à nouveau le nouveau mot de passe pour confirmer.',
+  'settings.backup.validation.passwordMismatch': 'Les nouveaux mots de passe ne correspondent pas. Vérifiez à nouveau.',
+  'settings.backup.recover.modeLabel': 'Mode de déverrouillage',
+  'settings.backup.recover.modeRecoveryKey': 'Utiliser la clé de récupération',
+  'settings.backup.recover.modePassword': 'Utiliser le mot de passe de sauvegarde',
+  'settings.backup.recover.titlePassword': 'Reprendre la sauvegarde avec le mot de passe',
+  'settings.backup.recover.descriptionPassword':
+    'La destination contient déjà une sauvegarde chiffrée protégée par un mot de passe. Saisissez ce mot de passe pour reconnecter cet appareil et conserver les données existantes.',
+  'settings.backup.recover.passwordLabel': 'Mot de passe de sauvegarde',
+  'settings.backup.recover.passwordPlaceholder': 'Saisissez le mot de passe de cette sauvegarde',
+  'settings.backup.recover.passwordHint':
+    'Le mot de passe ne sert qu’à ce déverrouillage et n’est jamais stocké sur cet appareil ni écrit dans les journaux.',
+  'settings.backup.recover.passwordEmpty': 'Saisissez le mot de passe de cette sauvegarde.',
+  'settings.backup.replaceKey.title': 'Régénérer la clé de récupération ?',
+  'settings.backup.replaceKey.description':
+    'Une nouvelle clé de récupération sera générée en réencapsulant la même clé racine.',
+  'settings.backup.replaceKey.warning':
+    'L’ancienne clé de récupération cesse immédiatement de fonctionner et ne peut plus déverrouiller cette sauvegarde ; la clé racine n’est pas changée et les anciennes versions dans le cloud peuvent encore être lisibles avec une ancienne clé. Préparez-vous à conserver la nouvelle clé en lieu sûr.',
+  'settings.backup.replaceKey.confirm': 'Régénérer',
+  'settings.backup.replaceKey.processing': 'Régénération…',
+  'settings.backup.replaceKey.success': 'Clé de récupération régénérée ; l’ancienne ne fonctionne plus.',
+  'settings.backup.replaceKey.failed': 'Impossible de régénérer la clé de récupération. Réessayez plus tard.',
+  'settings.backup.rotate.title': 'Effectuer une rotation de la clé racine ?',
+  'settings.backup.rotate.description':
+    'Une nouvelle clé racine et une nouvelle clé de récupération seront générées, et tous les instantanés distants conservés ainsi que les instantanés de retour arrière locaux seront rechiffrés. Les données des autres appareils ne sont pas mises à jour automatiquement et doivent être resynchronisées.',
+  'settings.backup.rotate.warning':
+    'Ne fermez pas l’application pendant la rotation. Les anciennes versions dans le cloud et la corbeille ne sont pas effacées, et les anciens instantanés peuvent rester lisibles avec l’ancienne clé. Conservez la nouvelle clé de récupération affichée une seule fois à la fin.',
+  'settings.backup.rotate.passwordLabel': 'Nouveau mot de passe (vous pouvez réutiliser l’actuel)',
+  'settings.backup.rotate.passwordPlaceholder': 'Saisissez un nouveau mot de passe',
+  'settings.backup.rotate.passwordHint':
+    'Un mot de passe est actuellement défini. Lors de la rotation, saisissez un nouveau mot de passe (l’actuel est accepté) pour réencapsuler, ou choisissez de supprimer le mot de passe après la rotation.',
+  'settings.backup.rotate.removePassword': 'Supprimer le mot de passe de sauvegarde après la rotation',
+  'settings.backup.rotate.passwordRequired':
+    'Saisissez un nouveau mot de passe ou cochez « Supprimer le mot de passe de sauvegarde après la rotation ».',
+  'settings.backup.rotate.confirmLabel':
+    'Je comprends que les instantanés conservés seront rechiffrés et que les autres appareils devront déverrouiller la sauvegarde à nouveau.',
+  'settings.backup.rotate.confirm': 'Effectuer la rotation',
+  'settings.backup.rotate.processing': 'Rotation…',
+  'settings.backup.rotate.success':
+    'Rotation de la clé racine terminée. Enregistrez maintenant la nouvelle clé de récupération affichée une seule fois.',
+  'settings.backup.rotate.failed':
+    'La rotation de la clé racine a échoué. Réessayez plus tard ; d’ici là, la sauvegarde utilise toujours l’ancienne clé.',
+  'settings.historySync.title': 'Synchronisation de l’historique des sessions',
+  'settings.historySync.description':
+    'Synchronise les métadonnées de l’historique des sessions, chiffrées de bout en bout, vers la même cible de sauvegarde. Désactivé par défaut ; la désactivation ne supprime jamais l’historique local ou distant. Une fois activé, l’historique se synchronise aussi à chaque synchronisation automatique principale ; vous pouvez toujours synchroniser manuellement.',
+  'settings.historySync.loading': 'Chargement de l’état de synchronisation de l’historique des sessions…',
+  'settings.historySync.loadFailed':
+    'Impossible de charger l’état de synchronisation de l’historique des sessions. Veuillez réessayer.',
+  'settings.historySync.retry': 'Réessayer',
+  'settings.historySync.content.included':
+    'Inclut les noms d’hôtes, adresses, heures de début et de fin, statuts, notes et indicateurs d’archivage de l’historique des sessions ; exclut la sortie des commandes, les mots de passe et les clés.',
+  'settings.historySync.content.encryption':
+    'Une fois activées, ces métadonnées sont synchronisées chiffrées de bout en bout vers la même cible de sauvegarde ; les anciens clients et les sauvegardes ordinaires ne peuvent ni les déchiffrer ni les lire.',
+  'settings.historySync.content.retention':
+    'Le rognage ou la suppression locale d’enregistrements ne supprime jamais l’historique cloud ; désactiver la synchronisation ne fait que l’arrêter, sans effacer l’historique local ni supprimer l’historique distant.',
+  'settings.historySync.toggle.label': 'Synchroniser l’historique des sessions',
+  'settings.historySync.toggle.failed':
+    'Impossible de mettre à jour le paramètre de synchronisation de l’historique des sessions. Veuillez réessayer.',
+  'settings.historySync.reason.e2eNotConfigured':
+    'Terminez d’abord la configuration de la synchronisation chiffrée de bout en bout dans « Synchronisation », puis activez la synchronisation de l’historique des sessions.',
+  'settings.historySync.reason.e2eDisabled':
+    'Activez d’abord la synchronisation chiffrée de bout en bout dans « Synchronisation », puis activez la synchronisation de l’historique des sessions.',
+  'settings.historySync.reason.deviceRevoked':
+    'Cet appareil a été révoqué et ne peut ni activer ni utiliser la synchronisation de l’historique des sessions.',
+  'settings.historySync.reason.targetUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation de l’historique des sessions ; utilisez WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 Cloud Drive ou Yandex Disk. Les dossiers locaux servent uniquement aux sauvegardes locales.',
+  'settings.historySync.status.lastSync': 'Dernière synchronisation : {time}',
+  'settings.historySync.status.lastAttempt': 'Dernière tentative : {time}',
+  'settings.historySync.status.pendingSummary':
+    '{outbox} envois en attente · {changes} modifications en attente · {conflicts} conflits',
+  'settings.historySync.sync.run': 'Synchroniser l’historique maintenant',
+  'settings.historySync.sync.running': 'Synchronisation…',
+  'settings.historySync.sync.retry': 'Réessayer la synchronisation',
+  'settings.historySync.sync.success':
+    'Synchronisation de l’historique des sessions terminée : {pushed} envoyés, {pulled} reçus, {applied} appliqués, {deleted} supprimés, {pending} en attente, {conflicts} conflits.',
+  'settings.historySync.sync.failed':
+    'La synchronisation de l’historique des sessions a échoué. Veuillez réessayer plus tard.',
+  'settings.historySync.conflicts.title': 'Conflits de l’historique des sessions',
+  'settings.historySync.conflicts.description':
+    'Plusieurs appareils ont modifié la même entrée de l’historique des sessions. Pour chaque conflit, conservez la version de cet appareil ou adoptez celle du pair ; la résolution tente une synchronisation immédiate, sans fusion automatique.',
+  'settings.historySync.conflicts.empty': 'Aucun conflit en attente dans l’historique des sessions.',
+  'settings.historySync.conflicts.loadFailed':
+    'Impossible de charger les conflits de l’historique des sessions. Veuillez réessayer.',
+  'settings.historySync.conflicts.local': 'Garder cet appareil',
+  'settings.historySync.conflicts.remote': 'Adopter le pair',
+  'settings.historySync.conflicts.resolveFailed': 'Impossible de résoudre le conflit. Veuillez réessayer.',
+  'settings.historySync.conflicts.resolveSyncFailed':
+    'Le conflit a été résolu, mais la synchronisation immédiate a échoué. Utilisez « Réessayer la synchronisation » plus tard pour envoyer le résultat aux autres appareils.',
+  'settings.historySync.error.disabled':
+    'La synchronisation de l’historique des sessions n’est pas activée. Activez-la d’abord.',
+  'settings.historySync.error.e2eNotConfigured':
+    'La synchronisation chiffrée de bout en bout n’est pas configurée ; l’historique des sessions ne peut pas être synchronisé.',
+  'settings.historySync.error.e2eDisabled':
+    'La synchronisation chiffrée de bout en bout est désactivée ; l’historique des sessions ne peut pas être synchronisé.',
+  'settings.historySync.error.targetUnsupported':
+    'Cette cible de sauvegarde ne prend pas en charge la synchronisation de l’historique des sessions ; choisissez une cible prise en charge.',
+  'settings.historySync.error.targetChanged':
+    'La cible de sauvegarde a changé. Actualisez ou réenregistrez la cible dans « Synchronisation » avant de synchroniser l’historique des sessions.',
+  'settings.historySync.error.deviceRevoked':
+    'Cet appareil a été révoqué et ne peut pas synchroniser l’historique des sessions. Rejoignez d’abord la synchronisation.',
+  'settings.historySync.error.keyUnavailable':
+    'La clé de chiffrement nécessaire à la synchronisation de l’historique des sessions est indisponible sur cet appareil. Déverrouillez à nouveau ou reconfigurez la synchronisation.',
+  'settings.historySync.error.invalidRecord':
+    'Une entrée de l’historique des sessions est invalide et ne peut pas être synchronisée. Vérifiez l’entrée et réessayez.',
+  'settings.historySync.error.fieldTooLarge':
+    'Un champ d’une entrée de l’historique des sessions est trop volumineux pour être synchronisé. Raccourcissez la note ou le contenu d’archivage et réessayez.',
+  'settings.historySync.error.conflictNotFound':
+    'Ce conflit n’existe pas ou a déjà été résolu. Actualisez la liste des conflits et réessayez.',
+  'settings.recordingSync.title': 'Synchronisation cloud des enregistrements',
+  'settings.recordingSync.description':
+    'Chiffrez de bout en bout et importez les enregistrements de terminal terminés vers la cible de sauvegarde, puis téléchargez-les sur d’autres appareils. Les enregistrements en cours ne sont jamais importés. Une fois activé, les enregistrements en attente sont aussi importés à chaque synchronisation automatique principale ; vous pouvez toujours synchroniser manuellement.',
+  'settings.recordingSync.loading': 'Chargement de l’état de la synchronisation des enregistrements…',
+  'settings.recordingSync.loadFailed':
+    'Impossible de charger l’état de la synchronisation des enregistrements. Réessayez.',
+  'settings.recordingSync.retry': 'Réessayer',
+  'settings.recordingSync.contentIncluded':
+    'Contenu synchronisé : métadonnées des enregistrements terminés (nom d’hôte, adresse, heures de début et de fin, statut, note), informations de durée et fichiers d’enregistrement chiffrés. Les enregistrements en cours ou en pause sont exclus.',
+  'settings.recordingSync.contentEncryption':
+    'Les fichiers et métadonnées sont stockés chiffrés de bout en bout dans la même cible de sauvegarde ; le serveur ou le stockage objet ne peut pas les lire.',
+  'settings.recordingSync.contentRetention':
+    'Désactiver la synchronisation des enregistrements arrête uniquement les futures synchronisations ; les enregistrements locaux et distants déjà importés ne sont pas supprimés.',
+  'settings.recordingSync.toggleLabel': 'Activer la synchronisation cloud des enregistrements',
+  'settings.recordingSync.toggleFailed':
+    'Impossible d’enregistrer l’interrupteur de synchronisation des enregistrements. Réessayez.',
+  'settings.recordingSync.reason.e2eNotConfigured':
+    'La synchronisation chiffrée de bout en bout n’est pas encore configurée. Configurez-la d’abord dans Synchronisation.',
+  'settings.recordingSync.reason.e2eDisabled':
+    'La synchronisation chiffrée de bout en bout est désactivée. Activez-la d’abord dans Synchronisation.',
+  'settings.recordingSync.reason.deviceRevoked':
+    'Cet appareil a été révoqué. Rejoignez à nouveau la synchronisation chiffrée de bout en bout avant d’activer la synchronisation des enregistrements.',
+  'settings.recordingSync.reason.targetUnsupported':
+    'La cible de sauvegarde actuelle ne prend pas en charge la synchronisation cloud des enregistrements. Utilisez WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 Cloud Drive ou Yandex Disk. Les dossiers locaux servent uniquement aux sauvegardes locales.',
+  'settings.recordingSync.reason.targetMismatch':
+    'La cible de sauvegarde a changé et ne correspond plus à celle liée à la synchronisation. Restaurez la cible d’origine ou reconfigurez la synchronisation.',
+  'settings.recordingSync.reason.notReady':
+    'La synchronisation chiffrée de bout en bout n’est pas prête. Vérifiez d’abord la connexion dans Synchronisation.',
+  'settings.recordingSync.statusUploaded': 'Importés',
+  'settings.recordingSync.statusRemoteCount': 'Enregistrements distants',
+  'settings.recordingSync.statusLastSync': 'Dernière synchronisation',
+  'settings.recordingSync.statusLastAttempt': 'Dernière tentative',
+  'settings.recordingSync.statusLastError': 'Dernière erreur',
+  'settings.recordingSync.syncRun': 'Synchroniser les enregistrements',
+  'settings.recordingSync.syncRunning': 'Synchronisation des enregistrements…',
+  'settings.recordingSync.syncRetry': 'Réessayer la synchronisation des enregistrements',
+  'settings.recordingSync.syncSuccess':
+    'Synchronisation des enregistrements terminée : {uploaded} importés, {skipped} ignorés, {failed} échecs, {remaining} restants ; {remoteCount} à distance.',
+  'settings.recordingSync.syncFailed':
+    'La synchronisation des enregistrements a échoué. Vérifiez la cible de sauvegarde et la connexion, puis réessayez.',
+  'settings.recordingSync.remainingHint':
+    'Ce lot est terminé, mais {remaining} enregistrements attendent encore. La prochaine synchronisation automatique ou un nouveau clic sur Synchroniser les traitera.',
+  'settings.recordingSync.remoteTitle': 'Enregistrements distants',
+  'settings.recordingSync.remoteDescription':
+    'Enregistrements importés vers la cible de sauvegarde. Téléchargez-les localement ou supprimez la copie distante (les enregistrements locaux ne sont pas supprimés).',
+  'settings.recordingSync.remoteRefresh': 'Actualiser la liste distante',
+  'settings.recordingSync.remoteLoading': 'Chargement des enregistrements distants…',
+  'settings.recordingSync.remoteLoadFailed': 'Impossible de charger les enregistrements distants. Réessayez.',
+  'settings.recordingSync.remoteEmpty': 'Aucun enregistrement n’a encore été importé vers la cible distante.',
+  'settings.recordingSync.remoteDownload': 'Télécharger',
+  'settings.recordingSync.remoteDelete': 'Supprimer la copie distante',
+  'settings.recordingSync.remoteSyncedAt': 'Synchronisé le {time}',
+  'settings.recordingSync.remoteDownloadCreated': 'Enregistrement « {host} » téléchargé sur cet appareil.',
+  'settings.recordingSync.remoteDownloadExisting':
+    'L’enregistrement « {host} » existe déjà sur cet appareil ; le fichier existant n’a pas été écrasé.',
+  'settings.recordingSync.remoteDownloadFailed': 'Impossible de télécharger l’enregistrement. Réessayez.',
+  'settings.recordingSync.remoteDeleted': 'La copie distante de l’enregistrement a été supprimée.',
+  'settings.recordingSync.remoteCleanupPending':
+    'La copie distante est marquée supprimée, mais certains objets ne sont pas encore nettoyés. Actualisez ou synchronisez plus tard ; ne la supprimez pas à nouveau.',
+  'settings.recordingSync.deleteTitle': 'Supprimer la copie distante de l’enregistrement ?',
+  'settings.recordingSync.deleteDescription':
+    'Cela supprime la copie cloud de « {host} » de la cible de sauvegarde et écrit un marqueur de suppression.',
+  'settings.recordingSync.deleteWarning':
+    'Cette action ne supprime pas les enregistrements locaux et ne désactive pas la synchronisation cloud. Le marqueur de suppression empêche les autres appareils de réimporter cette copie.',
+  'settings.recordingSync.deleteCancel': 'Annuler',
+  'settings.recordingSync.deleteConfirm': 'Supprimer la copie distante',
+  'settings.recordingSync.deleteFailed': 'Impossible de supprimer l’enregistrement distant. Réessayez.',
+  'settings.recordingSync.localTitle': 'Enregistrements locaux terminés',
+  'settings.recordingSync.localDescription':
+    'Seuls les enregistrements terminés sont affichés (20 plus récents au maximum). Cliquez sur Importer pour synchroniser un enregistrement vers la cible de sauvegarde.',
+  'settings.recordingSync.localLoading': 'Chargement des enregistrements locaux…',
+  'settings.recordingSync.localLoadFailed': 'Impossible de charger la liste des enregistrements locaux. Réessayez.',
+  'settings.recordingSync.localEmpty': 'Aucun enregistrement terminé à importer.',
+  'settings.recordingSync.localUpload': 'Importer',
+  'settings.recordingSync.localUploading': 'Importation…',
+  'settings.recordingSync.localUploadCreated': 'Enregistrement « {host} » importé vers la cible distante.',
+  'settings.recordingSync.localUploadExisting':
+    'L’enregistrement « {host} » existe déjà à distance ; seule la correspondance locale a été mise à jour.',
+  'settings.recordingSync.localUploadFailed':
+    'Impossible d’importer l’enregistrement. Vérifiez la cible de sauvegarde et la connexion, puis réessayez.',
+  'settings.recordingSync.localLimitHint':
+    'Seuls les {shown} enregistrements terminés les plus récents sont affichés ({total} au total). Consultez les plus anciens dans Historique.',
+  'settings.recordingSync.ariaDownload': 'Télécharger l’enregistrement {host}',
+  'settings.recordingSync.ariaDelete': 'Supprimer l’enregistrement distant {host}',
+  'settings.recordingSync.ariaUpload': 'Importer l’enregistrement {host}',
+  'settings.sync.conflicts.diff.show': 'Voir les différences',
+  'settings.sync.conflicts.diff.hide': 'Masquer les différences',
+  'settings.sync.conflicts.diff.toggleAria': 'Afficher ou masquer les différences de champs de « {label} »',
+  'settings.sync.conflicts.diff.loading': 'Chargement des différences de champs…',
+  'settings.sync.conflicts.diff.loadFailed': 'Impossible de charger les différences de champs. Réessayez.',
+  'settings.sync.conflicts.diff.stale':
+    'Ce conflit a peut-être déjà été résolu ou n’existe plus ; la liste des conflits a été actualisée.',
+  'settings.sync.conflicts.diff.currentLabel': 'Valeur actuelle (locale)',
+  'settings.sync.conflicts.diff.candidateLabel': 'Valeur candidate (distante)',
+  'settings.sync.conflicts.diff.missing': 'Absent (non défini)',
+  'settings.sync.conflicts.diff.empty': 'Chaîne vide',
+  'settings.sync.conflicts.diff.deleted': 'Supprimé',
+  'settings.sync.conflicts.diff.redactedValue': 'Masqué (champ sensible)',
+  'settings.sync.conflicts.diff.redactedNotice':
+    'Les valeurs de certains champs sensibles sont masquées, y compris leur longueur et leur résumé.',
+  'settings.sync.conflicts.diff.truncated': 'Tronqué',
+  'settings.sync.conflicts.diff.truncatedNotice': 'Certaines valeurs sont trop longues et affichées tronquées.',
+  'settings.sync.conflicts.diff.deletedNotice':
+    'L’enregistrement local actuel a été supprimé ; les valeurs actuelles sont affichées comme supprimées et les valeurs candidates proviennent de la copie en conflit.',
+  'settings.sync.conflicts.diff.noFields': 'Aucune différence de champ à afficher.',
+  'settings.ai.automation.title': 'Automatisation',
+  'settings.ai.automation.description':
+    "Créez et gérez des minuteurs et la surveillance de sortie terminal. Les rappels s'affichent en carte dans l'application au premier plan ou en notification système en arrière-plan, avec report possible.",
+  'settings.ai.automation.hint':
+    "Les minuteurs peuvent être uniques, quotidiens ou ouvrés. Créez-les ici ou laissez l'assistant IA les créer ; aucune commande n'est exécutée ici.",
+  'settings.ai.automation.createTitle': 'Nouveau minuteur',
+  'settings.ai.automation.messagePlaceholder': 'Texte du rappel, ex. vérifier les journaux de déploiement',
+  'settings.ai.automation.createHint':
+    "À l'échéance, une carte reste en bas à droite ; en arrière-plan, une notification système est tentée d'abord.",
+  'settings.ai.automation.preset1': 'Dans 1 minute',
+  'settings.ai.automation.preset10': 'Dans 10 minutes',
+  'settings.ai.automation.presetTomorrow9': 'Demain à 9 h',
+  'settings.ai.automation.presetDaily9': 'Tous les jours à 9 h',
+  'settings.ai.automation.presetWeekdays9': 'En semaine à 9 h',
+  'settings.ai.automation.messageRequired': "Saisissez d'abord le texte du rappel",
+  'settings.ai.automation.created': 'Créé ; rappel à {time}',
+  'settings.ai.automation.createFailed': 'Impossible de créer le minuteur',
+  'settings.ai.automation.repeatDaily': 'Quotidien',
+  'settings.ai.automation.repeatWeekdays': 'En semaine',
+  'settings.ai.automation.refresh': 'Actualiser',
+  'settings.ai.automation.loading': 'Chargement des tâches d’automatisation…',
+  'settings.ai.automation.loadFailed': 'Impossible de charger les tâches d’automatisation',
+  'settings.ai.automation.emptyTitle': 'Aucune tâche d’automatisation',
+  'settings.ai.automation.emptyHint':
+    'Les rappels et surveillances de sortie du terminal créés par l’assistant IA apparaîtront ici.',
+  'settings.ai.automation.timers': 'Rappels',
+  'settings.ai.automation.timersEmpty': 'Aucun rappel en attente.',
+  'settings.ai.automation.watches': 'Surveillances de sortie du terminal',
+  'settings.ai.automation.watchesEmpty': 'Aucune surveillance de sortie du terminal active.',
+  'settings.ai.automation.cancel': 'Annuler',
+  'settings.ai.automation.cancelling': 'Annulation…',
+  'settings.ai.automation.cancelFailed': 'Impossible d’annuler la tâche d’automatisation',
+  'settings.ai.automation.timerCancelled': 'Rappel annulé',
+  'settings.ai.automation.watchCancelled': 'Surveillance de sortie du terminal annulée',
+  'settings.ai.automation.dueNow': 'Imminent',
+  'settings.ai.automation.secondsLeft': 'dans {count} s',
+  'settings.ai.automation.minutesLeft': 'dans {count} min',
+  'settings.ai.automation.hoursLeft': 'dans {count} h',
+  'settings.ai.automation.sessionLabel': 'Session {id}',
+  'settings.ai.automation.watchHost': '{host}',
+  'settings.ai.automation.localHost': 'Local',
+  'settings.ai.automation.watchModeOnce': 'Une fois',
+  'settings.ai.automation.watchModeContinuous': 'Continu',
+  'settings.ai.automation.cancelTimerAria': 'Annuler le rappel : {message}',
+  'settings.ai.automation.cancelWatchAria': 'Annuler la surveillance de sortie du terminal : {label}',
 }

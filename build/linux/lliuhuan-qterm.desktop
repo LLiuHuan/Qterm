@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Qterm
+Exec=/usr/local/bin/lliuhuan-qterm
+Icon=lliuhuan-qterm
+Categories=Development;
+Terminal=false
+StartupNotify=false

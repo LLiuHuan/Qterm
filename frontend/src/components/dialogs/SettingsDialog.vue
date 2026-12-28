@@ -41,7 +41,7 @@ import CredentialPromptSettingsPanel from '../../features/settings/CredentialPro
 import ApplicationSettingsPanel from '../../features/settings/ApplicationSettingsPanel.vue'
 import RdpSettingsPanel from '../../features/settings/RdpSettingsPanel.vue'
 import AboutSettingsPanel from '../../features/settings/AboutSettingsPanel.vue'
-import BackupSettingsPanel from '../../features/settings/BackupSettingsPanel.vue'
+import BackupSyncSettingsPanel from '../../features/settings/BackupSyncSettingsPanel.vue'
 import { useI18n } from '@/locales'
 import { createKnownHostsGateway } from '@/services/knownHosts.ts'
 import AiSettingsPanel from '../../features/settings/AiSettingsPanel.vue'
@@ -858,7 +858,7 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 :locked="props.locked"
                 @resources-imported="emit('resourcesImported')"
               />
-              <BackupSettingsPanel v-else-if="props.category === 'backup'" />
+              <BackupSyncSettingsPanel v-else-if="props.category === 'backup'" />
               <TerminalSettingsPanel
                 v-else-if="props.category === 'terminal'"
                 :font-size="props.terminalFontSize"

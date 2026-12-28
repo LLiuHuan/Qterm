@@ -20,7 +20,7 @@ func WithFailureNotifier(notifier FailureNotifier) Option {
 }
 
 func nextRetryAtForConfig(cfg Config) *time.Time {
-	if !cfg.AutoBackup || cfg.ConsecutiveFailures <= 0 || cfg.LastAttemptAt == nil {
+	if cfg.BackupDisabled || !cfg.AutoBackup || cfg.ConsecutiveFailures <= 0 || cfg.LastAttemptAt == nil {
 		return nil
 	}
 	next := cfg.LastAttemptAt.Add(backoffDuration(cfg.ConsecutiveFailures))
@@ -28,7 +28,12 @@ func nextRetryAtForConfig(cfg Config) *time.Time {
 }
 
 func (m *Manager) notifyFailure(cfg Config, trigger SnapshotKind, at time.Time) {
-	if m.failureNotifier == nil || trigger != SnapshotScheduled || !cfg.NotifyOnFailure || cfg.ConsecutiveFailures != 1 {
+	if m.failureNotifier == nil || cfg.BackupDisabled || !cfg.NotifyOnFailure || cfg.ConsecutiveFailures != 1 {
+		return
+	}
+	switch trigger {
+	case SnapshotScheduled, SnapshotChange:
+	default:
 		return
 	}
 	m.failureNotifier(FailureEvent{
@@ -39,4 +44,11 @@ func (m *Manager) notifyFailure(cfg Config, trigger SnapshotKind, at time.Time) 
 		ConsecutiveFailures: cfg.ConsecutiveFailures,
 		NextRetryAt:         nextRetryAtForConfig(cfg),
 	})
+}
+
+func (m *Manager) notifyFailureEvent(event FailureEvent) {
+	if m.failureNotifier == nil {
+		return
+	}
+	m.failureNotifier(event)
 }

@@ -16,6 +16,7 @@ type AIRuleFile struct {
 }
 
 type AIPromptSkill struct {
+	FileName    string `json:"fileName"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Content     string `json:"content"`

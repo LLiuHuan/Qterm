@@ -163,11 +163,13 @@ func ParseRecoveryKey(input string) ([]byte, error) {
 }
 
 type Keyring struct {
-	Format     string `json:"format"`
-	Version    int    `json:"version"`
-	URKID      string `json:"urkId"`
-	Nonce      string `json:"nonce"`
-	WrappedURK string `json:"wrappedUrk"`
+	Format     string                  `json:"format"`
+	Version    int                     `json:"version"`
+	URKID      string                  `json:"urkId"`
+	Nonce      string                  `json:"nonce"`
+	WrappedURK string                  `json:"wrappedUrk"`
+	URKCheck   string                  `json:"urkCheck,omitempty"`
+	Password   *PasswordKeyringWrapper `json:"password,omitempty"`
 }
 
 func deriveBackupKey(secret []byte, label string) ([]byte, error) {
@@ -394,9 +396,6 @@ func ParseKeyring(data []byte) (*Keyring, error) {
 	if kr.Format != formatKeyring {
 		return nil, ErrUnsupportedVersion
 	}
-	if kr.Version != 1 {
-		return nil, ErrUnsupportedVersion
-	}
 	if !validURKID(kr.URKID) {
 		return nil, ErrEnvelopeAuth
 	}
@@ -406,12 +405,34 @@ func ParseKeyring(data []byte) (*Keyring, error) {
 	if _, err := base64.RawStdEncoding.DecodeString(kr.WrappedURK); err != nil {
 		return nil, ErrEnvelopeAuth
 	}
+	switch kr.Version {
+	case 1:
+
+		if kr.URKCheck != "" || kr.Password != nil {
+			return nil, ErrEnvelopeAuth
+		}
+	case 2:
+		if err := validateKeyringV2(&kr); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, ErrUnsupportedVersion
+	}
 	return &kr, nil
 }
 
 func OpenKeyring(recoveryEntropy []byte, kr *Keyring) ([]byte, error) {
-	if kr == nil || kr.Format != formatKeyring || kr.Version != 1 || !validURKID(kr.URKID) || len(recoveryEntropy) != RecoveryEntropySize {
+	if kr == nil || kr.Format != formatKeyring || !validURKID(kr.URKID) || len(recoveryEntropy) != RecoveryEntropySize {
 		return nil, ErrInvalidRecoveryKey
+	}
+	if kr.Version != 1 && kr.Version != 2 {
+		return nil, ErrInvalidRecoveryKey
+	}
+	if kr.Version == 2 {
+
+		if err := validateKeyringV2(kr); err != nil {
+			return nil, ErrInvalidRecoveryKey
+		}
 	}
 	nonce, err := base64.RawStdEncoding.DecodeString(kr.Nonce)
 	if err != nil {
@@ -430,6 +451,12 @@ func OpenKeyring(recoveryEntropy []byte, kr *Keyring) ([]byte, error) {
 	if err != nil || len(urk) != URKSize {
 		clear(urk)
 		return nil, ErrKeyringMismatch
+	}
+	if kr.Version == 2 {
+		if err := verifyKeyringURKCheck(kr, kr.URKID, urk); err != nil {
+			clear(urk)
+			return nil, err
+		}
 	}
 	return urk, nil
 }

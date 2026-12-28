@@ -80,6 +80,7 @@ import LegacyDataMigrationDialog from '../components/dialogs/LegacyDataMigration
 import RemoteAuthDialog from '../components/dialogs/RemoteAuthDialog.vue'
 import { stashHostCredential, dropHostCredential } from '../features/remotedesktop/pendingHostCredential'
 import AiChatDialog from '../components/dialogs/AiChatDialog.vue'
+import AiReminderToaster from '../features/ai/AiReminderToaster.vue'
 import ImportConfigDialog from '../components/dialogs/ImportConfigDialog.vue'
 import ExportConfigDialog from '../components/dialogs/ExportConfigDialog.vue'
 import {
@@ -131,6 +132,9 @@ import type { ConflictChoice } from '../features/remoteedit/remoteEditModel'
 import { provideTerminalPaneCommandBus } from '../features/sessions/terminalPaneCommandBus'
 import { useI18n } from '@/locales'
 import { subscribeBackupFailureNotifications } from '../features/settings/backupFailureNotifications'
+import { pollAIAutomation, type AIAutomationDue } from '../services/aiAutomation'
+import { ensureNotificationPermission } from '../services/aiNotifications'
+import { receiveAIAutomationDue } from '../services/aiReminderCenter'
 import { requestAILaunch, useAILaunch } from '../services/aiAgentLaunch'
 import { registerSnippetCreator } from '../services/snippetCreator'
 import { syncAppLocked } from '../services/appLock'
@@ -532,8 +536,59 @@ function pushQuitConfirmLabels(): void {
 
 watch(appLocale, pushQuitConfirmLabels, { immediate: true })
 
+const AI_AUTOMATION_POLL_INTERVAL_MS = 10_000
+
+function deliverAIAutomationDue(due: AIAutomationDue): Promise<void> {
+  return receiveAIAutomationDue(due, t)
+}
+
+function startAIAutomationPulse(): () => void {
+  let stopped = false
+  let inFlight = false
+  const tick = async (): Promise<void> => {
+    if (stopped || inFlight) return
+    inFlight = true
+    try {
+      const due = await pollAIAutomation()
+      if (!stopped) await deliverAIAutomationDue(due)
+    } catch {
+    } finally {
+      inFlight = false
+    }
+  }
+  void tick()
+  const timer = window.setInterval(() => {
+    void tick()
+  }, AI_AUTOMATION_POLL_INTERVAL_MS)
+  const onWake = (): void => {
+    void tick()
+  }
+
+  window.addEventListener('focus', onWake)
+  document.addEventListener('visibilitychange', onWake)
+  return () => {
+    stopped = true
+    window.clearInterval(timer)
+    window.removeEventListener('focus', onWake)
+    document.removeEventListener('visibilitychange', onWake)
+  }
+}
+
+async function ensureSystemNotificationPermission(): Promise<void> {
+  try {
+    const permission = await ensureNotificationPermission()
+    if (permission.available && !permission.authorized) {
+      toast.warning(t('shell.aiChat.agent.notificationPermissionDenied'), {
+        id: 'system-notification-permission-denied',
+        duration: 10_000,
+      })
+    }
+  } catch {}
+}
+
 let stopQuitRequest: (() => void) | undefined
 let stopBackupFailureNotifications: (() => void) | undefined
+let stopAIAutomationPulse: (() => void) | undefined
 let stopTrayActions: (() => void) | undefined
 let stopLaunchIntent: (() => void) | undefined
 let stopHostsChanged: (() => void) | undefined
@@ -2530,6 +2585,8 @@ onMounted(() => {
     })
 
     stopBackupFailureNotifications = subscribeBackupFailureNotifications()
+    stopAIAutomationPulse = startAIAutomationPulse()
+    void ensureSystemNotificationPermission()
     stopQuitRequest = Events.On(QUIT_REQUEST_EVENT, (event: { data?: unknown }) =>
       handleQuitRequest(event?.data as QuitRequestPayload | undefined),
     )
@@ -2601,6 +2658,8 @@ onBeforeUnmount(() => {
   stopNativeFileDrop?.()
   stopBackupFailureNotifications?.()
   stopBackupFailureNotifications = undefined
+  stopAIAutomationPulse?.()
+  stopAIAutomationPulse = undefined
   stopQuitRequest?.()
   stopTrayActions?.()
   stopLaunchIntent?.()
@@ -3469,6 +3528,7 @@ onBeforeUnmount(() => {
     />
     <TransferConflictDialog />
     <SftpTransferConflicts :gateway="sftpGateway" :primary-window="isMainWindow" />
+    <AiReminderToaster />
 
     <QtermToaster
       v-if="toastEngine === 'sonner'"

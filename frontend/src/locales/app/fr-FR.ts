@@ -243,6 +243,22 @@ export const appFr: Record<string, string> = {
   'about.dataDirectory.keyFile': 'Fichier de clé',
   'about.dataDirectory.keyFileKeychain': 'Trousseau système (aucun fichier séparé)',
   'about.dataDirectory.entries': 'Contenu',
+  'about.notificationPermission.title': 'Notifications système',
+  'about.notificationPermission.description':
+    'Permet d’envoyer des notifications système lorsqu’une tâche IA attend votre approbation ou lorsqu’un minuteur arrive à échéance.',
+  'about.notificationPermission.authorized': 'Les notifications système sont activées.',
+  'about.notificationPermission.unauthorized':
+    'Les notifications système sont désactivées. Les rappels de minuterie s’afficheront uniquement dans l’application.',
+  'about.notificationPermission.unavailable':
+    'Les notifications système ne sont pas disponibles dans cet environnement.',
+  'about.notificationPermission.check': 'Vérifier l’autorisation',
+  'about.notificationPermission.request': 'Activer les notifications',
+  'about.notificationPermission.checking': 'Vérification…',
+  'about.notificationPermission.enabledToast': 'L’autorisation des notifications système est activée.',
+  'about.notificationPermission.deniedToast':
+    'Les notifications système sont désactivées. Autorisez Qterm à envoyer des notifications dans les Réglages système.',
+  'about.notificationPermission.checkFailed':
+    'Impossible de vérifier l’autorisation des notifications. Veuillez réessayer.',
   'about.debug.title': 'Journaux de débogage',
   'about.debug.description':
     'Les avertissements et les erreurs sont enregistrés par défaut. Passez à « Débogage » en local pendant un diagnostic pour capturer tous les niveaux.',

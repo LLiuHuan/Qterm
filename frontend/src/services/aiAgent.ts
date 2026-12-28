@@ -45,7 +45,7 @@ function normalizeDisplayLevel(value: unknown): AgentDisplayLevel {
 
 const AGENT_SETTINGS_KEY = 'qterm.ai.agent-settings.v1'
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
-  maxSteps: 10,
+  maxSteps: 20,
   modelTimeoutSeconds: 60,
   stepTimeoutSeconds: 30,
   inlineLines: 10,
@@ -66,7 +66,7 @@ export function readAgentSettings(): AgentSettings {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(AGENT_SETTINGS_KEY) ?? '{}') as Partial<AgentSettings>
     return {
-      maxSteps: clamp(parsed.maxSteps, 1, 50, DEFAULT_AGENT_SETTINGS.maxSteps),
+      maxSteps: clamp(parsed.maxSteps, 1, 100, DEFAULT_AGENT_SETTINGS.maxSteps),
       modelTimeoutSeconds: clamp(parsed.modelTimeoutSeconds, 5, 600, DEFAULT_AGENT_SETTINGS.modelTimeoutSeconds),
       stepTimeoutSeconds: clamp(parsed.stepTimeoutSeconds, 5, 600, DEFAULT_AGENT_SETTINGS.stepTimeoutSeconds),
       inlineLines: clamp(parsed.inlineLines, 1, 200, DEFAULT_AGENT_SETTINGS.inlineLines),
@@ -80,7 +80,7 @@ export function readAgentSettings(): AgentSettings {
 
 export function writeAgentSettings(settings: AgentSettings): void {
   const next: AgentSettings = {
-    maxSteps: clamp(settings.maxSteps, 1, 50, DEFAULT_AGENT_SETTINGS.maxSteps),
+    maxSteps: clamp(settings.maxSteps, 1, 100, DEFAULT_AGENT_SETTINGS.maxSteps),
     modelTimeoutSeconds: clamp(settings.modelTimeoutSeconds, 5, 600, DEFAULT_AGENT_SETTINGS.modelTimeoutSeconds),
     stepTimeoutSeconds: clamp(settings.stepTimeoutSeconds, 5, 600, DEFAULT_AGENT_SETTINGS.stepTimeoutSeconds),
     inlineLines: clamp(settings.inlineLines, 1, 200, DEFAULT_AGENT_SETTINGS.inlineLines),
@@ -189,6 +189,12 @@ export async function readAgentAudit(limit = 20): Promise<AgentAuditEntry[]> {
   if (!hasWailsRuntime()) return memoryAgent.audit()
   const { AIAgentAudit } = await import('../../bindings/changeme/internal/app/service')
   return ((await AIAgentAudit(limit)) ?? []) as AgentAuditEntry[]
+}
+
+export async function exportAgentAudit(): Promise<boolean> {
+  if (!hasWailsRuntime()) return false
+  const { AIAgentAuditExport } = await import('../../bindings/changeme/internal/app/service')
+  return Boolean(await AIAgentAuditExport())
 }
 
 export async function releaseAgentRun(runId: string): Promise<void> {

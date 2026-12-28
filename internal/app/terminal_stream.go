@@ -45,5 +45,7 @@ func (s *Service) handleTerminalStream(stream *wailsapp.StreamConn) {
 		strconv.FormatUint(uint64(window.ID()), 10),
 
 		terminal.WithReadOnlyGate(s.terminalReadOnlyGate),
+
+		terminal.WithOutputObserver(s.observeTerminalOutput),
 	)
 }

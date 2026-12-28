@@ -69,6 +69,18 @@ const (
 	StepKindAskUser StepKind = "ask_user"
 
 	StepKindUpdatePlan StepKind = "update_plan"
+
+	StepKindScheduleTimer StepKind = "schedule_timer"
+
+	StepKindListTimers StepKind = "list_timers"
+
+	StepKindCancelTimer StepKind = "cancel_timer"
+
+	StepKindWatchTerminalOutput StepKind = "watch_terminal_output"
+
+	StepKindListTerminalWatches StepKind = "list_terminal_watches"
+
+	StepKindCancelTerminalWatch StepKind = "cancel_terminal_watch"
 )
 
 type AgentPlanStatus string
@@ -144,12 +156,22 @@ type StartInput struct {
 
 	RememberedTools []string `json:"rememberedTools,omitempty"`
 
+	McpToolPolicies []AgentMcpToolPolicy `json:"mcpToolPolicies,omitempty"`
+
+	Memories []string `json:"memories,omitempty"`
+
 	ExecutionChannel string
 
 	MaxSteps int
 
 	ModelTimeoutSeconds int
 	StepTimeoutSeconds  int
+}
+
+type AgentMcpToolPolicy struct {
+	ServerID string `json:"serverId"`
+	Tool     string `json:"tool"`
+	Policy   string `json:"policy"`
 }
 
 type DecideInput struct {

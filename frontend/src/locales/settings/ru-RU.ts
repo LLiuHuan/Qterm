@@ -954,7 +954,7 @@ export const settingsCoreRu: Record<string, string> = {
   'appearance.core.json': '{} JSON',
   'appearance.core.themeJson': 'JSON темы',
   'appearance.core.preview': 'Предпросмотр',
-  'appearance.core.backgroundForeground': 'Фон: {background} · Передний план: {foreground}',
+  'appearance.core.backgroundForeground': 'Фон {background} · Передний план {foreground}',
   'appearance.core.cancel': 'Отмена',
   'appearance.core.saveTheme': 'Сохранить тему',
   'appearance.core.confirmDeleteTheme': 'Удалить тему «{name}»?',
@@ -969,11 +969,14 @@ export const settingsCoreRu: Record<string, string> = {
   'appearance.core.colorGroupBase': 'Основные цвета',
   'appearance.core.colorGroupAnsi': 'Обычные цвета ANSI',
   'appearance.core.colorGroupBrightAnsi': 'Яркие цвета ANSI',
-  'appearance.core.color.background': 'Цвет фона',
-  'appearance.core.color.foreground': 'Цвет переднего плана',
-  'appearance.core.color.cursor': 'Цвет курсора',
+  'appearance.core.color.background': 'Фон',
+  'appearance.core.color.foreground': 'Передний план',
+  'appearance.core.color.cursor': 'Курсор',
   'appearance.core.color.cursorAccent': 'Контрастный цвет курсора',
-  'appearance.core.color.selectionBackground': 'Цвет фона выделения',
+  'appearance.core.color.selectionBackground': 'Фон выделения',
+  'appearance.core.color.selectionForeground': 'Передний план выделения',
+  'appearance.core.color.selectionInactiveBackground': 'Фон неактивного выделения',
+  'appearance.core.color.fallbackHint': 'Оставьте пустым, чтобы следовать {label}',
   'appearance.core.color.black': 'Чёрный',
   'appearance.core.color.red': 'Красный',
   'appearance.core.color.green': 'Зелёный',
@@ -1253,7 +1256,7 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.title.suffix': ': настройки',
   'settings.ai.mcp.title': 'MCP-серверы',
   'settings.ai.mcp.description':
-    'Позволяет ИИ-ассистенту вызывать внешние MCP-инструменты (stdio-подпроцесс или Streamable HTTP). Каждый вызов внешнего инструмента по-прежнему требует вашего подтверждения.',
+    'Разрешает ИИ-ассистенту вызывать внешние MCP-инструменты (stdio-подпроцесс или Streamable HTTP). По умолчанию каждый вызов требует подтверждения; для инструмента можно задать постоянное разрешение или запрет.',
   'settings.ai.mcp.hint':
     'Настройки серверов хранятся в локальных параметрах. ИИ доступны только сохранённые и включённые серверы; команды, переменные окружения и заголовки никогда не отправляются модели.',
   'settings.ai.mcp.add': 'Добавить сервер',
@@ -1321,48 +1324,153 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.ai.mcp.externalTitle': 'Использование Qterm из внешних агентов',
   'settings.ai.mcp.externalDescription':
     'Подключите MCP-сервис qterm-cli к Claude Code, Codex или любому агенту с поддержкой MCP. Они не получают сохранённые пароли и могут использовать только инструменты qterm-cli.',
+  'settings.ai.mcp.externalPromptLabel': 'Промпт',
+  'settings.ai.mcp.externalPrompt':
+    'Настройте Qterm как MCP-сервер (stdio). В MCP-клиенте добавьте сервер с именем qterm и командой запуска: {command} mcp. Если нужно только диагностическое чтение, добавьте в конец команды --read-only. После подключения используйте инструменты MCP qterm для просмотра хостов и сеансов и выполнения операций после моего подтверждения.',
   'settings.ai.mcp.externalCommand': 'Команда qterm-cli',
   'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (чтение и запись)',
   'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (только чтение)',
   'settings.ai.mcp.externalJSONReadWrite': 'Общий MCP JSON (чтение и запись)',
   'settings.ai.mcp.externalJSONReadOnly': 'Общий MCP JSON (только чтение)',
+  'settings.ai.mcp.oauth.title': 'Авторизация OAuth',
+  'settings.ai.mcp.oauth.description':
+    'Выполните авторизацию OAuth для «{server}». Токены шифруются и хранятся локально, а не в настройках сервера.',
+  'settings.ai.mcp.oauth.formLabel': 'Включить авторизацию OAuth',
+  'settings.ai.mcp.oauth.formHelp':
+    'Если включено, подключение идёт по OAuth-токену и переопределяет статический заголовок Authorization выше; если выключено, используются статические заголовки.',
+  'settings.ai.mcp.oauth.clientIdLabel': 'Идентификатор клиента (необязательно)',
+  'settings.ai.mcp.oauth.clientIdPlaceholder': 'Оставьте пустым для динамической регистрации OAuth-клиента',
+  'settings.ai.mcp.oauth.clientIdHelp':
+    'Авторизация доступна только для MCP-серверов с OAuth 2.0 authorization code и PKCE.',
+  'settings.ai.mcp.oauth.saveFirstHint':
+    'Сначала сохраните сервер, затем выберите «Авторизовать» в списке. При включённом OAuth проверка подключения использует сохранённый токен.',
+  'settings.ai.mcp.oauth.authorized': 'Авторизовано',
+  'settings.ai.mcp.oauth.unauthorized': 'Не авторизовано',
+  'settings.ai.mcp.oauth.authorize': 'Авторизовать',
+  'settings.ai.mcp.oauth.reauthorize': 'Авторизовать снова',
+  'settings.ai.mcp.oauth.disconnect': 'Отключить',
+  'settings.ai.mcp.oauth.starting': 'Получение URL авторизации…',
+  'settings.ai.mcp.oauth.urlLabel': 'URL авторизации',
+  'settings.ai.mcp.oauth.openAgain': 'Снова открыть браузер',
+  'settings.ai.mcp.oauth.callbackLabel': 'URL обратного вызова или код авторизации',
+  'settings.ai.mcp.oauth.callbackPlaceholder':
+    'Вставьте полный адрес из адресной строки браузера или только значение code',
+  'settings.ai.mcp.oauth.callbackHelp':
+    'Если браузер не открылся, скопируйте URL авторизации выше и откройте его вручную. После подтверждения скопируйте адрес обратного вызова из адресной строки.',
+  'settings.ai.mcp.oauth.complete': 'Завершить авторизацию',
+  'settings.ai.mcp.oauth.completing': 'Авторизация…',
+  'settings.ai.mcp.oauth.callbackRequired': 'Сначала вставьте URL обратного вызова или код авторизации.',
+  'settings.ai.mcp.oauth.stepHint':
+    '1. Войдите и подтвердите доступ в браузере. 2. Скопируйте полный URL обратного вызова (или значение code) из адресной строки. 3. Вставьте ниже и нажмите «Завершить авторизацию».',
+  'settings.ai.mcp.oauth.startFailed': 'Не удалось начать авторизацию OAuth',
+  'settings.ai.mcp.oauth.completeFailed': 'Ошибка авторизации OAuth',
+  'settings.ai.mcp.oauth.disconnectFailed': 'Не удалось отключить авторизацию OAuth',
+  'settings.ai.mcp.oauth.authorizedToast': 'Авторизация OAuth завершена',
+  'settings.ai.mcp.oauth.disconnectedToast': 'Авторизация OAuth отключена',
   'settings.ai.mcp.errorLoad': 'Не удалось загрузить MCP-серверы',
   'settings.ai.mcp.errorSave': 'Не удалось сохранить MCP-сервер',
   'settings.ai.mcp.errorDelete': 'Не удалось удалить MCP-сервер',
   'settings.ai.mcp.errorDiscover': 'Не удалось получить список инструментов',
+  'settings.ai.mcp.toolPolicyHint':
+    'Политика инструмента: «Разрешать» выполняет вызов без подтверждения и пишет аудит, «Запрещать» не выполняет его. Изменения действуют сразу.',
+  'settings.ai.mcp.toolPolicyLabel': 'Политика вызова «{tool}»',
+  'settings.ai.mcp.toolPolicyAsk': 'Спрашивать каждый раз',
+  'settings.ai.mcp.toolPolicyAllow': 'Всегда разрешать',
+  'settings.ai.mcp.toolPolicyDeny': 'Всегда запрещать',
+  'settings.ai.mcp.toolPolicySaved': 'Политика вызова «{tool}» обновлена',
+  'settings.ai.mcp.toolPolicyError': 'Не удалось обновить политику MCP-инструмента',
+  'settings.ai.agentAudit.title': 'Аудит действий агента',
+  'settings.ai.agentAudit.description':
+    'Просмотр команд, вызовов MCP и записи файлов, требующих подтверждения, с экспортом в JSON.',
+  'settings.ai.agentAudit.hint':
+    'Сохраняются только обезличенные цели и решения; аргументы инструментов и текст вывода не записываются.',
+  'settings.ai.agentAudit.loading': 'Загрузка записей аудита…',
+  'settings.ai.agentAudit.count': 'Последние {count}',
+  'settings.ai.agentAudit.emptyTitle': 'Записей аудита пока нет',
+  'settings.ai.agentAudit.emptyHint': 'После команд, вызовов MCP или записи файлов здесь появятся записи.',
+  'settings.ai.agentAudit.copyLabel': 'Копировать сводку аудита',
+  'settings.ai.agentAudit.copied': 'Сводка аудита скопирована',
+  'settings.ai.agentAudit.export': 'Экспорт JSON',
+  'settings.ai.agentAudit.exporting': 'Экспорт…',
+  'settings.ai.agentAudit.exported': 'Аудит агента экспортирован',
+  'settings.ai.agentAudit.exportFailed': 'Не удалось экспортировать аудит агента',
+  'settings.ai.agentAudit.loadFailed': 'Не удалось загрузить аудит агента',
+  'settings.ai.agentAudit.kindCommand': 'Команда',
+  'settings.ai.agentAudit.kindMcpCall': 'Вызов MCP',
+  'settings.ai.agentAudit.kindWrite': 'Запись файла',
+  'settings.ai.agentAudit.kindOther': 'Другое действие',
+  'settings.ai.agentAudit.decisionAuto': 'Автодопуск',
+  'settings.ai.agentAudit.decisionNeedsApproval': 'Ожидает подтверждения',
+  'settings.ai.agentAudit.decisionApproved': 'Одобрено',
+  'settings.ai.agentAudit.decisionRejected': 'Отклонено',
   'settings.ai.promptLibrary.title': 'Локальные правила и навыки',
   'settings.ai.promptLibrary.description':
     'Расширяйте ИИ локальными файлами Markdown: правила применяются автоматически, а навыки выбираются через `/`.',
   'settings.ai.promptLibrary.hint':
-    'Файлы лежат в папке ai/ каталога данных. Если папки нет, список пуст; создайте файлы и нажмите обновить. Правила и навыки используются только на этом компьютере и не загружаются, не синхронизируются и не попадают в резервные копии.',
+    'Файлы хранятся в папке ai/ каталога данных; их можно создавать, изменять и удалять здесь. Сами файлы не синхронизируются и не резервируются. При запросах в режиме вопросов и Agent текст правил передаётся выбранному ИИ-сервису в системном запросе. Выбор навыка только заполняет черновик; его текст отправляется при отправке сообщения. Не включайте секреты и другие конфиденциальные сведения.',
   'settings.ai.promptLibrary.loading': 'Загрузка…',
   'settings.ai.promptLibrary.rules': 'Файлы правил',
   'settings.ai.promptLibrary.rulesCount': '{count} шт.',
   'settings.ai.promptLibrary.rulesDescription':
     'Файлы ai/rules/*.md добавляются в системный запрос при каждом запуске ИИ (вопросы и Agent). Подходят для соглашений проекта, стиля ответов и ограничений.',
-  'settings.ai.promptLibrary.rulesEmpty': 'Файлов правил пока нет. Создайте .md в папке ниже и нажмите обновить.',
+  'settings.ai.promptLibrary.rulesEmpty':
+    'Правил пока нет. Нажмите «Новое правило» выше или добавьте файл .md в папку ниже и обновите список.',
   'settings.ai.promptLibrary.skillTemplates': 'Шаблоны навыков',
+  'settings.ai.promptLibrary.skills': 'Навыки',
   'settings.ai.promptLibrary.skillsCount': '{count} шт.',
   'settings.ai.promptLibrary.skillsDescription':
     'Файлы ai/skills/*.md отображаются в группе «Навыки» меню `/`. Первый заголовок — имя, первая строка текста — описание; при выборе весь файл вставляется в поле ввода.',
-  'settings.ai.promptLibrary.skillsEmpty': 'Шаблонов навыков пока нет. Создайте .md в папке ниже и нажмите обновить.',
+  'settings.ai.promptLibrary.skillsEmpty':
+    'Шаблонов навыков пока нет. Нажмите «Новый навык» выше или добавьте файл .md в папку ниже и обновите список.',
   'settings.ai.promptLibrary.copyPath': 'Копировать путь',
   'settings.ai.promptLibrary.copied': 'Скопировано',
   'settings.ai.promptLibrary.copyFailed': 'Не удалось скопировать',
   'settings.ai.promptLibrary.refresh': 'Обновить правила и навыки',
-  'settings.category.backup': 'Резервное копирование и восстановление',
-  'settings.category.backup.description': 'Сквозное шифрованное резервное копирование локально или через WebDAV',
+  'settings.ai.promptLibrary.addRule': 'Новое правило',
+  'settings.ai.promptLibrary.addSkill': 'Новый навык',
+  'settings.ai.promptLibrary.editRule': 'Изменить правило',
+  'settings.ai.promptLibrary.editSkill': 'Изменить навык',
+  'settings.ai.promptLibrary.ruleName': 'Имя правила',
+  'settings.ai.promptLibrary.skillFileName': 'Имя файла навыка',
+  'settings.ai.promptLibrary.ruleNamePlaceholder': 'например, project-style',
+  'settings.ai.promptLibrary.skillFileNamePlaceholder': 'например, review',
+  'settings.ai.promptLibrary.fileNameReadonly': 'Имя файла: {name} (после создания переименовать нельзя)',
+  'settings.ai.promptLibrary.fileNameHint':
+    'Файл сохраняется как <имя>.md: 1–80 символов, буквы, цифры, пробелы, - , _ или .',
+  'settings.ai.promptLibrary.content': 'Содержимое',
+  'settings.ai.promptLibrary.ruleContentPlaceholder': '# Соглашения проекта\nСначала вывод, затем обоснование.',
+  'settings.ai.promptLibrary.skillContentPlaceholder':
+    '# Проверка кода\n- Сначала перечислите риски и недостающие тесты.',
+  'settings.ai.promptLibrary.dialogHint':
+    'Правила добавляются в системный промпт при каждом запуске; навыки появляются в группе «Навыки» меню `/` и при выборе заполняют поле ввода.',
+  'settings.ai.promptLibrary.save': 'Сохранить',
+  'settings.ai.promptLibrary.saving': 'Сохранение…',
+  'settings.ai.promptLibrary.cancel': 'Отмена',
+  'settings.ai.promptLibrary.saved': 'Сохранено',
+  'settings.ai.promptLibrary.saveFailed': 'Не удалось сохранить',
+  'settings.ai.promptLibrary.deleteTitle': 'Удалить правило или навык?',
+  'settings.ai.promptLibrary.deleteConfirm': 'Удалить файл .md для «{name}»? Это действие нельзя отменить.',
+  'settings.ai.promptLibrary.delete': 'Удалить',
+  'settings.ai.promptLibrary.deleting': 'Удаление…',
+  'settings.ai.promptLibrary.deleted': 'Удалено',
+  'settings.ai.promptLibrary.deleteFailed': 'Не удалось удалить',
+  'settings.ai.promptLibrary.edit': 'Изменить',
+  'settings.category.backup': 'Резервное копирование и синхронизация',
+  'settings.category.backup.description':
+    'Сквозное шифрование для автоматического резервного копирования, восстановления и синхронизации устройств',
   'settings.backup.cancel': 'Отмена',
   'settings.backup.loadFailed': 'Не удалось загрузить настройки резервного копирования.',
   'settings.backup.loading': 'Загрузка настроек резервного копирования…',
   'settings.backup.retry': 'Повторить',
-  'settings.backup.status.title': 'Состояние резервного копирования',
+  'settings.backup.status.title': 'Резервное копирование и восстановление',
+  'settings.backup.status.summaryTitle': 'Состояние резервного копирования',
   'settings.backup.status.description':
     'Сквозное шифрованное резервное копирование хостов, групп, сниппетов, прокси, правил подсказок и настроек. Учётные данные включаются по желанию.',
   'settings.backup.status.configured': 'Настроено',
   'settings.backup.status.notConfigured': 'Не настроено',
+  'settings.backup.status.disabled': 'Резервное копирование приостановлено',
   'settings.backup.status.notConfiguredHint':
-    'Цель резервного копирования ещё не выбрана. Укажите ниже локальную папку, WebDAV или S3-совместимое хранилище и сохраните настройки.',
+    'Сохраните общее хранилище выше, прежде чем включать резервное копирование.',
   'settings.backup.status.notConfiguredRunHint': 'Сначала настройте цель резервного копирования.',
   'settings.backup.status.targetLocal': 'Локальная папка',
   'settings.backup.status.targetWebdav': 'WebDAV',
@@ -1379,6 +1487,7 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.status.httpWarning':
     'Этот URL WebDAV использует незашифрованный HTTP. Любой в сети может видеть метаданные и зашифрованное содержимое резервной копии; по возможности используйте HTTPS.',
   'settings.backup.status.run': 'Создать копию сейчас',
+  'settings.backup.status.runDisabledHint': 'Включите резервное копирование, прежде чем запускать его вручную.',
   'settings.backup.status.running': 'Копирование…',
   'settings.backup.status.runSuccess': 'Резервное копирование завершено.',
   'settings.backup.status.runFailed':
@@ -1387,10 +1496,26 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.status.revealing': 'Загрузка ключа…',
   'settings.backup.status.revealFailed':
     'Не удалось получить ключ восстановления. Убедитесь, что устройство разблокировано.',
-  'settings.backup.config.title': 'Цель и расписание резервного копирования',
+  'settings.backup.config.title': 'Место хранения',
   'settings.backup.config.description':
-    'Выберите цель резервного копирования, режим, число хранимых копий, состав и расписание автоматического резервного копирования.',
-  'settings.backup.config.target': 'Цель резервного копирования',
+    'Резервное копирование и синхронизация используют указанное здесь место хранения.',
+  'settings.backup.config.policyTitle': 'Политика резервного копирования',
+  'settings.backup.config.enabled': 'Включить резервное копирование',
+  'settings.backup.config.enabledDescription':
+    'При отключении новые резервные копии и автоматическая проверка не создаются. Существующие резервные копии по-прежнему можно восстановить.',
+  'settings.backup.config.settingsTitle': 'Настройки резервного копирования',
+  'settings.backup.config.settingsDescription':
+    'Настройте автоматическое резервное копирование, область учётных данных и хранение. Изменения применяются после сохранения.',
+  'settings.backup.config.expand': 'Показать настройки',
+  'settings.backup.config.collapse': 'Скрыть настройки',
+  'settings.backup.config.pendingEnableHint':
+    'Резервное копирование включено локально, но ещё не активно. Сохраните конфигурацию, чтобы запустить автоматическое копирование; существующие копии остаются доступны для восстановления.',
+  'settings.backup.status.enabled': 'Резервное копирование включено',
+  'settings.backup.status.restoreEntry': 'Восстановить копию',
+  'settings.backup.status.toggleFailed': 'Не удалось переключить резервное копирование. Повторите попытку.',
+  'settings.backup.config.disabledHint':
+    'Резервное копирование выключено. Включите его, чтобы изменить политику или создать новые копии; существующие копии можно восстановить ниже.',
+  'settings.backup.config.target': 'Тип хранилища',
   'settings.backup.config.targetLocal': 'Локальная папка',
   'settings.backup.config.targetLocalDescription':
     'Сохранять зашифрованные снимки в папку на этом компьютере или на подключённом диске.',
@@ -1423,14 +1548,19 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.config.includeCredentialsOnWarning':
     'Пароли, закрытые ключи и данные прокси-серверов будут зашифрованы и загружены в цель резервного копирования. Любой, кто расшифрует копию, сможет их прочитать — храните цель и ключ восстановления в безопасности.',
   'settings.backup.config.includeCredentialsOffHint':
-    'Учётные данные не включаются. После восстановления они будут очищены — их придётся ввести или связать заново, а запросы пароля могут появиться снова.',
+    'Учётные данные не включаются в резервные копии, а уже сохранённые на этом устройстве остаются. После восстановления может потребоваться заново ввести или связать учётные данные хоста или прокси.',
   'settings.backup.config.autoBackup': 'Автоматическое резервное копирование',
   'settings.backup.config.autoBackupDescription':
     'Запускать резервное копирование по расписанию в фоне, пока приложение открыто.',
   'settings.backup.config.interval': 'Интервал резервного копирования',
   'settings.backup.config.intervalUnit': 'мин',
   'settings.backup.config.saving': 'Сохранение…',
-  'settings.backup.config.save': 'Сохранить настройки',
+  'settings.backup.config.save': 'Сохранить параметры резервного копирования',
+  'settings.backup.config.saveStorage': 'Сохранить место хранения',
+  'settings.backup.config.needStorageHint':
+    'Сначала сохраните место хранения на вкладке «Хранилище», затем настройте и включите резервное копирование здесь.',
+  'settings.backup.config.goStorage': 'Перейти к месту хранения',
+  'settings.backup.config.saveStorageFirst': 'Сначала сохраните место хранения, затем настройте резервное копирование.',
   'settings.backup.config.saved': 'Настройки резервного копирования сохранены.',
   'settings.backup.config.savedAndRecovered':
     'Настройки сохранены, а существующая резервная копия подключена с помощью ключа восстановления.',
@@ -1491,7 +1621,7 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.snapshots.restoreWithCredentials':
     'Этот снимок содержит учётные данные. Пароли, закрытые ключи и данные прокси-серверов тоже будут перезаписаны — убедитесь, что хотите заменить текущие.',
   'settings.backup.snapshots.restoreNoCredentials':
-    'Этот снимок сохранён без учётных данных. Восстановление очистит текущие учётные данные — их придётся ввести или связать заново.',
+    'Этот снимок сохранён без учётных данных. Восстановление сохраняет хранилище учётных данных на этом устройстве, но учётные данные хоста или прокси в восстановленных ресурсах может потребоваться ввести или связать заново.',
   'settings.backup.snapshots.restoreConfirm': 'Перезаписать и восстановить',
   'settings.backup.snapshots.restoring': 'Восстановление…',
   'settings.backup.snapshots.restoreFailed':
@@ -1522,6 +1652,7 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.error.invalidInput':
     'Проверьте цель резервного копирования и настройки — некоторые значения не принимаются.',
   'settings.backup.error.notConfigured': 'Резервное копирование ещё не настроено.',
+  'settings.backup.error.disabled': 'Резервное копирование приостановлено. Включите его и повторите попытку.',
   'settings.backup.error.recoveryUnavailable':
     'Ключ восстановления недоступен на этом устройстве. Разблокируйте приложение или подключите резервную копию с помощью ключа восстановления.',
   'settings.backup.error.snapshotNotFound':
@@ -1532,8 +1663,10 @@ export const settingsBaseRu: Record<string, string> = {
     'Цель резервного копирования отклонила учётные данные. Проверьте имя пользователя и пароль WebDAV или идентификатор и секретный ключ доступа S3.',
   'settings.backup.error.targetTransport':
     'Не удалось подключиться к цели резервного копирования. Проверьте путь или сетевое соединение.',
+  'settings.backup.error.syncResetRequired':
+    'Это устройство участвует в синхронизации устройств, поэтому резервную копию нельзя восстановить напрямую: восстановленные старые данные могут перезаписать более новые данные на других устройствах при следующей синхронизации. Сначала сбросьте локальную синхронизацию, затем восстановите копию.',
   'settings.backup.error.targetRejected':
-    'Цель резервного копирования отклонила запрос. Проверьте права доступа и свободное место.',
+    'Цель резервного копирования отклонила запрос. Проверьте настройки хранилища, права доступа и свободное место.',
   'settings.backup.error.failed': 'Операция резервного копирования не удалась. Проверьте цель и повторите попытку.',
   'settings.backup.error.dialogUnavailable': 'В этой среде недоступно окно выбора папки. Введите путь вручную.',
   'settings.backup.error.cancelled': 'Операция отменена.',
@@ -1557,6 +1690,11 @@ export const settingsBaseRu: Record<string, string> = {
     'Ключ восстановления нужен, чтобы расшифровать и принять резервную копию на новом устройстве. Заранее сохраните его в надёжном месте; это не пароль разблокировки устройства, и он не загружается вместе с резервными копиями.',
   'settings.backup.snapshots.restoredRollback':
     'Восстановлен локальный снимок отката от {time}. Состояние до восстановления сохранено как новый снимок отката.',
+  'settings.backup.snapshots.restoreSyncResetHint':
+    'Сброс локальной синхронизации только переименовывает состояние синхронизации этого устройства в резервную копию и не удаляет облачные данные синхронизации или локальные данные. После восстановления снова создайте или присоединитесь к группе синхронизации на странице «Синхронизация устройств».',
+  'settings.backup.snapshots.restoreSyncResetAction': 'Сбросить локальную синхронизацию и восстановить',
+  'settings.backup.snapshots.restoredAfterSyncReset':
+    'Снимок от {time} восстановлен. Локальная синхронизация устройств сброшена; чтобы продолжить синхронизацию, снова создайте или присоединитесь к группе синхронизации.',
   'settings.backup.snapshots.localOnly': 'Только на этом устройстве',
   'settings.backup.snapshots.restoreRollbackTitle': 'Восстановить из локального снимка отката?',
   'settings.backup.snapshots.restoreRollbackDescription':
@@ -1596,10 +1734,10 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.backup.config.s3BucketPlaceholder': 'например, qterm-backups',
   'settings.backup.config.s3BucketHint':
     'От 3 до 63 строчных букв, цифр, точек или дефисов; начинается и заканчивается буквой или цифрой; две точки подряд недопустимы.',
-  'settings.backup.config.s3Prefix': 'Префикс объектов (необязательно)',
+  'settings.backup.config.s3Prefix': 'Удалённое пространство имён (необязательно)',
   'settings.backup.config.s3PrefixPlaceholder': 'например, backups/qterm',
   'settings.backup.config.s3PrefixHint':
-    'Резервные копии хранятся под этим префиксом; оставьте пустым для корня бакета. Начальные и конечные слэши удаляются автоматически.',
+    'Резервные копии сохраняются в этом пространстве имён; оставьте пустым для корня бакета. Ведущие и завершающие слэши удаляются автоматически.',
   'settings.backup.config.s3AccessKeyId': 'Идентификатор ключа доступа',
   'settings.backup.config.s3AccessKeyIdPlaceholder': 'Введите идентификатор ключа доступа S3',
   'settings.backup.config.s3SecretAccessKey': 'Секретный ключ доступа',
@@ -1635,27 +1773,984 @@ export const settingsBaseRu: Record<string, string> = {
     'Эндпоинт S3, регион, бакет, префикс или идентификатор ключа доступа изменились, поэтому сохранённый секрет нельзя использовать. Введите его снова.',
   'settings.backup.validation.s3SecretInvalid':
     'Секретный ключ доступа должен быть длиной 1–1024 символа и не содержать переводов строки или нулевых символов.',
-  'settings.backup.snapshots.drill': 'Проверка восстановления',
-  'settings.backup.snapshots.drilling': 'Проверка выполняется…',
+  'settings.backup.snapshots.drill': 'Проверить резервную копию',
+  'settings.backup.snapshots.drilling': 'Проверка…',
   'settings.backup.snapshots.drillHint':
-    'Скачивает и проверяет самый свежий удалённый снимок, не изменяя текущие данные.',
-  'settings.backup.snapshots.drillDisabledHint':
-    'Сначала выполните резервное копирование, затем запускайте проверку восстановления.',
+    'Скачивает, расшифровывает и проверяет последний удалённый снимок. Локальные данные не меняются.',
+  'settings.backup.snapshots.drillDisabledHint': 'Создайте резервную копию перед проверкой.',
   'settings.backup.snapshots.drillSuccess':
-    'Проверка восстановления пройдена: резервная копия от {time} ({objects} объектов) проверена, текущие данные не изменены.',
-  'settings.backup.snapshots.drillFailed': 'Проверка восстановления не пройдена. Текущие данные не изменены.',
+    'Копия от {time} ({objects} объектов) проверена. Локальные данные не изменились.',
+  'settings.backup.snapshots.drillFailed': 'Проверка не удалась. Локальные данные не изменились.',
   'settings.backup.snapshots.drillNever':
-    'Проверка восстановления только скачивает и проверяет свежую резервную копию и не изменяет текущие данные.',
-  'settings.backup.snapshots.lastDrillSuccess': 'Последняя проверка восстановления пройдена · {time}',
-  'settings.backup.snapshots.lastDrillFailed': 'Последняя проверка восстановления не пройдена · {time} · {message}',
+    'Скачивает, расшифровывает и проверяет последний удалённый снимок. Локальные данные не меняются.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Последняя проверка пройдена · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Последняя проверка не пройдена · {time} · {message}',
   'settings.backup.notifications.failureTitle': 'Сбой автоматического резервного копирования Qterm',
   'settings.backup.notifications.failureBodyWithRetry':
-    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Повторная попытка запланирована на {time}. Подробности откроются в «Настройки → Резервное копирование и восстановление».',
+    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Повторная попытка запланирована на {time}. Подробности откроются в «Настройки → Резервное копирование и синхронизация».',
   'settings.backup.notifications.failureBodyNoRetry':
-    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Подробности откройте в «Настройки → Резервное копирование и восстановление».',
+    'Автоматическое резервное копирование потерпело неудачу {failures} раз подряд. Подробности откройте в «Настройки → Резервное копирование и синхронизация».',
   'settings.backup.error.rollbackDetected':
     'Удалённая резервная копия старше записи на этом устройстве или была очищена — возможен откат или подмена. Операция отклонена. Убедитесь, что никто не изменял цель резервного копирования, и повторите попытку.',
   'settings.backup.error.notificationUnavailable':
     'В этой среде системные уведомления недоступны — возможно, они не поддерживаются или нет разрешения.',
   'settings.backup.error.notificationFailed': 'Не удалось отправить системное уведомление.',
+  'settings.category.sync': 'Синхронизация',
+  'settings.category.sync.description':
+    'Сквозное шифрование для синхронизации ресурсов, переносимых настроек, параметров ИИ и отпечатков известных хостов',
+  'settings.sync.loading': 'Загрузка настроек синхронизации…',
+  'settings.sync.loadFailed': 'Не удалось загрузить настройки синхронизации.',
+  'settings.sync.retry': 'Повторить',
+  'settings.sync.cancel': 'Отмена',
+  'settings.sync.join.targetRequired':
+    'Цель резервного копирования ещё не настроена. Сохраните расположение в разделе «Настройки → Резервное копирование и синхронизация → Хранилище», затем введите код сопряжения, чтобы присоединиться.',
+  'settings.sync.saveConfirm.title': 'Сохранить настройки синхронизации?',
+  'settings.sync.saveConfirm.description':
+    'После сохранения это устройство станет первым (главным) узлом синхронизации, создаст группу и выгрузит локальные данные.',
+  'settings.sync.saveConfirm.warning':
+    'Выбирайте «Сохранить напрямую» только если уверены, что нужно создать новую группу. Если другое устройство уже синхронизируется, прямое сохранение создаст отдельную группу, которую другие устройства не смогут объединить.',
+  'settings.sync.saveConfirm.joinExisting': 'Присоединиться к существующему узлу',
+  'settings.sync.saveConfirm.directSave': 'Сохранить напрямую',
+  'settings.sync.reset.title': 'Сбросить локальную синхронизацию?',
+  'settings.sync.reset.description':
+    'Сброс очищает только состояние синхронизации этого устройства. Локальные хосты, учётные данные, резервные копии и удалённые данные сохраняются.',
+  'settings.sync.reset.entryTitle': 'Сбросить локальную синхронизацию',
+  'settings.sync.reset.entryDescription':
+    'Очищает идентификатор синхронизации, доверие, очередь изменений и локальное состояние синхронизации истории и записей. Используйте, если удалённые данные синхронизации очищены или нужно пересоздать группу.',
+  'settings.sync.reset.entryButton': 'Сбросить локальную синхронизацию',
+  'settings.sync.reset.confirm': 'Сбросить синхронизацию',
+  'settings.sync.reset.resetting': 'Сброс…',
+  'settings.sync.reset.success':
+    'Локальная синхронизация сброшена. Включите и сохраните настройки, чтобы создать новую группу, или присоединитесь по новому коду сопряжения.',
+  'settings.sync.reset.warning':
+    'Старое состояние синхронизации будет переименовано в резервную копию в папке данных приложения; локальное состояние синхронизации истории и записей также очищается. Удалённые данные не удаляются. Если их удалили по ошибке, сначала восстановите из корзины облака. Иначе сбросьте, включите и сохраните на главном устройстве, а остальные подключите по новым кодам сопряжения.',
+  'settings.sync.error.resetFailed':
+    'Не удалось сбросить локальную синхронизацию. Дождитесь завершения других операций синхронизации и повторите попытку.',
+  'settings.sync.close': 'Закрыть',
+  'settings.sync.never': 'Никогда',
+  'settings.sync.status.title': 'Синхронизация устройств',
+  'settings.sync.status.description': 'Просмотр состояния синхронизации, ожидающих задач и копий конфликтов.',
+  'settings.sync.config.settingsTitle': 'Настройки синхронизации',
+  'settings.sync.config.settingsDescription':
+    'Настройте автоматическую синхронизацию, область синхронизации и область учётных данных. Изменения применяются после сохранения.',
+  'settings.sync.config.expand': 'Показать настройки',
+  'settings.sync.config.collapse': 'Скрыть настройки',
+  'settings.sync.status.toggleFailed': 'Не удалось переключить синхронизацию. Повторите попытку.',
+  'settings.sync.status.disabledHint':
+    'Синхронизация выключена. Настройки синхронизации, сопряжение и управление устройствами скрыты; существующая конфигурация сохранена и будет доступна после повторного включения.',
+  'settings.sync.status.disabledSaveHint':
+    'Сохраните, чтобы применить выключенное состояние. Существующая конфигурация синхронизации сохранится и будет доступна после повторного включения.',
+  'settings.sync.status.notConfigured': 'Не настроено',
+  'settings.sync.status.configured': 'Настроено',
+  'settings.sync.status.enabled': 'Включено',
+  'settings.sync.status.disabled': 'Отключено',
+  'settings.sync.status.notConfiguredHint':
+    'Синхронизация — это одна общая конфигурация: после сохранения это устройство станет первым (главным) узлом, создаст группу и выгрузит локальные данные. Чтобы подключить другие устройства, укажите на ту же цель резервного копирования и присоединитесь по коду сопряжения, созданному здесь, вместо сохранения отдельной группы.',
+  'settings.sync.status.targetNotConfigured':
+    'Цель резервного копирования не настроена. Сохраните расположение хранилища в разделе «Настройки → Резервное копирование и синхронизация» и включите синхронизацию.',
+  'settings.sync.status.revoked':
+    'Это устройство отозвано другим устройством: оно не может синхронизироваться, приглашать новые устройства или сохранять настройки. Сначала нажмите «Сбросить локальную синхронизацию», затем присоединитесь по новому коду сопряжения с доверенного устройства.',
+  'settings.sync.status.targetMismatch':
+    'Цель резервного копирования изменилась после привязки синхронизации, поэтому текущее хранилище не совпадает с записями. Восстановите исходную цель или нажмите «Сбросить локальную синхронизацию», чтобы очистить привязку и присоединиться заново.',
+  'settings.sync.status.deviceNameLabel': 'Имя этого устройства',
+  'settings.sync.status.lastSyncLabel': 'Последняя синхронизация',
+  'settings.sync.status.lastAttemptLabel': 'Последняя попытка',
+  'settings.sync.status.lastErrorLabel': 'Последняя ошибка',
+  'settings.sync.status.pendingLabel': 'Ожидают отправки',
+  'settings.sync.status.conflictsLabel': 'Копии конфликтов',
+  'settings.sync.status.errorCode': 'Код ошибки: {code}',
+  'settings.sync.run': 'Синхронизировать сейчас',
+  'settings.sync.runRetry': 'Повторить синхронизацию',
+  'settings.sync.running': 'Синхронизация…',
+  'settings.sync.runSuccess':
+    'Синхронизация завершена: отправлено {pushed}, получено {pulled}, ожидает {pending}, конфликтов {conflicts}.',
+  'settings.sync.runFailed': 'Не удалось синхронизировать. Проверьте подробности ошибки и повторите попытку.',
+  'settings.sync.runDisabledNotConfigured': 'Сначала настройте и сохраните синхронизацию, затем запустите её.',
+  'settings.sync.runDisabledDisabled': 'Синхронизация отключена; сначала включите её и сохраните.',
+  'settings.sync.runDisabledRevoked': 'Это устройство отозвано и не может синхронизироваться.',
+  'settings.sync.runDisabledTarget': 'Не настроена доступная цель резервного копирования.',
+  'settings.sync.runDisabledMismatch': 'Цель резервного копирования изменилась, поэтому синхронизация невозможна.',
+  'settings.sync.config.title': 'Настройки синхронизации',
+  'settings.sync.config.description':
+    'Настройте переключатель синхронизации, политику учётных данных, автоматическую синхронизацию и область синхронизации.',
+  'settings.sync.config.enabled': 'Включить синхронизацию',
+  'settings.sync.config.enabledDescriptionNew':
+    'При первом включении создаётся идентификатор синхронизации этого устройства и фиксируется политика учётных данных; позже её можно отключить и снова включить.',
+  'settings.sync.config.enabledDescriptionExisting':
+    'Отключение останавливает автоматическую и ручную синхронизацию, но сохраняет идентификатор устройства и запись о нём.',
+  'settings.sync.config.enabledLockedTarget':
+    'Сначала настройте цель резервного копирования, затем включите синхронизацию.',
+  'settings.sync.config.includeCredentials': 'Включать учётные данные в синхронизацию',
+  'settings.sync.config.includeCredentialsDescription':
+    'Если включено, пароли, закрытые ключи и данные прокси шифруются сквозным шифрованием и синхронизируются с доверенными устройствами; если выключено, эти учётные данные не покидают это устройство. После первого включения параметр блокируется и должен совпадать на всех устройствах.',
+  'settings.sync.config.includeCredentialsLocked':
+    'Политика учётных данных заблокирована при первом включении синхронизации и не может быть изменена; она должна совпадать на всех доверенных устройствах.',
+  'settings.sync.config.autoSync': 'Автоматическая синхронизация',
+  'settings.sync.config.autoSyncDescription':
+    'Пока приложение запущено, изменения автоматически синхронизируются с доверенными устройствами в фоне.',
+  'settings.sync.config.saving': 'Сохранение…',
+  'settings.sync.config.save': 'Сохранить настройки синхронизации',
+  'settings.sync.config.saved': 'Настройки синхронизации сохранены.',
+  'settings.sync.config.enabledSaved': 'Синхронизация включена и сохранена.',
+  'settings.sync.config.saveFailed': 'Не удалось сохранить настройки синхронизации.',
+  'settings.sync.config.enableRequired': 'Перед сохранением включите «Включить синхронизацию».',
+  'settings.sync.config.deviceNameRequired': 'Введите имя устройства.',
+  'settings.sync.config.deviceNameTooLong': 'Имя устройства не должно превышать 64 байта.',
+  'settings.sync.config.deviceNameInvalid':
+    'Имя устройства не должно содержать управляющие символы и пробелы в начале или конце.',
+  'settings.sync.pairing.title': 'Сопряжение устройств',
+  'settings.sync.pairing.description':
+    'Пригласите новое устройство с помощью одноразового кода сопряжения или введите код, чтобы присоединиться к существующей группе синхронизации.',
+  'settings.sync.pairing.inviteLabel': 'Пригласить новое устройство',
+  'settings.sync.pairing.inviteDescription':
+    'Создайте одноразовый код сопряжения и введите его на новом устройстве, подключённом к той же цели резервного копирования, чтобы присоединиться к синхронизации.',
+  'settings.sync.pairing.inviteCreate': 'Создать код сопряжения',
+  'settings.sync.pairing.inviteDisabledHint':
+    'Сначала включите и сохраните синхронизацию, а также убедитесь, что это устройство не отозвано, чтобы создать код сопряжения.',
+  'settings.sync.pairing.inviteDisabledTarget':
+    'Сначала настройте доступную цель резервного копирования и убедитесь, что она совпадает с целью синхронизации.',
+  'settings.sync.pairing.joinLabel': 'Присоединиться к синхронизации',
+  'settings.sync.pairing.joinDescription':
+    'Другое устройство уже синхронизируется? Введите созданный им одноразовый код сопряжения, чтобы это устройство присоединилось к той же группе.',
+  'settings.sync.invite.title': 'Пригласить новое устройство',
+  'settings.sync.invite.description':
+    'Введите имя нового устройства, чтобы создать код сопряжения, который будет показан только здесь и только один раз.',
+  'settings.sync.invite.nameLabel': 'Имя нового устройства',
+  'settings.sync.invite.namePlaceholder': 'Например, iPhone или офисный компьютер',
+  'settings.sync.invite.nameHint': 'До 64 байт; управляющие символы не допускаются.',
+  'settings.sync.invite.generate': 'Создать код сопряжения',
+  'settings.sync.invite.generating': 'Создание…',
+  'settings.sync.invite.codeLabel': 'Одноразовый код сопряжения',
+  'settings.sync.invite.expires': 'Действует до {time} (истекает через 15 минут)',
+  'settings.sync.invite.onceWarning':
+    'Код сопряжения показывается только один раз и исчезает после закрытия окна; передайте его новому устройству лично или по доверенному каналу до истечения срока.',
+  'settings.sync.invite.copy': 'Копировать код',
+  'settings.sync.invite.copied': 'Скопировано',
+  'settings.sync.invite.copyFailed':
+    'Не удалось скопировать автоматически; выделите код сопряжения и скопируйте его вручную.',
+  'settings.sync.invite.failed':
+    'Не удалось создать код сопряжения. Проверьте цель резервного копирования и состояние синхронизации, затем повторите попытку.',
+  'settings.sync.invite.done': 'Готово',
+  'settings.sync.join.codeLabel': 'Код сопряжения',
+  'settings.sync.join.codePlaceholder': 'Вставьте или введите одноразовый код, начинающийся с QTSYNC-',
+  'settings.sync.join.codeRequired': 'Введите код сопряжения.',
+  'settings.sync.join.submit': 'Присоединиться',
+  'settings.sync.join.submitting': 'Присоединение…',
+  'settings.sync.join.success': 'Вы присоединились к синхронизации; выполняется немедленная попытка синхронизации.',
+  'settings.sync.join.failed':
+    'Не удалось присоединиться к синхронизации. Проверьте код сопряжения, цель резервного копирования и сеть, затем повторите попытку.',
+  'settings.sync.join.syncFailed':
+    'Вы присоединились к синхронизации, но немедленная синхронизация не удалась; позже нажмите «Синхронизировать сейчас», чтобы повторить.',
+  'settings.sync.devices.title': 'Доверенные устройства',
+  'settings.sync.devices.description':
+    'Просмотр устройств в группе синхронизации; отозванные устройства больше не могут синхронизироваться.',
+  'settings.sync.devices.manageTitle': 'Управление устройствами',
+  'settings.sync.devices.manageDescription':
+    'Сопрягайте новые устройства, проверяйте доверенные устройства и отзывайте утерянные.',
+  'settings.sync.devices.emptyTitle': 'Доверенных устройств пока нет',
+  'settings.sync.devices.empty':
+    'Включите синхронизацию или присоединитесь к другому устройству, чтобы увидеть список здесь.',
+  'settings.sync.devices.thisDevice': 'Это устройство',
+  'settings.sync.devices.revoked': 'Отозвано',
+  'settings.sync.devices.revokedAt': 'Отозвано {time}',
+  'settings.sync.devices.joinedAt': 'Присоединилось {time}',
+  'settings.sync.devices.revoke': 'Отозвать устройство',
+  'settings.sync.devices.revokeAria': 'Отозвать устройство {name}',
+  'settings.sync.revoke.title': 'Отозвать устройство?',
+  'settings.sync.revoke.description':
+    'После отзыва устройство больше не сможет синхронизироваться, а ключ синхронизации (epoch) будет заменён, чтобы последующие изменения не были ему видны.',
+  'settings.sync.revoke.warning':
+    'Вы собираетесь отозвать «{name}». Это действие нельзя отменить; чтобы устройство снова присоединилось, потребуется новый код сопряжения.',
+  'settings.sync.revoke.confirm': 'Отозвать устройство',
+  'settings.sync.revoke.revoking': 'Отзыв…',
+  'settings.sync.revoke.failed': 'Не удалось отозвать устройство. Повторите попытку позже.',
+  'settings.sync.revoke.success': 'Устройство отозвано, ключ синхронизации заменён.',
+  'settings.sync.conflicts.title': 'Необработанные конфликты синхронизации',
+  'settings.sync.conflicts.description':
+    'Если несколько устройств изменили одну и ту же запись, Qterm сохраняет копию конфликта для вашего выбора; текущая запись не перезаписывается и не объединяется автоматически до вашего решения.',
+  'settings.sync.conflicts.empty':
+    'Нет копий конфликтов для обработки; возможно, они уже разрешены или объединены другим устройством.',
+  'settings.sync.conflicts.untitled': 'Запись без названия',
+  'settings.sync.conflicts.fromDevice': 'Источник: {device}',
+  'settings.sync.conflicts.keep': 'Оставить копию',
+  'settings.sync.conflicts.discard': 'Отклонить копию',
+  'settings.sync.conflicts.keepAria': 'Оставить копию конфликта для {label}',
+  'settings.sync.conflicts.discardAria': 'Отклонить копию конфликта для {label}',
+  'settings.sync.conflicts.kept': 'Копия сохранена и отправлена.',
+  'settings.sync.conflicts.discarded': 'Копия отклонена.',
+  'settings.sync.conflicts.failed': 'Не удалось обработать конфликт. Обновите и повторите попытку.',
+  'settings.sync.conflicts.keepSyncFailed':
+    'Копия сохранена, но отправить её не удалось; повторите синхронизацию позже.',
+  'settings.sync.error.alreadyConfigured':
+    'На этом устройстве синхронизация уже настроена, повторно присоединиться нельзя.',
+  'settings.sync.error.applyFailed':
+    'Не удалось применить часть синхронизированных изменений к локальным данным. Повторите попытку.',
+  'settings.sync.error.busy': 'Выполняется другая операция синхронизации; дождитесь её завершения и повторите попытку.',
+  'settings.sync.error.conflictNotFound':
+    'Эта копия конфликта больше не существует; обновите список и повторите попытку.',
+  'settings.sync.error.deviceNotFound':
+    'Устройство не найдено; возможно, оно было удалено или отозвано. Обновите и повторите попытку.',
+  'settings.sync.error.deviceRevoked':
+    'Это устройство отозвано и больше не может синхронизироваться. Сначала сбросьте локальную синхронизацию, затем присоединитесь по новому коду сопряжения с доверенного устройства.',
+  'settings.sync.error.failed': 'Операция синхронизации не удалась. Повторите попытку позже.',
+  'settings.sync.error.integrity': 'Проверка целостности данных синхронизации не прошла; возможно, данные повреждены.',
+  'settings.sync.error.invalidInput':
+    'Неверные параметры синхронизации или данные сопряжения. Проверьте их и повторите попытку.',
+  'settings.sync.error.invalidInvite':
+    'Неверный формат кода сопряжения. Проверьте, что код вставлен полностью, и повторите попытку.',
+  'settings.sync.error.inviteExpired':
+    'Срок действия кода сопряжения истёк. Создайте новый код на другом устройстве и повторите попытку.',
+  'settings.sync.error.inviteUnavailable':
+    'Код сопряжения больше не действителен или не существует. Создайте новый код на другом устройстве и повторите попытку.',
+  'settings.sync.error.notConfigured': 'Синхронизация ещё не готова. Повторите попытку позже.',
+  'settings.sync.error.notEnabled': 'Синхронизация не включена или уже настроена; сначала включите и сохраните её.',
+  'settings.sync.error.policyLocked':
+    'Политика учётных данных блокируется после первого включения синхронизации и не может быть изменена.',
+  'settings.sync.error.rollbackDetected':
+    'Удалённые данные синхронизации старше записи этого устройства или были очищены, поэтому могли быть откатаны или заменены; операция отклонена. Если данные удалили по ошибке, сначала восстановите их из корзины облака и повторите попытку. Если восстановить нельзя и старые устройства остановлены, используйте «Сбросить локальную синхронизацию», чтобы пересоздать группу, либо присоединитесь по новому коду сопряжения.',
+  'settings.sync.error.targetAuth':
+    'Цель синхронизации отклонила учётные данные. Проверьте имя пользователя и пароль или ключ доступа в настройках цели резервного копирования.',
+  'settings.sync.error.targetChanged':
+    'Цель резервного копирования изменилась после привязки синхронизации, поэтому группа не может продолжать синхронизацию. Восстановите исходную цель. Если изменение намеренное, сначала сбросьте локальную синхронизацию, затем сохраните настройки и присоединитесь заново.',
+  'settings.sync.error.targetMismatch':
+    'Цель резервного копирования не совпадает с целью, привязанной к синхронизации. Восстановите исходную цель или сбросьте локальную синхронизацию, чтобы очистить привязку, затем сохраните настройки и присоединитесь заново.',
+  'settings.sync.error.targetNotConfigured':
+    'Цель резервного копирования не настроена. Сначала сохраните её в разделе «Настройки → Резервное копирование и синхронизация», затем используйте синхронизацию.',
+  'settings.sync.error.targetRejected':
+    'Цель резервного копирования отклонила запрос синхронизации. Проверьте настройки хранилища, права доступа и свободное место.',
+  'settings.sync.error.targetTransport':
+    'Не удалось подключиться к цели синхронизации. Проверьте путь резервного копирования или сетевое подключение.',
+  'settings.sync.error.cancelled': 'Операция отменена.',
+  'settings.sync.error.timeout': 'Время операции истекло. Повторите попытку.',
+  'settings.sync.error.unknown': 'При синхронизации произошла неизвестная ошибка. Повторите попытку.',
+  'settings.sync.scope.title': 'Область синхронизации',
+  'settings.sync.scope.description':
+    'Синхронизирует логические ресурсы — хосты, группы, сниппеты, прокси и правила подсказок учётных данных — а также переносимые настройки (тему, язык, оформление терминала), параметры контекста ИИ, правила команд ИИ и отпечатки известных хостов.',
+  'settings.sync.scope.credentials':
+    'Учётные данные (пароли, закрытые ключи, данные прокси и т. п.) шифруются сквозным образом и синхронизируются с доверенными устройствами только при включённом параметре «Включать учётные данные»; иначе они не покидают это устройство.',
+  'settings.sync.scope.excluded':
+    'Токены доступа, переменные среды MCP, локальные пути, положение окон, записи, журналы и другие секреты или локальные для устройства значения никогда не синхронизируются.',
+  'settings.sync.conflicts.collections.host': 'Хост',
+  'settings.sync.conflicts.collections.group': 'Группа хостов',
+  'settings.sync.conflicts.collections.snippet': 'Сниппет',
+  'settings.sync.conflicts.collections.snippetGroup': 'Группа сниппетов',
+  'settings.sync.conflicts.collections.credential': 'Учётные данные',
+  'settings.sync.conflicts.collections.proxy': 'Прокси',
+  'settings.sync.conflicts.collections.promptRule': 'Правило подсказки учётных данных',
+  'settings.sync.conflicts.collections.preference': 'Переносимые настройки',
+  'settings.sync.conflicts.collections.aiContext': 'Настройки контекста ИИ',
+  'settings.sync.conflicts.collections.aiRules': 'Правила команд ИИ',
+  'settings.sync.conflicts.collections.knownHost': 'Отпечатки известных хостов',
+  'settings.sync.conflicts.collections.unknown': 'Другие синхронизируемые данные',
+  'settings.ai.memory.title': 'Долговременная память ИИ',
+  'settings.ai.memory.description':
+    'Сохраняйте предпочтения, ограничения проектов и заметки о хостах для будущих диалогов. Они передаются только как справочная информация и не заменяют системные инструкции или текущий запрос.',
+  'settings.ai.memory.hint':
+    'До 100 записей по 500 символов. Глобальная память действует во всех диалогах, память хоста только на указанном хосте.',
+  'settings.ai.memory.add': 'Новая запись',
+  'settings.ai.memory.refresh': 'Обновить память',
+  'settings.ai.memory.loading': 'Загрузка долговременной памяти…',
+  'settings.ai.memory.emptyTitle': 'Долговременной памяти пока нет',
+  'settings.ai.memory.emptyHint':
+    'Нажмите «Новая запись», чтобы сохранить общее предпочтение или заметку для конкретного хоста.',
+  'settings.ai.memory.scope': 'Область',
+  'settings.ai.memory.scopeGlobal': 'Глобально (все диалоги)',
+  'settings.ai.memory.scopeHostUnknown': 'Неизвестный хост',
+  'settings.ai.memory.edit': 'Изменить запись',
+  'settings.ai.memory.delete': 'Удалить запись',
+  'settings.ai.memory.editTitle': 'Изменить запись памяти',
+  'settings.ai.memory.createTitle': 'Новая запись памяти',
+  'settings.ai.memory.textLabel': 'Текст записи',
+  'settings.ai.memory.textPlaceholder': 'Например: на рабочих хостах только чтение, перед изменениями уточнить.',
+  'settings.ai.memory.textCount': '{count}/500 симв.',
+  'settings.ai.memory.invalid': 'Введите 1–500 символов (не только пробелы).',
+  'settings.ai.memory.formHint':
+    'Сохранённые записи передаются как справка в дальнейших запросах Agent и чата. Они не заменяют системные инструкции, правила безопасности и текущий запрос.',
+  'settings.ai.memory.cancel': 'Отмена',
+  'settings.ai.memory.save': 'Сохранить',
+  'settings.ai.memory.saving': 'Сохранение…',
+  'settings.ai.memory.saved': 'Память сохранена',
+  'settings.ai.memory.saveFailed': 'Не удалось сохранить память',
+  'settings.ai.memory.deleteTitle': 'Удалить эту запись?',
+  'settings.ai.memory.deleteConfirm': 'После удаления она перестанет использоваться в запросах Agent и чата: {text}',
+  'settings.ai.memory.deleting': 'Удаление…',
+  'settings.ai.memory.deleted': 'Запись удалена',
+  'settings.ai.memory.deleteFailed': 'Не удалось удалить запись',
+  'settings.ai.memory.loadFailed': 'Не удалось загрузить память',
+  'settings.backup.config.targetOneDrive': 'OneDrive',
+  'settings.backup.config.targetOneDriveDescription': 'Сквозное шифрование резервных копий в папке приложения OneDrive',
+  'settings.backup.config.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.config.targetGitHubGistDescription':
+    'Небольшие зашифрованные резервные копии в секретном Gist (мало слотов; рекомендуется WebDAV или S3)',
+  'settings.backup.config.targetGiteeSnippet': 'Фрагмент кода Gitee',
+  'settings.backup.config.targetGiteeSnippetDescription':
+    'Одна зашифрованная резервная копия в приватном фрагменте (10 файловых слотов; рекомендуется WebDAV или S3)',
+  'settings.backup.config.gistGiteeRecommendation':
+    'Рекомендуется: для регулярных автоматических копий, хранения нескольких версий и синхронизации больших объёмов используйте WebDAV или S3-совместимое хранилище. Gist/Gitee подходят только для небольших и редких копий.',
+  'settings.backup.status.targetOneDrive': 'OneDrive',
+  'settings.backup.status.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.status.targetGiteeSnippet': 'Фрагмент кода Gitee',
+  'settings.backup.config.deviceName': 'Имя устройства по умолчанию',
+  'settings.backup.config.deviceNamePlaceholder': 'Например: Мой ноутбук',
+  'settings.backup.config.deviceNameHint':
+    'Используется для новых резервных копий и при первом включении синхронизации. Имя уже сопряжённого устройства сохраняется.',
+  'settings.backup.validation.deviceNameTooLong': 'Имя устройства должно быть не длиннее 64 байт.',
+  'settings.backup.validation.deviceNameInvalid':
+    'Имя устройства содержит недопустимые символы (управляющие символы запрещены).',
+  'settings.backup.config.oneDriveClientId': 'Идентификатор клиента OneDrive',
+  'settings.backup.config.oneDriveClientIdPlaceholder': 'Введите ID приложения Entra (общедоступный клиент)',
+  'settings.backup.config.oneDriveClientIdHint':
+    'ID общедоступного клиентского приложения, зарегистрированного в Microsoft Entra ID. Разрешите поток кода устройства и доступ к файлам OneDrive.',
+  'settings.backup.config.oneDriveNamespace': 'Удалённое пространство имён',
+  'settings.backup.config.oneDriveNamespacePlaceholder': 'default',
+  'settings.backup.config.oneDriveNamespaceHint':
+    'Разделяет резервные копии под одним Client ID. 1–64 символа: буквы, цифры, точки, подчёркивания или дефисы; первый символ — буква или цифра; по умолчанию default.',
+  'settings.backup.config.oneDriveAuth': 'Авторизация OneDrive',
+  'settings.backup.config.oneDriveAuthHint':
+    'При первом использовании или смене Client ID выполните авторизацию по коду устройства. При том же Client ID сохранённая авторизация используется повторно (пространство имён может меняться).',
+  'settings.backup.config.oneDriveAuthConnected': 'Авторизовано',
+  'settings.backup.config.oneDriveConnect': 'Подключить OneDrive',
+  'settings.backup.config.oneDriveReconnect': 'Переавторизовать',
+  'settings.backup.validation.oneDriveClientIdRequired': 'Введите OneDrive Client ID.',
+  'settings.backup.validation.oneDriveClientIdInvalid':
+    'OneDrive Client ID должен состоять из 1–128 букв, цифр, точек, подчёркиваний или дефисов.',
+  'settings.backup.validation.oneDriveNamespaceInvalid':
+    'Удалённое пространство имён должно состоять из 1–64 букв, цифр, точек, подчёркиваний или дефисов и начинаться с буквы или цифры.',
+  'settings.backup.validation.oneDriveAuthRequired':
+    'Перед сохранением выполните авторизацию OneDrive или используйте сохранённую авторизацию.',
+  'settings.backup.validation.oneDriveAuthExpired':
+    'Авторизация OneDrive истекла или стала недействительной. Подключите OneDrive снова.',
+  'settings.backup.oneDriveAuth.title': 'Подключение OneDrive',
+  'settings.backup.oneDriveAuth.description':
+    'Откройте страницу проверки в браузере, введите код устройства ниже и войдите в учётную запись Microsoft.',
+  'settings.backup.oneDriveAuth.starting': 'Запуск авторизации по коду устройства…',
+  'settings.backup.oneDriveAuth.userCode': 'Код устройства',
+  'settings.backup.oneDriveAuth.verificationUri': 'Страница проверки',
+  'settings.backup.oneDriveAuth.openLink': 'Открыть страницу проверки',
+  'settings.backup.oneDriveAuth.copyCode': 'Копировать код',
+  'settings.backup.oneDriveAuth.copyLink': 'Копировать ссылку',
+  'settings.backup.oneDriveAuth.copied': 'Скопировано',
+  'settings.backup.oneDriveAuth.copyFailed': 'Не удалось скопировать. Выделите и скопируйте вручную.',
+  'settings.backup.oneDriveAuth.waiting': 'Ожидание завершения авторизации в браузере…',
+  'settings.backup.oneDriveAuth.slowDown': 'Служба авторизации просит замедлить опрос; продолжаем ожидание…',
+  'settings.backup.oneDriveAuth.expires': 'Авторизация истекает {time} (осталось {remaining})',
+  'settings.backup.oneDriveAuth.declined': 'В авторизации отказано. Закройте окно и повторите попытку.',
+  'settings.backup.oneDriveAuth.expired': 'Срок действия кода устройства истёк. Закройте окно и повторите попытку.',
+  'settings.backup.oneDriveAuth.completedToast': 'OneDrive авторизован. Сохраните конфигурацию.',
+  'settings.backup.oneDriveAuth.startFailed':
+    'Не удалось запустить авторизацию OneDrive. Проверьте Client ID и сеть и повторите попытку.',
+  'settings.backup.oneDriveAuth.pollFailed':
+    'Не удалось проверить состояние авторизации OneDrive. Повторите попытку позже.',
+  'settings.backup.oneDriveAuth.cancel': 'Отмена',
+  'settings.backup.oneDriveAuth.close': 'Закрыть',
+  'settings.backup.config.gitHubGistId': 'ID Gist',
+  'settings.backup.config.gitHubGistIdPlaceholder': 'Введите ID секретного Gist',
+  'settings.backup.config.gitHubGistIdHint':
+    'Сначала создайте секретный Gist на GitHub и укажите его ID. Эта версия не создаёт Gist автоматически.',
+  'settings.backup.config.gitHubToken': 'Токен GitHub',
+  'settings.backup.config.gitHubTokenPlaceholder': 'Введите Personal Access Token (нужно право gist)',
+  'settings.backup.config.gitHubTokenKeptPlaceholder': 'Сохранено — оставьте пустым, чтобы использовать текущий токен',
+  'settings.backup.config.gitHubTokenHint':
+    'Токен отправляется только локальному бэкенду и хранится в зашифрованном виде; он не отображается повторно и не сохраняется в браузере. Используйте токен только с правом gist.',
+  'settings.backup.config.gitHubGistLimitHint':
+    'GitHub Gist поддерживает объекты размером около 4 МиБ, до 300 файловых слотов и не более 100 снимков. Он поддерживает синхронизацию конфигурации, но не синхронизацию истории сеансов и записей. При нехватке слотов Qterm сначала безопасно удаляет старые снимки сверх политики хранения; если места всё равно не хватает или нужны несколько версий/устройств, переключитесь на WebDAV или S3-совместимое хранилище.',
+  'settings.backup.validation.gitHubGistIdRequired': 'Введите ID Gist.',
+  'settings.backup.validation.gitHubGistIdInvalid':
+    'ID Gist должен состоять из 1–128 букв, цифр, подчёркиваний или дефисов.',
+  'settings.backup.validation.gitHubTokenRequired': 'Введите GitHub Personal Access Token.',
+  'settings.backup.validation.gitHubTokenInvalid':
+    'Токен GitHub должен быть длиной 1–4096 байт и не содержать управляющих символов.',
+  'settings.backup.config.giteeSnippetId': 'ID фрагмента',
+  'settings.backup.config.giteeSnippetIdPlaceholder': 'Введите ID приватного фрагмента Gitee',
+  'settings.backup.config.giteeSnippetIdHint':
+    'Сначала создайте приватный фрагмент на Gitee и укажите его ID. Эта версия не создаёт фрагменты автоматически.',
+  'settings.backup.config.giteeToken': 'Токен доступа Gitee',
+  'settings.backup.config.giteeTokenPlaceholder': 'Введите приватный токен (нужно право gists)',
+  'settings.backup.config.giteeTokenKeptPlaceholder': 'Сохранено — оставьте пустым, чтобы использовать текущий токен',
+  'settings.backup.config.giteeTokenHint':
+    'Токен отправляется только локальному бэкенду и хранится в зашифрованном виде; он не отображается повторно и не сохраняется в браузере. Используйте приватный токен только с правом gists.',
+  'settings.backup.config.giteeSnippetLimitHint':
+    'Фрагмент Gitee вмещает не более 10 файлов (включая кольцо ключей, снимки и другие файлы) и поддерживает только режим «хранить только последнюю копию». При нехватке слотов Qterm сначала безопасно удаляет старые снимки; если места всё равно не хватает или копии большие, используйте WebDAV или S3-совместимое хранилище.',
+  'settings.backup.config.giteeModeNote':
+    'Фрагменты Gitee вмещают не более 10 файлов и поддерживают только режим резервного копирования «хранить только последнюю копию».',
+  'settings.backup.validation.giteeSnippetIdRequired': 'Введите ID фрагмента Gitee.',
+  'settings.backup.validation.giteeSnippetIdInvalid':
+    'ID фрагмента Gitee должен состоять из 1–128 букв, цифр, подчёркиваний или дефисов.',
+  'settings.backup.validation.giteeTokenRequired': 'Введите токен доступа Gitee.',
+  'settings.backup.validation.giteeTokenInvalid':
+    'Токен Gitee должен быть длиной 1–4096 байт и не содержать управляющих символов.',
+  'settings.backup.validation.giteeLatestOnly':
+    'Фрагменты Gitee поддерживают только режим «хранить только последнюю копию».',
+  'settings.backup.validation.retentionMax': 'Можно хранить не более {max} снимков.',
+  'settings.backup.config.targetDropbox': 'Dropbox',
+  'settings.backup.config.targetDropboxDescription':
+    'Резервное копирование и синхронизация с Dropbox по ручному OAuth. Введите учетные данные собственного приложения Dropbox; токены хранятся на локальном бэкенде.',
+  'settings.backup.config.dropboxCredentialHint':
+    'Введите учетные данные созданного вами приложения Dropbox. Рекомендуется приложение с ограниченным доступом App Folder; токены шифруются на локальном бэкенде и больше не отображаются.',
+  'settings.backup.config.dropboxClientId': 'Ключ приложения Dropbox (Client ID)',
+  'settings.backup.config.dropboxClientIdPlaceholder': 'Введите ключ приложения Dropbox',
+  'settings.backup.config.dropboxClientSecret': 'Секрет приложения Dropbox (Client Secret)',
+  'settings.backup.config.dropboxClientSecretPlaceholder': 'Введите секрет приложения Dropbox',
+  'settings.backup.config.dropboxClientSecretKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.dropboxRefreshToken': 'Токен обновления Dropbox',
+  'settings.backup.config.dropboxRefreshTokenPlaceholder': 'Введите токен обновления Dropbox',
+  'settings.backup.config.dropboxRefreshTokenKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.dropboxAccessToken': 'Токен доступа Dropbox (необязательно)',
+  'settings.backup.config.dropboxAccessTokenPlaceholder': 'Необязательный одноразовый токен доступа',
+  'settings.backup.config.dropboxRoot': 'Корневая папка Dropbox (необязательно)',
+  'settings.backup.config.dropboxRootPlaceholder': 'По умолчанию: qterm-backup/v1',
+  'settings.backup.config.s3VirtualHost': 'Адресация virtual-hosted-style',
+  'settings.backup.config.s3VirtualHostHint':
+    'Используйте запросы с именем бакета в хосте для S3-совместимых сервисов, требующих virtual-hosted-style. Конечная точка должна быть DNS-доменом, а не IP-адресом. По умолчанию остается path-style.',
+  'settings.backup.config.targetPan123': '123 Облако',
+  'settings.backup.config.targetPan123Description':
+    'Резервное копирование и синхронизация с 123 Облако по учётным данным приложения Open Platform (Client ID и Client Secret).',
+  'settings.backup.config.pan123CredentialHint':
+    'Используются учётные данные приложения 123 Облако Open Platform. Токены доступа обновляются автоматически и хранятся локально в зашифрованном виде; учётные данные и токены не попадают в данные резервных копий и синхронизации.',
+  'settings.backup.config.pan123ClientId': '123 Облако Client ID',
+  'settings.backup.config.pan123ClientIdPlaceholder': 'Введите Client ID приложения Open Platform',
+  'settings.backup.config.pan123ClientSecret': '123 Облако Client Secret',
+  'settings.backup.config.pan123ClientSecretPlaceholder': 'Введите Client Secret приложения Open Platform',
+  'settings.backup.config.pan123ClientSecretKeptPlaceholder':
+    'Сохранено - оставьте пустым для повторного использования',
+  'settings.backup.config.pan123Root': 'Корневая папка 123 Облако (необязательно)',
+  'settings.backup.config.pan123RootPlaceholder': 'По умолчанию: qterm-backup/v1',
+  'settings.backup.config.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.config.targetYandexDiskDescription':
+    'Резервное копирование и синхронизация с Yandex Disk по вручную указанным OAuth Client ID, Client Secret и Refresh Token.',
+  'settings.backup.config.yandexDiskCredentialHint':
+    'Требуется приложение Yandex OAuth с правами чтения и записи диска. Токены хранятся локально в зашифрованном виде и не попадают в данные резервных копий и синхронизации.',
+  'settings.backup.config.yandexDiskClientId': 'Yandex Disk Client ID',
+  'settings.backup.config.yandexDiskClientIdPlaceholder': 'Введите Yandex OAuth Client ID',
+  'settings.backup.config.yandexDiskClientSecret': 'Yandex Disk Client Secret',
+  'settings.backup.config.yandexDiskClientSecretPlaceholder': 'Введите Yandex OAuth Client Secret',
+  'settings.backup.config.yandexDiskClientSecretKeptPlaceholder':
+    'Сохранено - оставьте пустым для повторного использования',
+  'settings.backup.config.yandexDiskRefreshToken': 'Yandex Disk Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenPlaceholder': 'Введите OAuth Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenKeptPlaceholder':
+    'Сохранено - оставьте пустым для повторного использования',
+  'settings.backup.config.yandexDiskAccessToken': 'Yandex Disk Access Token (необязательно)',
+  'settings.backup.config.yandexDiskAccessTokenPlaceholder': 'Необязательный одноразовый Access Token',
+  'settings.backup.config.yandexDiskAccessTokenKeptPlaceholder':
+    'Сохранено - оставьте пустым для повторного использования',
+  'settings.backup.config.yandexDiskAppFolder': 'Использовать только папку приложения (app:/)',
+  'settings.backup.config.yandexDiskAppFolderHint':
+    'Включайте, только если приложение OAuth имеет единственное разрешение «Папка приложения» (cloud_api:disk.app_folder). Объекты записываются в app:/ вместо disk:/; для полного доступа к диску оставьте выключенным.',
+  'settings.backup.config.yandexDiskRoot': 'Корневая папка Yandex Disk (необязательно)',
+  'settings.backup.config.yandexDiskRootPlaceholder': 'По умолчанию: qterm-backup/v1',
+  'settings.backup.config.targetGitRepo': 'Git-репозиторий',
+  'settings.backup.config.targetGitRepoDescription':
+    'Резервное копирование зашифрованных снимков в HTTPS Git-репозиторий (GitHub, Gitee, Gitea, GitLab или собственный). Одна резервная копия — один коммит; синхронизация, история/записи и ротация корневого ключа не поддерживаются.',
+  'settings.backup.config.gitRepoUrl': 'URL Git-репозитория',
+  'settings.backup.config.gitRepoUrlPlaceholder': 'https://github.com/you/qterm-backup.git',
+  'settings.backup.config.gitRepoBranch': 'Целевая ветка',
+  'settings.backup.config.gitRepoBranchPlaceholder': 'По умолчанию: main',
+  'settings.backup.config.gitRepoUsername': 'Имя пользователя Git',
+  'settings.backup.config.gitRepoUsernamePlaceholder':
+    'По умолчанию: x-access-token (меняйте, только если провайдер требует другое)',
+  'settings.backup.config.gitRepoToken': 'Личный токен доступа',
+  'settings.backup.config.gitRepoTokenPlaceholder':
+    'Введите токен с правом чтения и записи содержимого этого репозитория',
+  'settings.backup.config.gitRepoTokenKeptPlaceholder': 'Сохранено - оставьте пустым для повторного использования',
+  'settings.backup.config.gitRepoRoot': 'Корневая папка в репозитории (необязательно)',
+  'settings.backup.config.gitRepoRootPlaceholder': 'По умолчанию: qterm-backup/v1',
+  'settings.backup.config.targetGoogleDrive': 'Google Drive',
+  'settings.backup.config.targetGoogleDriveDescription':
+    'Резервное копирование и синхронизация с Google Drive через ручной OAuth. Укажите учётные данные собственного приложения Google OAuth; токены остаются на локальном бэкенде.',
+  'settings.backup.config.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.config.targetAliyunDriveDescription':
+    'Резервное копирование и синхронизация с AliyunDrive через ручной OAuth. По умолчанию используется ресурсный диск; выберите тип диска под свои данные.',
+  'settings.backup.config.googleDriveClientId': 'Client ID Google Drive',
+  'settings.backup.config.googleDriveClientIdPlaceholder': 'Введите Client ID OAuth Google',
+  'settings.backup.config.googleDriveClientIdHint':
+    'Client ID OAuth-приложения, созданного вами в Google Cloud. Client ID сохраняется в настройках и может отображаться снова.',
+  'settings.backup.config.googleDriveClientSecret': 'Client Secret Google Drive',
+  'settings.backup.config.googleDriveClientSecretPlaceholder': 'Введите Client Secret OAuth',
+  'settings.backup.config.googleDriveClientSecretKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.googleDriveClientSecretHint':
+    'Отправляется только на локальный бэкенд и хранится в зашифрованном виде. Повторно не отображается. При том же Client ID оставьте поле пустым, чтобы использовать сохранённый секрет; обязательно при первой настройке или смене Client ID.',
+  'settings.backup.config.googleDriveRefreshToken': 'Refresh Token Google Drive',
+  'settings.backup.config.googleDriveRefreshTokenPlaceholder': 'Введите Refresh Token OAuth',
+  'settings.backup.config.googleDriveRefreshTokenKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.googleDriveRefreshTokenHint':
+    'Используется для автоматического получения токенов доступа. Хранится зашифрованным и повторно не отображается. При том же Client ID оставьте поле пустым, чтобы использовать сохранённый или обновлённый токен; обязательно при первой настройке или смене Client ID.',
+  'settings.backup.config.googleDriveAccessToken': 'Access Token Google Drive (необязательно)',
+  'settings.backup.config.googleDriveAccessTokenPlaceholder': 'Необязательный одноразовый токен доступа',
+  'settings.backup.config.googleDriveAccessTokenKeptPlaceholder':
+    'Оставьте пустым, чтобы обновить через сохранённый Refresh Token',
+  'settings.backup.config.googleDriveAccessTokenHint':
+    'Одноразовый токен только для начальной инициализации. Оставьте пустым, чтобы бэкенд обновил токен через сохранённый Refresh Token. Повторно не отображается и не сохраняется в браузере.',
+  'settings.backup.config.googleDriveRoot': 'Корневая папка Google Drive (необязательно)',
+  'settings.backup.config.googleDriveRootPlaceholder': 'например, backups/qterm',
+  'settings.backup.config.googleDriveRootHint':
+    'Папка внутри корня Google Drive. Оставьте пустым, чтобы использовать корень диска; Qterm хранит данные в qterm-backup/v1. Каждый сегмент может содержать только латинские буквы, цифры, точку, подчёркивание и дефис.',
+  'settings.backup.config.googleDriveCredentialKeptHint':
+    'Для этого Client ID уже сохранены учётные данные. Оставьте Client Secret и Refresh Token пустыми для повторного использования; сохранённые токены не отображаются.',
+  'settings.backup.config.aliyunDriveClientId': 'Client ID AliyunDrive',
+  'settings.backup.config.aliyunDriveClientIdPlaceholder': 'Введите Client ID OAuth AliyunDrive',
+  'settings.backup.config.aliyunDriveClientIdHint':
+    'Client ID OAuth-приложения, созданного вами в AliyunDrive Open Platform. Client ID сохраняется в настройках и может отображаться снова.',
+  'settings.backup.config.aliyunDriveClientSecret': 'Client Secret AliyunDrive',
+  'settings.backup.config.aliyunDriveClientSecretPlaceholder': 'Введите Client Secret OAuth',
+  'settings.backup.config.aliyunDriveClientSecretKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.aliyunDriveClientSecretHint':
+    'Отправляется только на локальный бэкенд и хранится в зашифрованном виде. Повторно не отображается. При том же Client ID оставьте поле пустым, чтобы использовать сохранённый секрет; обязательно при первой настройке или смене Client ID.',
+  'settings.backup.config.aliyunDriveRefreshToken': 'Refresh Token AliyunDrive',
+  'settings.backup.config.aliyunDriveRefreshTokenPlaceholder': 'Введите Refresh Token OAuth',
+  'settings.backup.config.aliyunDriveRefreshTokenKeptPlaceholder':
+    'Сохранено — оставьте пустым для повторного использования',
+  'settings.backup.config.aliyunDriveRefreshTokenHint':
+    'Используется для автоматического получения токенов доступа. Хранится зашифрованным и повторно не отображается. При том же Client ID оставьте поле пустым, чтобы использовать сохранённый или обновлённый токен; обязательно при первой настройке или смене Client ID.',
+  'settings.backup.config.aliyunDriveAccessToken': 'Access Token AliyunDrive (необязательно)',
+  'settings.backup.config.aliyunDriveAccessTokenPlaceholder': 'Необязательный одноразовый токен доступа',
+  'settings.backup.config.aliyunDriveAccessTokenKeptPlaceholder':
+    'Оставьте пустым, чтобы обновить через сохранённый Refresh Token',
+  'settings.backup.config.aliyunDriveAccessTokenHint':
+    'Одноразовый токен только для начальной инициализации. Оставьте пустым, чтобы бэкенд обновил токен через сохранённый Refresh Token. Повторно не отображается и не сохраняется в браузере.',
+  'settings.backup.config.aliyunDriveRoot': 'Корневая папка AliyunDrive (необязательно)',
+  'settings.backup.config.aliyunDriveRootPlaceholder': 'например, backups/qterm',
+  'settings.backup.config.aliyunDriveRootHint':
+    'Папка внутри корня AliyunDrive. Оставьте пустым, чтобы использовать корень диска; Qterm хранит данные в qterm-backup/v1. Каждый сегмент может содержать только латинские буквы, цифры, точку, подчёркивание и дефис.',
+  'settings.backup.config.aliyunDriveCredentialKeptHint':
+    'Для этого Client ID уже сохранены учётные данные. Оставьте Client Secret и Refresh Token пустыми для повторного использования; сохранённые токены не отображаются.',
+  'settings.backup.config.aliyunDriveType': 'Тип диска',
+  'settings.backup.config.aliyunDriveTypeHint':
+    'Какой диск AliyunDrive использовать для резервных копий. По умолчанию — ресурсный диск; для отдельного хранилища выберите диск резервных копий.',
+  'settings.backup.config.aliyunDriveTypeDefault': 'Диск по умолчанию',
+  'settings.backup.config.aliyunDriveTypeResource': 'Ресурсный диск',
+  'settings.backup.config.aliyunDriveTypeBackup': 'Диск резервных копий',
+  'settings.backup.status.targetGoogleDrive': 'Google Drive',
+  'settings.backup.status.targetPan123': '123 Облако',
+  'settings.backup.status.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.status.targetGitRepo': 'Git-репозиторий',
+  'settings.backup.status.targetDropbox': 'Dropbox',
+  'settings.backup.status.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.validation.cloudClientIdRequired': 'Введите Client ID.',
+  'settings.backup.validation.cloudClientIdInvalid':
+    'Client ID должен содержать от 1 до 128 латинских букв, цифр, точек, подчёркиваний или дефисов.',
+  'settings.backup.validation.cloudClientSecretRequired': 'Введите Client Secret.',
+  'settings.backup.validation.cloudClientSecretRequiredAfterChange':
+    'Client ID изменился, поэтому сохранённый Client Secret нельзя использовать. Введите его снова.',
+  'settings.backup.validation.cloudClientSecretInvalid':
+    'Client Secret должен занимать от 1 до 4096 байт и не содержать управляющих символов.',
+  'settings.backup.validation.cloudRefreshTokenRequired': 'Введите Refresh Token.',
+  'settings.backup.validation.cloudRefreshTokenRequiredAfterChange':
+    'Client ID изменился, поэтому сохранённый Refresh Token нельзя использовать. Введите его снова.',
+  'settings.backup.validation.cloudRefreshTokenInvalid':
+    'Refresh Token должен занимать от 1 до 16384 байт и не содержать управляющих символов.',
+  'settings.backup.validation.cloudAccessTokenInvalid':
+    'Access Token должен занимать от 1 до 4096 байт и не содержать управляющих символов.',
+  'settings.backup.validation.cloudRootInvalid':
+    'Корневая папка должна занимать не более 512 байт, каждый сегмент — не более 128 байт. Сегменты могут содержать только латинские буквы, цифры, точки, подчёркивания или дефисы и не могут быть . или ..',
+  'settings.backup.validation.aliyunDriveTypeInvalid':
+    'Выберите допустимый тип диска AliyunDrive: по умолчанию, ресурсный или диск резервных копий.',
+  'settings.backup.validation.s3VirtualHostEndpointInvalid':
+    'Для virtual-hosted-style нужна конечная точка в виде DNS-домена без пути. IP-адреса и localhost не поддерживаются.',
+  'settings.backup.validation.gitRepoUrlRequired': 'Введите HTTPS URL Git-репозитория.',
+  'settings.backup.validation.gitRepoUrlInvalid':
+    'Укажите корректный HTTPS URL Git-репозитория без учётных данных, запроса, фрагмента и завершающей косой черты.',
+  'settings.backup.validation.gitRepoBranchInvalid':
+    'Недопустимое имя ветки: сегменты из 1–128 ASCII-символов, без .., начальной точки и суффикса .lock.',
+  'settings.backup.validation.gitRepoUsernameInvalid':
+    'Имя пользователя Git должно содержать 1–128 видимых ASCII-символов и не может включать двоеточие.',
+  'settings.backup.validation.gitRepoTokenRequired': 'Введите личный токен доступа.',
+  'settings.backup.validation.gitRepoTokenRequiredAfterChange':
+    'Идентификатор репозитория изменился, поэтому сохранённый токен нельзя использовать. Введите токен снова.',
+  'settings.backup.snapshots.sourceDevice': 'Исходное устройство: {device}',
+  'settings.backup.snapshots.unknownDevice': 'Неизвестное устройство (старый снимок)',
+  'settings.sync.status.targetUnsupported':
+    'Текущая цель резервного копирования не поддерживает синхронизацию. Локальная папка предназначена только для резервного копирования на этом устройстве. В разделе «Место хранения» выберите WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Облако, Yandex Disk, GitHub Gist или Gitee Snippet.',
+  'settings.sync.status.targetUnsupportedBadge': 'Синхронизация недоступна',
+  'settings.sync.runDisabledTargetUnsupported': 'Текущая цель резервного копирования не поддерживает синхронизацию',
+  'settings.sync.config.enabledUnsupported':
+    'Текущая цель резервного копирования не поддерживает синхронизацию. Сначала выберите цель, поддерживающую синхронизацию.',
+  'settings.sync.pairing.inviteDisabledUnsupported':
+    'Текущая цель резервного копирования не поддерживает синхронизацию, поэтому приглашение для сопряжения создать нельзя.',
+  'settings.sync.error.targetUnsupported':
+    'Текущая цель резервного копирования не поддерживает синхронизацию. Выберите WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Облако, Yandex Disk, GitHub Gist или Gitee Snippet и повторите попытку.',
+  'settings.backup.error.targetCapacity':
+    'Недостаточно места в цели резервного копирования или объект слишком велик (например, заняты все файловые слоты Gitee или объект GitHub Gist больше примерно 4 МиБ). При автоматическом резервном копировании Gist/Gitee сначала безопасно удаляют старые снимки сверх политики хранения; если места всё равно не хватает, удалите ненужные файлы или переключитесь на WebDAV или S3-совместимое хранилище и повторите попытку.',
+  'settings.sync.scope.options.hosts.label': 'Хосты',
+  'settings.sync.scope.options.hosts.description':
+    'Настройки подключения к хостам (адрес, порт, способ входа); пароли и закрытые ключи управляются отдельно параметром «Включать учётные данные».',
+  'settings.sync.scope.options.groups.label': 'Группы хостов',
+  'settings.sync.scope.options.groups.description': 'Названия, иерархия и состав групп хостов.',
+  'settings.sync.scope.options.snippets.label': 'Сниппеты',
+  'settings.sync.scope.options.snippets.description': 'Названия, содержимое и переменные сниппетов и их групп.',
+  'settings.sync.scope.options.proxies.label': 'Прокси',
+  'settings.sync.scope.options.proxies.description':
+    'Настройки прокси-серверов; данные прокси управляются отдельно параметром «Включать учётные данные».',
+  'settings.sync.scope.options.promptRules.label': 'Правила подсказок учётных данных',
+  'settings.sync.scope.options.promptRules.description':
+    'Правила автоматического распознавания запросов входа и сопоставления их с учётными данными.',
+  'settings.sync.scope.options.preferences.label': 'Переносимые настройки',
+  'settings.sync.scope.options.preferences.description':
+    'Переносимые параметры: тема, язык, оформление терминала и т. п.',
+  'settings.sync.scope.options.ai.label': 'Настройки ИИ',
+  'settings.sync.scope.options.ai.description': 'Параметры контекста ИИ и правила команд ИИ.',
+  'settings.sync.scope.options.knownHosts.label': 'Отпечатки известных хостов',
+  'settings.sync.scope.options.knownHosts.description': 'Управляемые SSH-отпечатки хостов для проверки их подлинности.',
+  'settings.sync.scope.summaryAll': 'Все категории',
+  'settings.sync.scope.summarySelected': 'Выбрано {count}: {items}',
+  'settings.sync.scope.summaryCredentialsOnly': 'Только учётные данные (категории не выбраны)',
+  'settings.sync.scope.summaryEmpty': 'Категории синхронизации не выбраны',
+  'settings.sync.scope.selectAll': 'Выбрать все',
+  'settings.sync.scope.reset': 'Вернуть текущую область',
+  'settings.sync.scope.unsaved': 'Область синхронизации изменена; сохраните настройки, чтобы применить.',
+  'settings.sync.scope.errorRequired':
+    'Выберите хотя бы одну категорию синхронизации или включите «Включать учётные данные», чтобы синхронизировать только учётные данные.',
+  'settings.sync.scope.onlyCredentialsHint': 'Категории не выбраны: синхронизируются только учётные данные.',
+  'settings.sync.scope.optionsAria': 'Выберите категории содержимого для синхронизации',
+  'settings.backup.config.autoDrill': 'Автоматически проверять копии',
+  'settings.backup.config.advancedVerification': 'Расширенные настройки проверки',
+  'settings.backup.config.autoDrillDescription':
+    'Скачивает, расшифровывает и проверяет последнюю копию по расписанию. Локальные данные не меняются.',
+  'settings.backup.config.drillIntervalDays': 'Интервал проверки',
+  'settings.backup.config.drillIntervalDaysDescription':
+    'При включении автоматически расшифровывает и проверяет последний снимок с интервалом {days} дней, не перезаписывая локальные данные и не изменяя удалённые снимки.',
+  'settings.backup.config.drillIntervalUnit': 'дн.',
+  'settings.backup.validation.drillIntervalDays': 'Задайте интервал проверки целым числом от 1 до 30 дней.',
+  'settings.backup.status.nextDrill': 'Следующая автоматическая проверка: {time}',
+  'settings.backup.status.drillFailures':
+    'Автоматическая проверка не удалась {count} раз подряд. Проверьте доступ к хранилищу и запустите проверку вручную.',
+  'settings.backup.error.invalidPassword': 'Неверный пароль резервной копии. Введите его ещё раз.',
+  'settings.backup.error.weakPassword':
+    'Пароль резервной копии слишком слабый: используйте 12–128 символов, не менее 5 разных символов, без управляющих символов и пробелов в начале и конце.',
+  'settings.backup.error.passwordRequired':
+    'Эта резервная копия защищена паролем. Сначала введите пароль резервной копии.',
+  'settings.backup.error.passwordNotConfigured':
+    'Для этой резервной копии пароль не задан, поэтому разблокировать её паролем не нужно.',
+  'settings.backup.error.keyRotationPending':
+    'Смена ключа резервной копии ещё не завершена или её состояние временно недоступно. Повторите попытку позже.',
+  'settings.backup.error.rotationUnsupported':
+    'Текущая цель резервного копирования не поддерживает смену корневого ключа. Используйте локальную папку, WebDAV, S3-совместимое хранилище, OneDrive, Google Drive AliyunDrive, 123 Облако или Yandex Disk.',
+  'settings.backup.security.title': 'Восстановление и ключи',
+  'settings.backup.security.advanced': 'Дополнительные операции с ключами',
+  'settings.backup.security.description':
+    'Ключ восстановления открывает резервные копии на новом устройстве. Необязательный пароль резервного копирования — альтернативный способ открыть их. Корневой ключ шифрует хранимые снимки и обычно не требует действий.',
+  'settings.backup.security.passwordLabel': 'Пароль резервной копии',
+  'settings.backup.security.passwordHint':
+    'Необязательно. Задайте пароль, чтобы открывать резервные копии на новом устройстве вместо длинного ключа восстановления. Ключ восстановления продолжит работать.',
+  'settings.backup.security.setPassword': 'Задать пароль',
+  'settings.backup.security.changePassword': 'Изменить пароль',
+  'settings.backup.security.removePassword': 'Удалить пароль',
+  'settings.backup.security.lockedHint':
+    'Чтобы управлять паролями и ключами резервной копии, сначала сохраните настройки резервного копирования и примите существующую резервную копию.',
+  'settings.backup.security.pendingLockedHint':
+    'Смена ключа ещё не завершена. Сначала закройте операцию, затем меняйте пароль или ключ восстановления.',
+  'settings.backup.security.recoveryKeyLabel': 'Ключ восстановления',
+  'settings.backup.security.recoveryKeyHint':
+    'Высокоэнтропийный ключ, создаваемый при включении резервного копирования. Используйте его для открытия копий на новом устройстве или после переустановки; храните в безопасном месте отдельно от хранилища резервных копий.',
+  'settings.backup.security.regenerateRecoveryKey': 'Создать новый ключ восстановления',
+  'settings.backup.security.rootKeyLabel': 'Корневой ключ',
+  'settings.backup.security.rootKeyHint':
+    'Ключ, созданный на этом устройстве для шифрования хранимых снимков. При смене создаются новые корневой ключ и ключ восстановления, а хранимые снимки (включая локальные снимки отката) перешифровываются. Другим устройствам потребуется снова открыть резервные копии; облачная история версий сохраняется.',
+  'settings.backup.security.rotateRootKey': 'Сменить корневой ключ',
+  'settings.backup.security.rotateUnsupportedHint':
+    'Текущая цель резервного копирования не поддерживает смену корневого ключа. Используйте локальную папку, WebDAV, S3-совместимое хранилище, OneDrive, Google Drive AliyunDrive, 123 Облако или Yandex Disk.',
+  'settings.backup.status.passwordSet': 'Пароль задан',
+  'settings.backup.status.passwordNotSet': 'Пароль не задан',
+  'settings.backup.status.keyRotationPending':
+    'Предыдущая смена ключа резервной копии не завершена. Нажмите «Продолжить», чтобы завершить её перед другими операциями.',
+  'settings.backup.status.keyRotationCleanupPending':
+    'Новый корневой ключ уже действует, но очистка старых снимков не завершена. Нажмите «Продолжить», чтобы закончить её.',
+  'settings.backup.status.resumeKeyOperation': 'Продолжить',
+  'settings.backup.status.resumingKeyOperation': 'Выполняется…',
+  'settings.backup.status.resumeSucceeded': 'Операция смены ключа резервной копии продолжена.',
+  'settings.backup.status.resumeStillPending': 'Операция всё ещё выполняется. Чуть позже нажмите «Продолжить» ещё раз.',
+  'settings.backup.status.rotationResult': 'Результат смены корневого ключа:',
+  'settings.backup.status.rotationResultCounts':
+    'Новым корневым ключом заново зашифрованы удалённые снимки: {snapshots}, локальные снимки отката: {rollback}.',
+  'settings.backup.status.rotationCleanupPending': 'Очистка старых снимков не завершена. Нажмите «Продолжить».',
+  'settings.backup.status.rotationCleanupDone': 'Очистка старых снимков завершена.',
+  'settings.backup.password.titleSet': 'Задать пароль резервной копии',
+  'settings.backup.password.titleChange': 'Изменить пароль резервной копии',
+  'settings.backup.password.titleRemove': 'Удалить пароль резервной копии',
+  'settings.backup.password.descriptionSet':
+    'После установки новые устройства смогут разблокировать резервную копию этим паролем; храните его надёжно. Если забыть пароль и не иметь ключа восстановления, восстановить данные не удастся.',
+  'settings.backup.password.descriptionChange':
+    'Введите и подтвердите новый пароль. Старый пароль перестанет действовать сразу после применения нового.',
+  'settings.backup.password.descriptionRemove':
+    'После удаления это устройство и ключ восстановления по-прежнему смогут разблокировать резервную копию; новым устройствам останется только ключ восстановления.',
+  'settings.backup.password.newLabel': 'Новый пароль',
+  'settings.backup.password.newPlaceholder': 'Введите новый пароль',
+  'settings.backup.password.confirmLabel': 'Подтвердите новый пароль',
+  'settings.backup.password.confirmPlaceholder': 'Введите новый пароль ещё раз',
+  'settings.backup.password.policyHint':
+    'Используйте 12–128 символов, минимум 5 разных; без управляющих символов и пробелов по краям. Пароль не сохраняется на устройстве и в журналах.',
+  'settings.backup.password.submitSet': 'Сохранить пароль',
+  'settings.backup.password.submitChange': 'Обновить пароль',
+  'settings.backup.password.removeConfirm': 'Удалить пароль',
+  'settings.backup.password.processing': 'Обработка…',
+  'settings.backup.password.setSuccess': 'Пароль резервной копии задан.',
+  'settings.backup.password.changeSuccess': 'Пароль резервной копии обновлён; старый пароль больше не действует.',
+  'settings.backup.password.removeSuccess': 'Пароль резервной копии удалён.',
+  'settings.backup.password.setFailed': 'Не удалось задать пароль резервной копии. Повторите попытку позже.',
+  'settings.backup.password.changeFailed': 'Не удалось изменить пароль резервной копии. Повторите попытку позже.',
+  'settings.backup.password.removeFailed': 'Не удалось удалить пароль резервной копии. Повторите попытку позже.',
+  'settings.backup.validation.newPasswordRequired': 'Введите пароль резервной копии.',
+  'settings.backup.validation.passwordTooShort': 'Пароль должен содержать не менее 12 символов.',
+  'settings.backup.validation.passwordTooLong': 'Пароль не должен превышать 128 символов или 512 байт.',
+  'settings.backup.validation.passwordTooWeak': 'Используйте не менее 5 разных символов.',
+  'settings.backup.validation.passwordControl': 'Пароль не может содержать управляющие символы.',
+  'settings.backup.validation.passwordEdgeSpace': 'Пароль не может начинаться или заканчиваться пробелом.',
+  'settings.backup.validation.passwordNotWellFormed': 'Пароль содержит недопустимые символы. Введите его заново.',
+  'settings.backup.validation.passwordConfirmRequired': 'Введите новый пароль ещё раз для подтверждения.',
+  'settings.backup.validation.passwordMismatch': 'Новые пароли не совпадают. Проверьте ещё раз.',
+  'settings.backup.recover.modeLabel': 'Способ разблокировки',
+  'settings.backup.recover.modeRecoveryKey': 'С ключом восстановления',
+  'settings.backup.recover.modePassword': 'С паролем резервной копии',
+  'settings.backup.recover.titlePassword': 'Принять резервную копию по паролю',
+  'settings.backup.recover.descriptionPassword':
+    'В цели уже есть зашифрованная резервная копия, защищённая паролем. Введите пароль этой резервной копии, чтобы заново подключить устройство и сохранить имеющиеся данные.',
+  'settings.backup.recover.passwordLabel': 'Пароль резервной копии',
+  'settings.backup.recover.passwordPlaceholder': 'Введите пароль этой резервной копии',
+  'settings.backup.recover.passwordHint':
+    'Пароль используется только для этой разблокировки и не сохраняется на устройстве и в журналах.',
+  'settings.backup.recover.passwordEmpty': 'Введите пароль этой резервной копии.',
+  'settings.backup.replaceKey.title': 'Создать новый ключ восстановления?',
+  'settings.backup.replaceKey.description':
+    'Новый ключ восстановления будет создан повторной упаковкой того же корневого ключа.',
+  'settings.backup.replaceKey.warning':
+    'Старый ключ восстановления сразу перестанет работать и больше не сможет разблокировать эту резервную копию. Корневой ключ не меняется, поэтому прошлые версии в облаке могут ещё читаться старым ключом. Подготовьтесь надёжно сохранить новый ключ.',
+  'settings.backup.replaceKey.confirm': 'Создать новый',
+  'settings.backup.replaceKey.processing': 'Создание…',
+  'settings.backup.replaceKey.success': 'Ключ восстановления пересоздан; старый ключ больше не действует.',
+  'settings.backup.replaceKey.failed': 'Не удалось пересоздать ключ восстановления. Повторите попытку позже.',
+  'settings.backup.rotate.title': 'Сменить корневой ключ?',
+  'settings.backup.rotate.description':
+    'Будут созданы новые корневой ключ и ключ восстановления, а все сохраняемые удалённые снимки и локальные снимки отката заново зашифрованы. Данные на других устройствах не обновляются автоматически — им нужна повторная синхронизация.',
+  'settings.backup.rotate.warning':
+    'Не закрывайте приложение во время смены ключа. Прошлые версии в облаке и корзина не стираются, а старые снимки могут оставаться читаемыми старым ключом. Сохраните новый ключ восстановления, который показывается один раз после завершения.',
+  'settings.backup.rotate.passwordLabel': 'Новый пароль (можно оставить текущий)',
+  'settings.backup.rotate.passwordPlaceholder': 'Введите новый пароль',
+  'settings.backup.rotate.passwordHint':
+    'Сейчас пароль задан. При смене ключа введите новый пароль (текущий допускается) для повторной упаковки или выберите удаление пароля после смены.',
+  'settings.backup.rotate.removePassword': 'Удалить пароль резервной копии после смены ключа',
+  'settings.backup.rotate.passwordRequired':
+    'Введите новый пароль или выберите «Удалить пароль резервной копии после смены ключа».',
+  'settings.backup.rotate.confirmLabel':
+    'Я понимаю, что сохранённые снимки будут заново зашифрованы и другим устройствам потребуется заново открыть копию.',
+  'settings.backup.rotate.confirm': 'Сменить корневой ключ',
+  'settings.backup.rotate.processing': 'Смена ключа…',
+  'settings.backup.rotate.success':
+    'Смена корневого ключа завершена. Сразу сохраните новый ключ восстановления, который показывается один раз.',
+  'settings.backup.rotate.failed':
+    'Не удалось сменить корневой ключ. Повторите позже; до этого резервная копия использует прежний ключ.',
+  'settings.historySync.title': 'Синхронизация истории сессий',
+  'settings.historySync.description':
+    'Синхронизирует метаданные истории сессий со сквозным шифрованием в ту же цель резервного копирования. По умолчанию выключено; отключение не удаляет локальную или удалённую историю. Если включено, изменения истории также синхронизируются при каждом автоматическом запуске основной синхронизации; ручная синхронизация по-прежнему доступна.',
+  'settings.historySync.loading': 'Загрузка состояния синхронизации истории сессий…',
+  'settings.historySync.loadFailed': 'Не удалось загрузить состояние синхронизации истории сессий. Повторите попытку.',
+  'settings.historySync.retry': 'Повторить',
+  'settings.historySync.content.included':
+    'Включает имена хостов, адреса, время начала и окончания, статус, заметки и флаги архивации из истории сессий; не включает вывод команд, пароли и ключи.',
+  'settings.historySync.content.encryption':
+    'После включения эти метаданные синхронизируются со сквозным шифрованием в ту же цель резервного копирования; старые клиенты и обычные резервные копии не смогут их расшифровать или прочитать.',
+  'settings.historySync.content.retention':
+    'Локальная обрезка или удаление записей не удаляет облачную историю; отключение синхронизации лишь останавливает её и не очищает локальную историю и не удаляет удалённую.',
+  'settings.historySync.toggle.label': 'Синхронизировать историю сессий',
+  'settings.historySync.toggle.failed':
+    'Не удалось обновить настройку синхронизации истории сессий. Повторите попытку.',
+  'settings.historySync.reason.e2eNotConfigured':
+    'Сначала завершите настройку сквозного шифрования в разделе «Синхронизация», затем включите синхронизацию истории сессий.',
+  'settings.historySync.reason.e2eDisabled':
+    'Сначала включите сквозное шифрование в разделе «Синхронизация», затем включите синхронизацию истории сессий.',
+  'settings.historySync.reason.deviceRevoked':
+    'Это устройство отозвано, поэтому синхронизацию истории сессий нельзя включить или использовать.',
+  'settings.historySync.reason.targetUnsupported':
+    'Текущая цель резервного копирования не поддерживает синхронизацию истории сессий; используйте WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 Облако или Yandex Disk. Локальная папка предназначена только для резервного копирования на этом устройстве.',
+  'settings.historySync.status.lastSync': 'Последняя синхронизация: {time}',
+  'settings.historySync.status.lastAttempt': 'Последняя попытка: {time}',
+  'settings.historySync.status.pendingSummary':
+    'Ожидают отправки: {outbox} · Ожидают синхронизации изменений: {changes} · Конфликтов: {conflicts}',
+  'settings.historySync.sync.run': 'Синхронизировать историю сейчас',
+  'settings.historySync.sync.running': 'Синхронизация…',
+  'settings.historySync.sync.retry': 'Повторить синхронизацию',
+  'settings.historySync.sync.success':
+    'Синхронизация истории сессий завершена: отправлено {pushed}, получено {pulled}, применено {applied}, удалено {deleted}, в ожидании {pending}, конфликтов {conflicts}.',
+  'settings.historySync.sync.failed': 'Не удалось синхронизировать историю сессий. Повторите попытку позже.',
+  'settings.historySync.conflicts.title': 'Конфликты истории сессий',
+  'settings.historySync.conflicts.description':
+    'Несколько устройств изменили одну и ту же запись истории сессий. Для каждого конфликта выберите версию этого устройства или удалённую; после решения выполняется попытка немедленной синхронизации без автоматического слияния.',
+  'settings.historySync.conflicts.empty': 'Нет необработанных конфликтов истории сессий.',
+  'settings.historySync.conflicts.loadFailed': 'Не удалось загрузить конфликты истории сессий. Повторите попытку.',
+  'settings.historySync.conflicts.local': 'Оставить это устройство',
+  'settings.historySync.conflicts.remote': 'Принять удалённую версию',
+  'settings.historySync.conflicts.resolveFailed': 'Не удалось разрешить конфликт. Повторите попытку.',
+  'settings.historySync.conflicts.resolveSyncFailed':
+    'Конфликт разрешён, но немедленная синхронизация не удалась. Позже нажмите «Повторить синхронизацию», чтобы отправить результат на другие устройства.',
+  'settings.historySync.error.disabled': 'Синхронизация истории сессий не включена. Сначала включите эту функцию.',
+  'settings.historySync.error.e2eNotConfigured':
+    'Сквозное шифрование не настроено, поэтому историю сессий нельзя синхронизировать.',
+  'settings.historySync.error.e2eDisabled':
+    'Сквозное шифрование отключено, поэтому историю сессий нельзя синхронизировать.',
+  'settings.historySync.error.targetUnsupported':
+    'Эта цель резервного копирования не поддерживает синхронизацию истории сессий; выберите поддерживаемую цель.',
+  'settings.historySync.error.targetChanged':
+    'Цель резервного копирования изменилась. Обновите или повторно сохраните цель в разделе «Синхронизация», прежде чем синхронизировать историю сессий.',
+  'settings.historySync.error.deviceRevoked':
+    'Это устройство отозвано и не может синхронизировать историю сессий. Сначала заново присоединитесь к синхронизации.',
+  'settings.historySync.error.keyUnavailable':
+    'На этом устройстве нет ключа шифрования, необходимого для синхронизации истории сессий. Разблокируйте его снова или перенастройте синхронизацию.',
+  'settings.historySync.error.invalidRecord':
+    'Одна из записей истории сессий недействительна и не может быть синхронизирована. Проверьте запись и повторите попытку.',
+  'settings.historySync.error.fieldTooLarge':
+    'Поле записи истории сессий слишком велико для синхронизации. Сократите заметку или содержимое архива и повторите попытку.',
+  'settings.historySync.error.conflictNotFound':
+    'Этот конфликт не существует или уже разрешён. Обновите список конфликтов и повторите попытку.',
+  'settings.recordingSync.title': 'Облачная синхронизация записей',
+  'settings.recordingSync.description':
+    'Зашифровывайте сквозным шифрованием и загружайте завершённые записи терминала в цель резервного копирования, а затем скачивайте их на других устройствах. Активные записи не загружаются. Если включено, ожидающие записи также загружаются при каждом автоматическом запуске основной синхронизации; ручная синхронизация по-прежнему доступна.',
+  'settings.recordingSync.loading': 'Загрузка состояния синхронизации записей…',
+  'settings.recordingSync.loadFailed': 'Не удалось загрузить состояние синхронизации записей. Повторите попытку.',
+  'settings.recordingSync.retry': 'Повторить',
+  'settings.recordingSync.contentIncluded':
+    'Что синхронизируется: метаданные завершённых записей (имя хоста, адрес, время начала и окончания, статус, заметка), сведения о длительности и зашифрованные файлы записей. Активные и приостановленные записи не входят.',
+  'settings.recordingSync.contentEncryption':
+    'Файлы записей и метаданные хранятся со сквозным шифрованием в той же цели резервного копирования; сервер или объектное хранилище не могут прочитать содержимое.',
+  'settings.recordingSync.contentRetention':
+    'Отключение синхронизации записей лишь останавливает дальнейшую синхронизацию; локальные и уже загруженные удалённые записи не удаляются.',
+  'settings.recordingSync.toggleLabel': 'Включить облачную синхронизацию записей',
+  'settings.recordingSync.toggleFailed': 'Не удалось сохранить переключатель синхронизации записей. Повторите попытку.',
+  'settings.recordingSync.reason.e2eNotConfigured':
+    'Синхронизация со сквозным шифрованием ещё не настроена. Сначала настройте её в разделе «Синхронизация».',
+  'settings.recordingSync.reason.e2eDisabled':
+    'Синхронизация со сквозным шифрованием отключена. Включите её в разделе «Синхронизация».',
+  'settings.recordingSync.reason.deviceRevoked':
+    'Это устройство отозвано. Снова подключитесь к синхронизации со сквозным шифрованием, затем включите синхронизацию записей.',
+  'settings.recordingSync.reason.targetUnsupported':
+    'Текущая цель резервного копирования не поддерживает облачную синхронизацию записей. Используйте WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 Облако или Yandex Disk. Локальная папка предназначена только для резервного копирования на этом устройстве.',
+  'settings.recordingSync.reason.targetMismatch':
+    'Цель резервного копирования изменилась и не совпадает с целью, привязанной к синхронизации. Восстановите исходную цель или перенастройте синхронизацию.',
+  'settings.recordingSync.reason.notReady':
+    'Синхронизация со сквозным шифрованием не готова. Сначала проверьте подключение в разделе «Синхронизация».',
+  'settings.recordingSync.statusUploaded': 'Загружено',
+  'settings.recordingSync.statusRemoteCount': 'Удалённые записи',
+  'settings.recordingSync.statusLastSync': 'Последняя синхронизация',
+  'settings.recordingSync.statusLastAttempt': 'Последняя попытка',
+  'settings.recordingSync.statusLastError': 'Последняя ошибка',
+  'settings.recordingSync.syncRun': 'Синхронизировать записи сейчас',
+  'settings.recordingSync.syncRunning': 'Синхронизация записей…',
+  'settings.recordingSync.syncRetry': 'Повторить синхронизацию записей',
+  'settings.recordingSync.syncSuccess':
+    'Синхронизация записей завершена: загружено {uploaded}, пропущено {skipped}, ошибок {failed}, осталось {remaining}; удалённо {remoteCount}.',
+  'settings.recordingSync.syncFailed':
+    'Не удалось синхронизировать записи. Проверьте цель резервного копирования и подключение, затем повторите попытку.',
+  'settings.recordingSync.remainingHint':
+    'Этот пакет обработан, но ещё {remaining} записей ожидают загрузки. Они продолжат загружаться при следующей автоматической синхронизации или после нажатия кнопки синхронизации.',
+  'settings.recordingSync.remoteTitle': 'Удалённые записи',
+  'settings.recordingSync.remoteDescription':
+    'Записи, загруженные в цель резервного копирования. Их можно скачать локально или удалить удалённую копию (локальные записи не удаляются).',
+  'settings.recordingSync.remoteRefresh': 'Обновить удалённый список',
+  'settings.recordingSync.remoteLoading': 'Загрузка удалённых записей…',
+  'settings.recordingSync.remoteLoadFailed': 'Не удалось загрузить удалённые записи. Повторите попытку.',
+  'settings.recordingSync.remoteEmpty': 'В удалённой цели пока нет загруженных записей.',
+  'settings.recordingSync.remoteDownload': 'Скачать',
+  'settings.recordingSync.remoteDelete': 'Удалить удалённую копию',
+  'settings.recordingSync.remoteSyncedAt': 'Синхронизировано {time}',
+  'settings.recordingSync.remoteDownloadCreated': 'Запись «{host}» скачана на это устройство.',
+  'settings.recordingSync.remoteDownloadExisting':
+    'Запись «{host}» уже есть на этом устройстве; существующий файл не перезаписан.',
+  'settings.recordingSync.remoteDownloadFailed': 'Не удалось скачать запись. Повторите попытку.',
+  'settings.recordingSync.remoteDeleted': 'Удалённая копия записи удалена.',
+  'settings.recordingSync.remoteCleanupPending':
+    'Удалённая копия помечена как удалённая, но часть объектов ещё не очищена. Обновите список или синхронизируйте позже; не удаляйте повторно.',
+  'settings.recordingSync.deleteTitle': 'Удалить удалённую копию записи?',
+  'settings.recordingSync.deleteDescription':
+    'Это удалит облачную копию записи «{host}» из цели резервного копирования и запишет маркер удаления.',
+  'settings.recordingSync.deleteWarning':
+    'Это не удаляет локальные записи и не отключает облачную синхронизацию записей. Маркер удаления не даст другим устройствам загрузить копию снова.',
+  'settings.recordingSync.deleteCancel': 'Отмена',
+  'settings.recordingSync.deleteConfirm': 'Удалить удалённую копию',
+  'settings.recordingSync.deleteFailed': 'Не удалось удалить удалённую запись. Повторите попытку.',
+  'settings.recordingSync.localTitle': 'Завершённые локальные записи',
+  'settings.recordingSync.localDescription':
+    'Показаны только завершённые записи (не более 20 последних). Нажмите «Загрузить», чтобы синхронизировать запись в цель резервного копирования.',
+  'settings.recordingSync.localLoading': 'Загрузка локальных записей…',
+  'settings.recordingSync.localLoadFailed': 'Не удалось загрузить список локальных записей. Повторите попытку.',
+  'settings.recordingSync.localEmpty': 'Нет завершённых записей для загрузки.',
+  'settings.recordingSync.localUpload': 'Загрузить',
+  'settings.recordingSync.localUploading': 'Загрузка…',
+  'settings.recordingSync.localUploadCreated': 'Запись «{host}» загружена в удалённую цель.',
+  'settings.recordingSync.localUploadExisting':
+    'Запись «{host}» уже есть удалённо; обновлена только локальная привязка.',
+  'settings.recordingSync.localUploadFailed':
+    'Не удалось загрузить запись. Проверьте цель резервного копирования и подключение, затем повторите попытку.',
+  'settings.recordingSync.localLimitHint':
+    'Показаны только последние {shown} завершённых записей (всего {total}). Более старые смотрите в разделе «История».',
+  'settings.recordingSync.ariaDownload': 'Скачать запись {host}',
+  'settings.recordingSync.ariaDelete': 'Удалить удалённую запись {host}',
+  'settings.recordingSync.ariaUpload': 'Загрузить запись {host}',
+  'settings.sync.conflicts.diff.show': 'Показать различия',
+  'settings.sync.conflicts.diff.hide': 'Скрыть различия',
+  'settings.sync.conflicts.diff.toggleAria': 'Показать или скрыть различия полей «{label}»',
+  'settings.sync.conflicts.diff.loading': 'Загрузка различий полей…',
+  'settings.sync.conflicts.diff.loadFailed': 'Не удалось загрузить различия полей. Повторите попытку.',
+  'settings.sync.conflicts.diff.stale':
+    'Этот конфликт мог быть уже обработан или больше не существует; список конфликтов обновлён.',
+  'settings.sync.conflicts.diff.currentLabel': 'Текущее значение (локально)',
+  'settings.sync.conflicts.diff.candidateLabel': 'Значение-кандидат (удалённо)',
+  'settings.sync.conflicts.diff.missing': 'Отсутствует (не задано)',
+  'settings.sync.conflicts.diff.empty': 'Пустая строка',
+  'settings.sync.conflicts.diff.deleted': 'Удалено',
+  'settings.sync.conflicts.diff.redactedValue': 'Скрыто (конфиденциальное поле)',
+  'settings.sync.conflicts.diff.redactedNotice':
+    'Значения некоторых конфиденциальных полей скрыты, включая длину и сводку.',
+  'settings.sync.conflicts.diff.truncated': 'Обрезано',
+  'settings.sync.conflicts.diff.truncatedNotice': 'Некоторые значения слишком длинные и показаны в усечённом виде.',
+  'settings.sync.conflicts.diff.deletedNotice':
+    'Текущая локальная запись удалена; текущие значения показаны как удалённые, а значения-кандидаты взяты из конфликтной копии.',
+  'settings.sync.conflicts.diff.noFields': 'Нет различий полей для отображения.',
+  'settings.ai.automation.title': 'Автоматизация',
+  'settings.ai.automation.description':
+    'Создавайте таймеры и отслеживание вывода терминала. Напоминания показываются карточками внутри приложения на переднем плане или системными уведомлениями в фоне; доступна отложенная проверка.',
+  'settings.ai.automation.hint':
+    'Таймеры бывают однократными, ежедневными или по будням. Создайте их здесь или поручите ИИ-помощнику; команды отсюда не запускаются.',
+  'settings.ai.automation.createTitle': 'Новый таймер',
+  'settings.ai.automation.messagePlaceholder': 'Текст напоминания, например: проверить логи развёртывания',
+  'settings.ai.automation.createHint':
+    'Когда придёт время, карточка останется в правом нижнем углу; в фоне сначала отправляется системное уведомление.',
+  'settings.ai.automation.preset1': 'Через 1 минуту',
+  'settings.ai.automation.preset10': 'Через 10 минут',
+  'settings.ai.automation.presetTomorrow9': 'Завтра в 9',
+  'settings.ai.automation.presetDaily9': 'Каждый день в 9',
+  'settings.ai.automation.presetWeekdays9': 'По будням в 9',
+  'settings.ai.automation.messageRequired': 'Сначала введите текст напоминания',
+  'settings.ai.automation.created': 'Создано: напомним в {time}',
+  'settings.ai.automation.createFailed': 'Не удалось создать таймер',
+  'settings.ai.automation.repeatDaily': 'Ежедневно',
+  'settings.ai.automation.repeatWeekdays': 'По будням',
+  'settings.ai.automation.refresh': 'Обновить',
+  'settings.ai.automation.loading': 'Загрузка задач автоматизации…',
+  'settings.ai.automation.loadFailed': 'Не удалось загрузить задачи автоматизации',
+  'settings.ai.automation.emptyTitle': 'Нет задач автоматизации',
+  'settings.ai.automation.emptyHint':
+    'Созданные ИИ-помощником таймеры и наблюдения за выводом терминала появятся здесь.',
+  'settings.ai.automation.timers': 'Таймеры',
+  'settings.ai.automation.timersEmpty': 'Нет ожидающих таймеров.',
+  'settings.ai.automation.watches': 'Наблюдения за выводом терминала',
+  'settings.ai.automation.watchesEmpty': 'Нет активных наблюдений за выводом терминала.',
+  'settings.ai.automation.cancel': 'Отменить',
+  'settings.ai.automation.cancelling': 'Отмена…',
+  'settings.ai.automation.cancelFailed': 'Не удалось отменить задачу автоматизации',
+  'settings.ai.automation.timerCancelled': 'Таймер отменён',
+  'settings.ai.automation.watchCancelled': 'Наблюдение за выводом терминала отменено',
+  'settings.ai.automation.dueNow': 'Скоро сработает',
+  'settings.ai.automation.secondsLeft': 'через {count} с',
+  'settings.ai.automation.minutesLeft': 'через {count} мин',
+  'settings.ai.automation.hoursLeft': 'через {count} ч',
+  'settings.ai.automation.sessionLabel': 'Сеанс {id}',
+  'settings.ai.automation.watchHost': '{host}',
+  'settings.ai.automation.localHost': 'Локальный',
+  'settings.ai.automation.watchModeOnce': 'Один раз',
+  'settings.ai.automation.watchModeContinuous': 'Постоянно',
+  'settings.ai.automation.cancelTimerAria': 'Отменить таймер: {message}',
+  'settings.ai.automation.cancelWatchAria': 'Отменить наблюдение за выводом терминала: {label}',
 }

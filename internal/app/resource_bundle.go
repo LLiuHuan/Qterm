@@ -137,9 +137,15 @@ func (s *Service) ImportResourceBundleData(ctx context.Context, data []byte, pas
 	return s.importResourceBundleData(ctx, data, password)
 }
 
-func (s *Service) importResourceBundleData(ctx context.Context, data []byte, password string) (bool, error) {
+func (s *Service) importResourceBundleData(ctx context.Context, data []byte, password string) (imported bool, err error) {
 	s.assetMu.Lock()
-	defer s.assetMu.Unlock()
+	defer func() {
+
+		s.assetMu.Unlock()
+		if imported && err == nil {
+			s.markBackupDirty()
+		}
+	}()
 	manifest, entries, err := resourcebundle.ExtractDataBytes(ctx, data, []byte(password))
 	if err != nil {
 		return false, publicError(err)

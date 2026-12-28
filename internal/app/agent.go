@@ -61,6 +61,16 @@ func (s *Service) AIAgentStart(ctx context.Context, input ai.StartInput) (ai.Age
 	input.CustomPrompt = combineAICustomPrompt(input.CustomPrompt, loadAIPromptLibrary(s.dataRoot).RulesPrompt)
 
 	input.RememberedTools = s.loadRememberedAITools(ctx)
+
+	input.McpToolPolicies = s.loadAIMcpToolPoliciesForRun(ctx)
+
+	hostID := ""
+	if s.sessions != nil && input.SessionID != "" {
+		if session, getErr := s.sessions.GetSession(ctx, input.SessionID); getErr == nil {
+			hostID = session.HostID
+		}
+	}
+	input.Memories = s.loadAIMemoryPromptForRun(ctx, hostID)
 	s.agentLog("", "start.request", fmt.Sprintf(
 		"provider=%s type=%s model=%s mode=%s channel=%s kind=%s session=%s promptBytes=%d history=%d",
 		input.ProviderID, input.ProviderType, input.Model, input.ApprovalMode,
@@ -86,6 +96,7 @@ func (s *Service) AIAgentStart(ctx context.Context, input ai.StartInput) (ai.Age
 		remoteEdits:  s.remoteEdits,
 		preferences:  s.preferences,
 		tempSessions: s.tempSessions,
+		service:      s,
 	}, options...)
 	runID := snapshot.Run.ID
 	s.agentLog(runID, "start.ok", "run created")
@@ -173,6 +184,8 @@ type sessionAgentExecutor struct {
 	preferences *preferences.Store
 
 	tempSessions *aiTempSessions
+
+	service *Service
 }
 
 func (executor sessionAgentExecutor) ExecuteTool(ctx context.Context, request ai.ToolRequest) (ai.StepResult, error) {
@@ -191,6 +204,10 @@ func (executor sessionAgentExecutor) ExecuteTool(ctx context.Context, request ai
 		ai.StepKindMcpListPrompts, ai.StepKindMcpGetPrompt,
 		ai.StepKindMcpCall:
 		return executor.executeMcpTool(ctx, request)
+	case ai.StepKindScheduleTimer, ai.StepKindListTimers, ai.StepKindCancelTimer,
+		ai.StepKindWatchTerminalOutput, ai.StepKindListTerminalWatches,
+		ai.StepKindCancelTerminalWatch:
+		return executor.executeAutomationTool(ctx, request)
 	default:
 
 		return ai.StepResult{}, errno.New(errno.CodeInvalidArg, "ai.agent.tool_unrouted", string(request.Kind))

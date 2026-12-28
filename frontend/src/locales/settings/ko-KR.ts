@@ -930,7 +930,7 @@ export const settingsCoreKo: Record<string, string> = {
   'appearance.core.json': '{} JSON',
   'appearance.core.themeJson': '테마 JSON',
   'appearance.core.preview': '미리 보기',
-  'appearance.core.backgroundForeground': '배경색 {background} · 전경색 {foreground}',
+  'appearance.core.backgroundForeground': '배경 {background} · 전경 {foreground}',
   'appearance.core.cancel': '취소',
   'appearance.core.saveTheme': '테마 저장',
   'appearance.core.confirmDeleteTheme': "'{name}' 테마를 삭제할까요?",
@@ -945,11 +945,14 @@ export const settingsCoreKo: Record<string, string> = {
   'appearance.core.colorGroupBase': '기본 색상',
   'appearance.core.colorGroupAnsi': '일반 ANSI 색상',
   'appearance.core.colorGroupBrightAnsi': '밝은 ANSI 색상',
-  'appearance.core.color.background': '배경색',
-  'appearance.core.color.foreground': '전경색',
-  'appearance.core.color.cursor': '커서 색상',
+  'appearance.core.color.background': '배경',
+  'appearance.core.color.foreground': '전경',
+  'appearance.core.color.cursor': '커서',
   'appearance.core.color.cursorAccent': '커서 강조 색상',
   'appearance.core.color.selectionBackground': '선택 영역 배경색',
+  'appearance.core.color.selectionForeground': '선택 영역 전경색',
+  'appearance.core.color.selectionInactiveBackground': '비활성 선택 영역 배경색',
+  'appearance.core.color.fallbackHint': '비워 두면 {label} 값을 따릅니다',
   'appearance.core.color.black': '검정',
   'appearance.core.color.red': '빨강',
   'appearance.core.color.green': '초록',
@@ -1218,7 +1221,7 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.title.suffix': ' 설정',
   'settings.ai.mcp.title': 'MCP 서버',
   'settings.ai.mcp.description':
-    'AI 어시스턴트가 외부 MCP 도구(stdio 하위 프로세스 또는 Streamable HTTP)를 호출할 수 있게 합니다. 외부 도구 호출은 매번 사용자 확인을 거칩니다.',
+    'AI 어시스턴트가 외부 MCP 도구(stdio 하위 프로세스 또는 Streamable HTTP)를 호출할 수 있게 합니다. 기본적으로 매번 확인하며, 도구별로 항상 허용 또는 항상 거부를 설정할 수 있습니다.',
   'settings.ai.mcp.hint':
     '서버 설정은 로컬 환경 설정에 저장됩니다. 저장되고 활성화된 서버만 AI에 노출되며, 명령·환경 변수·헤더는 모델에 전달되지 않습니다.',
   'settings.ai.mcp.add': '서버 추가',
@@ -1283,48 +1286,145 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.ai.mcp.externalTitle': '외부 Agent에서 Qterm 사용',
   'settings.ai.mcp.externalDescription':
     'qterm-cli의 MCP 서비스를 Claude Code, Codex 또는 MCP 지원 Agent에 연결하세요. 저장된 비밀번호는 전달되지 않으며 qterm-cli가 제공하는 도구만 사용할 수 있습니다.',
+  'settings.ai.mcp.externalPromptLabel': '프롬프트',
+  'settings.ai.mcp.externalPrompt':
+    'Qterm을 MCP 서버(stdio)로 설정하세요. MCP 클라이언트에 이름이 qterm인 서버를 추가하고 다음 명령으로 시작하세요: {command} mcp. 읽기 전용 진단만 필요하면 명령 뒤에 --read-only를 붙이세요. 연결되면 qterm MCP 도구로 호스트와 세션을 확인하고, 내가 확인한 작업만 실행할 수 있습니다.',
   'settings.ai.mcp.externalCommand': 'qterm-cli 명령',
   'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code(읽기/쓰기)',
   'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code(읽기 전용)',
   'settings.ai.mcp.externalJSONReadWrite': '일반 MCP JSON(읽기/쓰기)',
   'settings.ai.mcp.externalJSONReadOnly': '일반 MCP JSON(읽기 전용)',
+  'settings.ai.mcp.oauth.title': 'OAuth 인증',
+  'settings.ai.mcp.oauth.description':
+    '“{server}”에 OAuth 인증을 완료합니다. 토큰은 이 컴퓨터에 암호화되어 저장되며 서버 설정에 기록되지 않습니다.',
+  'settings.ai.mcp.oauth.formLabel': 'OAuth 인증 사용',
+  'settings.ai.mcp.oauth.formHelp':
+    '켜면 OAuth 액세스 토큰으로 연결하며 위의 정적 Authorization 헤더를 덮어씁니다. 끄면 정적 헤더를 사용합니다.',
+  'settings.ai.mcp.oauth.clientIdLabel': '클라이언트 ID(선택)',
+  'settings.ai.mcp.oauth.clientIdPlaceholder': '비워 두면 OAuth 클라이언트를 자동으로 동적 등록합니다',
+  'settings.ai.mcp.oauth.clientIdHelp': 'OAuth 2.0 인증 코드와 PKCE를 지원하는 MCP 서버만 인증할 수 있습니다.',
+  'settings.ai.mcp.oauth.saveFirstHint':
+    '서버를 먼저 저장한 다음 목록에서 인증을 선택하세요. OAuth를 켜면 연결 테스트가 저장된 토큰을 사용합니다.',
+  'settings.ai.mcp.oauth.authorized': '인증됨',
+  'settings.ai.mcp.oauth.unauthorized': '인증 필요',
+  'settings.ai.mcp.oauth.authorize': '인증',
+  'settings.ai.mcp.oauth.reauthorize': '다시 인증',
+  'settings.ai.mcp.oauth.disconnect': '연결 해제',
+  'settings.ai.mcp.oauth.starting': '인증 URL을 가져오는 중…',
+  'settings.ai.mcp.oauth.urlLabel': '인증 URL',
+  'settings.ai.mcp.oauth.openAgain': '브라우저 다시 열기',
+  'settings.ai.mcp.oauth.callbackLabel': '콜백 URL 또는 인증 코드',
+  'settings.ai.mcp.oauth.callbackPlaceholder': '브라우저 주소 표시줄의 전체 주소 또는 code 값만 붙여넣으세요',
+  'settings.ai.mcp.oauth.callbackHelp':
+    '브라우저가 자동으로 열리지 않으면 위의 인증 URL을 복사해 직접 여세요. 승인 후 주소 표시줄의 콜백 주소를 복사하세요.',
+  'settings.ai.mcp.oauth.complete': '인증 완료',
+  'settings.ai.mcp.oauth.completing': '인증 중…',
+  'settings.ai.mcp.oauth.callbackRequired': '먼저 콜백 URL 또는 인증 코드를 붙여넣으세요.',
+  'settings.ai.mcp.oauth.stepHint':
+    '1. 브라우저에서 로그인하고 승인합니다. 2. 승인 후 주소 표시줄의 전체 콜백 URL(또는 code 값)을 복사합니다. 3. 아래에 붙여넣고 인증 완료를 클릭합니다.',
+  'settings.ai.mcp.oauth.startFailed': 'OAuth 인증을 시작할 수 없습니다',
+  'settings.ai.mcp.oauth.completeFailed': 'OAuth 인증에 실패했습니다',
+  'settings.ai.mcp.oauth.disconnectFailed': 'OAuth 인증 연결을 해제하지 못했습니다',
+  'settings.ai.mcp.oauth.authorizedToast': 'OAuth 인증이 완료되었습니다',
+  'settings.ai.mcp.oauth.disconnectedToast': 'OAuth 인증 연결을 해제했습니다',
   'settings.ai.mcp.errorLoad': 'MCP 서버를 불러오지 못했습니다',
   'settings.ai.mcp.errorSave': 'MCP 서버를 저장하지 못했습니다',
   'settings.ai.mcp.errorDelete': 'MCP 서버를 삭제하지 못했습니다',
   'settings.ai.mcp.errorDiscover': '도구 목록을 읽지 못했습니다',
+  'settings.ai.mcp.toolPolicyHint':
+    '도구별 정책: 허용은 확인 없이 실행하고 감사에 기록하며, 거부는 실행하지 않습니다. 변경 즉시 적용됩니다.',
+  'settings.ai.mcp.toolPolicyLabel': '"{tool}" 호출 정책',
+  'settings.ai.mcp.toolPolicyAsk': '매번 묻기',
+  'settings.ai.mcp.toolPolicyAllow': '항상 허용',
+  'settings.ai.mcp.toolPolicyDeny': '항상 거부',
+  'settings.ai.mcp.toolPolicySaved': '"{tool}" 호출 정책을 업데이트했습니다',
+  'settings.ai.mcp.toolPolicyError': 'MCP 도구 정책을 업데이트하지 못했습니다',
+  'settings.ai.agentAudit.title': 'Agent 작업 감사',
+  'settings.ai.agentAudit.description': '승인이 필요한 명령, MCP 호출, 파일 쓰기 기록을 확인하고 JSON으로 내보냅니다.',
+  'settings.ai.agentAudit.hint': '마스킹된 대상과 결정만 저장하며 도구 인수와 출력 본문은 저장하지 않습니다.',
+  'settings.ai.agentAudit.loading': '감사 기록을 불러오는 중…',
+  'settings.ai.agentAudit.count': '최근 {count}건',
+  'settings.ai.agentAudit.emptyTitle': '아직 감사 기록이 없습니다',
+  'settings.ai.agentAudit.emptyHint': '명령, MCP 호출 또는 파일 쓰기를 실행하면 여기에 기록됩니다.',
+  'settings.ai.agentAudit.copyLabel': '감사 요약 복사',
+  'settings.ai.agentAudit.copied': '감사 요약을 복사했습니다',
+  'settings.ai.agentAudit.export': 'JSON 내보내기',
+  'settings.ai.agentAudit.exporting': '내보내는 중…',
+  'settings.ai.agentAudit.exported': 'Agent 감사 기록을 내보냈습니다',
+  'settings.ai.agentAudit.exportFailed': 'Agent 감사 기록을 내보내지 못했습니다',
+  'settings.ai.agentAudit.loadFailed': 'Agent 감사 기록을 불러오지 못했습니다',
+  'settings.ai.agentAudit.kindCommand': '명령',
+  'settings.ai.agentAudit.kindMcpCall': 'MCP 호출',
+  'settings.ai.agentAudit.kindWrite': '파일 쓰기',
+  'settings.ai.agentAudit.kindOther': '기타 작업',
+  'settings.ai.agentAudit.decisionAuto': '자동 허용',
+  'settings.ai.agentAudit.decisionNeedsApproval': '승인 대기',
+  'settings.ai.agentAudit.decisionApproved': '승인됨',
+  'settings.ai.agentAudit.decisionRejected': '거부됨',
   'settings.ai.promptLibrary.title': '로컬 규칙 및 스킬',
   'settings.ai.promptLibrary.description':
     '로컬 Markdown 파일로 AI를 확장합니다. 규칙은 자동 적용되고 스킬은 `/`에서 선택합니다.',
   'settings.ai.promptLibrary.hint':
-    '파일은 데이터 디렉터리의 ai/ 폴더에 둡니다. 폴더가 없으면 비어 있게 표시되며, 파일을 만든 뒤 새로고침하세요. 규칙과 스킬은 이 컴퓨터에서만 사용되고 업로드·동기화·백업되지 않습니다.',
+    '파일은 데이터 디렉터리의 ai/ 아래에 저장되며 여기에서 직접 만들고 편집하거나 삭제할 수 있습니다. 파일 자체는 동기화되거나 백업되지 않습니다. 질문 및 Agent 요청 시 규칙 내용은 시스템 프롬프트와 함께 선택한 AI 서비스로 전송됩니다. 스킬을 선택하면 입력란만 채워지며 메시지를 보낼 때 내용이 전송됩니다. 비밀 정보나 민감한 정보는 입력하지 마세요.',
   'settings.ai.promptLibrary.loading': '불러오는 중…',
   'settings.ai.promptLibrary.rules': '규칙 파일',
   'settings.ai.promptLibrary.rulesCount': '{count}개',
   'settings.ai.promptLibrary.rulesDescription':
     'ai/rules/*.md 파일은 모든 AI 실행(질문과 Agent)마다 시스템 프롬프트에 추가됩니다. 프로젝트 규칙, 출력 습관, 경계에 적합합니다.',
-  'settings.ai.promptLibrary.rulesEmpty': '규칙 파일이 없습니다. 아래 폴더에 .md 파일을 만든 뒤 새로고침하세요.',
+  'settings.ai.promptLibrary.rulesEmpty':
+    '아직 규칙 파일이 없습니다. 위의 새 규칙을 누르거나 아래 폴더에 .md 파일을 만든 뒤 새로고침하세요.',
   'settings.ai.promptLibrary.skillTemplates': '스킬 템플릿',
+  'settings.ai.promptLibrary.skills': '스킬',
   'settings.ai.promptLibrary.skillsCount': '{count}개',
   'settings.ai.promptLibrary.skillsDescription':
     'ai/skills/*.md 파일은 `/` 메뉴의 스킬 그룹에 표시됩니다. 첫 제목이 이름, 첫 본문 줄이 설명이며 선택하면 전체가 입력란에 채워집니다.',
-  'settings.ai.promptLibrary.skillsEmpty': '스킬 템플릿이 없습니다. 아래 폴더에 .md 파일을 만든 뒤 새로고침하세요.',
+  'settings.ai.promptLibrary.skillsEmpty':
+    '아직 스킬 템플릿이 없습니다. 위의 새 스킬을 누르거나 아래 폴더에 .md 파일을 만든 뒤 새로고침하세요.',
   'settings.ai.promptLibrary.copyPath': '경로 복사',
   'settings.ai.promptLibrary.copied': '복사됨',
   'settings.ai.promptLibrary.copyFailed': '복사 실패',
   'settings.ai.promptLibrary.refresh': '규칙 및 스킬 새로고침',
-  'settings.category.backup': '백업 및 복원',
-  'settings.category.backup.description': '종단 간 암호화된 로컬 또는 WebDAV 백업',
+  'settings.ai.promptLibrary.addRule': '새 규칙',
+  'settings.ai.promptLibrary.addSkill': '새 스킬',
+  'settings.ai.promptLibrary.editRule': '규칙 편집',
+  'settings.ai.promptLibrary.editSkill': '스킬 편집',
+  'settings.ai.promptLibrary.ruleName': '규칙 이름',
+  'settings.ai.promptLibrary.skillFileName': '스킬 파일 이름',
+  'settings.ai.promptLibrary.ruleNamePlaceholder': '예: project-style',
+  'settings.ai.promptLibrary.skillFileNamePlaceholder': '예: review',
+  'settings.ai.promptLibrary.fileNameReadonly': '파일 이름: {name} (생성 후 이름을 변경할 수 없음)',
+  'settings.ai.promptLibrary.fileNameHint': '<이름>.md로 저장됩니다. 1–80자, 문자·숫자·공백·-·_·.만 사용하세요.',
+  'settings.ai.promptLibrary.content': '내용',
+  'settings.ai.promptLibrary.ruleContentPlaceholder': '# 프로젝트 규칙\n결론을 먼저 쓰고 근거를 덧붙이세요.',
+  'settings.ai.promptLibrary.skillContentPlaceholder': '# 코드 리뷰\n- 위험과 빠진 테스트부터 나열하세요.',
+  'settings.ai.promptLibrary.dialogHint':
+    '규칙은 매번 실행 시 시스템 프롬프트에 추가되고, 스킬은 `/` 메뉴의 스킬 그룹에 나타나 선택하면 입력창에 채워집니다.',
+  'settings.ai.promptLibrary.save': '저장',
+  'settings.ai.promptLibrary.saving': '저장 중…',
+  'settings.ai.promptLibrary.cancel': '취소',
+  'settings.ai.promptLibrary.saved': '저장됨',
+  'settings.ai.promptLibrary.saveFailed': '저장 실패',
+  'settings.ai.promptLibrary.deleteTitle': '규칙 또는 스킬을 삭제할까요?',
+  'settings.ai.promptLibrary.deleteConfirm': '“{name}”에 해당하는 .md 파일을 삭제할까요? 되돌릴 수 없습니다.',
+  'settings.ai.promptLibrary.delete': '삭제',
+  'settings.ai.promptLibrary.deleting': '삭제 중…',
+  'settings.ai.promptLibrary.deleted': '삭제됨',
+  'settings.ai.promptLibrary.deleteFailed': '삭제 실패',
+  'settings.ai.promptLibrary.edit': '편집',
+  'settings.category.backup': '백업 및 동기화',
+  'settings.category.backup.description': '종단 간 암호화된 자동 백업, 복원 및 다중 기기 동기화',
   'settings.backup.cancel': '취소',
   'settings.backup.loadFailed': '백업 설정을 불러오지 못했습니다.',
   'settings.backup.loading': '백업 설정을 불러오는 중…',
   'settings.backup.retry': '다시 시도',
-  'settings.backup.status.title': '백업 상태',
+  'settings.backup.status.title': '백업 및 복원',
+  'settings.backup.status.summaryTitle': '백업 상태',
   'settings.backup.status.description':
     '호스트, 그룹, 스니펫, 프록시, 프롬프트 규칙, 설정을 종단 간 암호화로 백업합니다. 자격 증명은 선택 사항입니다.',
   'settings.backup.status.configured': '설정됨',
   'settings.backup.status.notConfigured': '설정되지 않음',
-  'settings.backup.status.notConfiguredHint':
-    '아직 백업 대상이 없습니다. 아래에서 로컬 폴더, WebDAV 또는 S3 호환 스토리지를 선택하고 저장하면 시작됩니다.',
+  'settings.backup.status.disabled': '백업 중지됨',
+  'settings.backup.status.notConfiguredHint': '백업을 켜기 전에 위의 공유 저장 위치를 저장하세요.',
   'settings.backup.status.notConfiguredRunHint': '먼저 백업 대상을 설정하세요.',
   'settings.backup.status.targetLocal': '로컬 폴더',
   'settings.backup.status.targetWebdav': 'WebDAV',
@@ -1341,15 +1441,32 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.status.httpWarning':
     '이 WebDAV URL은 암호화되지 않은 HTTP를 사용합니다. 네트워크의 누구나 백업 메타데이터와 암호화된 내용을 볼 수 있으니 가능하면 HTTPS를 사용하세요.',
   'settings.backup.status.run': '지금 백업',
+  'settings.backup.status.runDisabledHint': '수동 백업을 실행하기 전에 백업을 켜세요.',
   'settings.backup.status.running': '백업 중…',
   'settings.backup.status.runSuccess': '백업이 완료되었습니다.',
   'settings.backup.status.runFailed': '백업에 실패했습니다. 오류 내용을 확인한 뒤 다시 시도하세요.',
   'settings.backup.status.reveal': '복구 키 보기',
   'settings.backup.status.revealing': '불러오는 중…',
   'settings.backup.status.revealFailed': '복구 키를 가져오지 못했습니다. 이 기기가 잠금 해제되어 있는지 확인하세요.',
-  'settings.backup.config.title': '백업 대상 및 일정',
-  'settings.backup.config.description': '백업 대상, 백업 방식, 보관 개수, 포함할 항목, 자동 백업 일정을 선택합니다.',
-  'settings.backup.config.target': '백업 대상',
+  'settings.backup.config.title': '저장 위치',
+  'settings.backup.config.description': '백업과 동기화에서 여기 설정한 저장 위치를 함께 사용합니다.',
+  'settings.backup.config.policyTitle': '백업 정책',
+  'settings.backup.config.enabled': '백업 켜기',
+  'settings.backup.config.enabledDescription':
+    '끄면 새 백업과 자동 검증이 중지됩니다. 기존 백업은 계속 복원할 수 있습니다.',
+  'settings.backup.config.settingsTitle': '백업 설정',
+  'settings.backup.config.settingsDescription':
+    '자동 백업, 자격 증명 범위 및 보존 정책을 설정합니다. 변경 사항은 저장 후 적용됩니다.',
+  'settings.backup.config.expand': '설정 펼치기',
+  'settings.backup.config.collapse': '설정 접기',
+  'settings.backup.config.pendingEnableHint':
+    '백업이 이 기기에서 켜졌지만 아직 활성 상태가 아닙니다. 구성을 저장하면 자동 백업이 시작됩니다. 기존 백업은 계속 복원할 수 있습니다.',
+  'settings.backup.status.enabled': '백업 활성화됨',
+  'settings.backup.status.restoreEntry': '백업 복원',
+  'settings.backup.status.toggleFailed': '백업 스위치를 변경하지 못했습니다. 다시 시도하세요.',
+  'settings.backup.config.disabledHint':
+    '백업이 꺼져 있습니다. 켜면 백업 정책을 변경하거나 새 백업을 만들 수 있습니다. 기존 백업은 아래에서 계속 복원할 수 있습니다.',
+  'settings.backup.config.target': '저장소 유형',
   'settings.backup.config.targetLocal': '로컬 폴더',
   'settings.backup.config.targetLocalDescription':
     '암호화된 스냅샷을 이 컴퓨터나 마운트된 드라이브의 폴더에 저장합니다.',
@@ -1382,13 +1499,18 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.config.includeCredentialsOnWarning':
     '비밀번호, 개인 키, 프록시 자격 증명이 암호화되어 백업 대상에 업로드됩니다. 백업을 복호화할 수 있는 사람은 누구나 이를 읽을 수 있으니 대상과 복구 키를 안전하게 보관하세요.',
   'settings.backup.config.includeCredentialsOffHint':
-    '자격 증명은 제외됩니다. 복원 후에는 자격 증명이 지워지므로 다시 입력하거나 다시 연결해야 하며, 비밀번호 입력 창이 다시 나타날 수 있습니다.',
+    '백업에 자격 증명은 포함되지 않지만 이 기기에 이미 저장된 자격 증명은 유지됩니다. 복원 후 호스트 또는 프록시의 자격 증명 연결을 다시 입력하거나 다시 연결해야 할 수 있습니다.',
   'settings.backup.config.autoBackup': '자동 백업',
   'settings.backup.config.autoBackupDescription': '앱이 열려 있는 동안 예약된 백업을 백그라운드에서 실행합니다.',
   'settings.backup.config.interval': '백업 간격',
   'settings.backup.config.intervalUnit': '분',
   'settings.backup.config.saving': '저장 중…',
-  'settings.backup.config.save': '설정 저장',
+  'settings.backup.config.save': '백업 설정 저장',
+  'settings.backup.config.saveStorage': '저장 위치 저장',
+  'settings.backup.config.needStorageHint':
+    '먼저 저장 위치 탭에서 저장소를 저장한 다음 여기에서 백업을 구성하고 활성화하세요.',
+  'settings.backup.config.goStorage': '저장 위치로 이동',
+  'settings.backup.config.saveStorageFirst': '먼저 저장 위치를 저장한 다음 백업 설정을 구성하세요.',
   'settings.backup.config.saved': '백업 설정이 저장되었습니다.',
   'settings.backup.config.savedAndRecovered': '백업 설정을 저장하고 복구 키로 기존 백업을 연결했습니다.',
   'settings.backup.config.saveFailed': '백업 설정을 저장하지 못했습니다.',
@@ -1444,7 +1566,7 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.snapshots.restoreWithCredentials':
     '이 스냅샷에는 자격 증명이 포함되어 있습니다. 비밀번호, 개인 키, 프록시 자격 증명도 덮어써지니 현재 값을 교체해도 되는지 확인하세요.',
   'settings.backup.snapshots.restoreNoCredentials':
-    '이 스냅샷은 자격 증명 없이 저장되었습니다. 복원하면 현재 자격 증명이 지워지므로 다시 입력하거나 다시 연결해야 합니다.',
+    '이 스냅샷은 자격 증명 없이 저장되었습니다. 복원해도 이 기기의 자격 증명 보관함은 지워지지 않지만, 복원된 호스트 또는 프록시의 자격 증명 연결을 다시 입력하거나 다시 연결해야 할 수 있습니다.',
   'settings.backup.snapshots.restoreConfirm': '덮어쓰고 복원',
   'settings.backup.snapshots.restoring': '복원 중…',
   'settings.backup.snapshots.restoreFailed':
@@ -1470,6 +1592,7 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.error.tooLarge': '백업 또는 스냅샷이 너무 커서 처리할 수 없습니다.',
   'settings.backup.error.invalidInput': '백업 대상과 설정을 확인하세요. 일부 값이 허용되지 않습니다.',
   'settings.backup.error.notConfigured': '아직 백업이 설정되지 않았습니다.',
+  'settings.backup.error.disabled': '백업이 중지되었습니다. 백업을 켠 뒤 다시 시도하세요.',
   'settings.backup.error.recoveryUnavailable':
     '이 기기에서 복구 키를 사용할 수 없습니다. 앱을 잠금 해제하거나 복구 키로 백업을 연결하세요.',
   'settings.backup.error.snapshotNotFound':
@@ -1478,7 +1601,10 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.error.targetAuth':
     '백업 대상이 자격 증명을 거부했습니다. WebDAV 사용자 이름과 비밀번호 또는 S3 액세스 키 ID와 시크릿 액세스 키를 확인하세요.',
   'settings.backup.error.targetTransport': '백업 대상에 연결하지 못했습니다. 경로나 네트워크 연결을 확인하세요.',
-  'settings.backup.error.targetRejected': '백업 대상이 요청을 거부했습니다. 권한과 남은 공간을 확인하세요.',
+  'settings.backup.error.syncResetRequired':
+    '이 기기는 기기 동기화에 참여하고 있어 백업을 바로 복원할 수 없습니다. 복원한 이전 데이터가 다음 동기화 때 다른 기기를 덮어쓸 수 있습니다. 먼저 이 기기 동기화를 초기화한 뒤 백업을 복원하세요.',
+  'settings.backup.error.targetRejected':
+    '백업 대상이 요청을 거부했습니다. 저장소 설정, 권한과 남은 공간을 확인하세요.',
   'settings.backup.error.failed': '백업 작업에 실패했습니다. 대상을 확인한 뒤 다시 시도하세요.',
   'settings.backup.error.dialogUnavailable': '이 환경에서는 폴더 선택기를 열 수 없습니다. 경로를 직접 입력하세요.',
   'settings.backup.error.cancelled': '작업이 취소되었습니다.',
@@ -1502,6 +1628,11 @@ export const settingsBaseKo: Record<string, string> = {
     '복구 키는 새 기기에서 백업을 복호화하고 인계할 때 사용하니 미리 안전하게 보관하세요. 기기 잠금 해제 비밀번호가 아니며 백업과 함께 업로드되지 않습니다.',
   'settings.backup.snapshots.restoredRollback':
     '{time} 시점의 로컬 롤백 스냅샷으로 복원했습니다. 복원 전 상태는 새 롤백 스냅샷으로 저장되었습니다.',
+  'settings.backup.snapshots.restoreSyncResetHint':
+    '이 기기 동기화 초기화는 이 기기의 동기화 상태 이름만 변경해 백업할 뿐 클라우드 동기화 데이터나 로컬 데이터를 삭제하지 않습니다. 복원 후에는 [기기 동기화]에서 동기화 그룹을 다시 만들거나 참여하세요.',
+  'settings.backup.snapshots.restoreSyncResetAction': '이 기기 동기화 초기화 후 복원',
+  'settings.backup.snapshots.restoredAfterSyncReset':
+    '{time}의 스냅샷에서 복원했습니다. 이 기기 동기화가 초기화되었습니다. 계속 동기화하려면 동기화 그룹을 다시 만들거나 참여하세요.',
   'settings.backup.snapshots.localOnly': '이 기기에만 있음',
   'settings.backup.snapshots.restoreRollbackTitle': '로컬 롤백 스냅샷으로 복원할까요?',
   'settings.backup.snapshots.restoreRollbackDescription':
@@ -1541,10 +1672,10 @@ export const settingsBaseKo: Record<string, string> = {
   'settings.backup.config.s3BucketPlaceholder': '예: qterm-backups',
   'settings.backup.config.s3BucketHint':
     '소문자, 숫자, 점 또는 하이픈으로 3–63자이며, 시작과 끝은 문자 또는 숫자여야 하고 연속된 점은 허용되지 않습니다.',
-  'settings.backup.config.s3Prefix': '객체 접두사(선택 사항)',
+  'settings.backup.config.s3Prefix': '원격 네임스페이스(선택)',
   'settings.backup.config.s3PrefixPlaceholder': '예: backups/qterm',
   'settings.backup.config.s3PrefixHint':
-    '백업은 이 접두사 아래에 저장됩니다. 비워 두면 버킷 루트에 저장되며, 앞뒤 슬래시는 자동으로 제거됩니다.',
+    '백업은 이 네임스페이스 아래에 저장됩니다. 비워 두면 버킷 루트를 사용하며, 앞뒤 슬래시는 자동으로 제거됩니다.',
   'settings.backup.config.s3AccessKeyId': '액세스 키 ID',
   'settings.backup.config.s3AccessKeyIdPlaceholder': 'S3 액세스 키 ID 입력',
   'settings.backup.config.s3SecretAccessKey': '시크릿 액세스 키',
@@ -1578,25 +1709,930 @@ export const settingsBaseKo: Record<string, string> = {
     'S3 엔드포인트, 리전, 버킷, 접두사 또는 액세스 키 ID가 변경되어 저장된 시크릿을 재사용할 수 없습니다. 다시 입력하세요.',
   'settings.backup.validation.s3SecretInvalid':
     '시크릿 액세스 키는 1–1024자여야 하며 줄 바꿈이나 널 문자를 포함할 수 없습니다.',
-  'settings.backup.snapshots.drill': '복구 드릴',
-  'settings.backup.snapshots.drilling': '드릴 실행 중…',
-  'settings.backup.snapshots.drillHint': '최신 원격 스냅샷을 내려받아 검증하며 현재 데이터는 변경하지 않습니다.',
-  'settings.backup.snapshots.drillDisabledHint': '먼저 백업을 한 번 완료한 뒤 복구 드릴을 실행하세요.',
+  'settings.backup.snapshots.drill': '백업 검증',
+  'settings.backup.snapshots.drilling': '검증 중…',
+  'settings.backup.snapshots.drillHint':
+    '최신 원격 스냅샷을 내려받아 복호화하고 검증합니다. 로컬 데이터는 변경되지 않습니다.',
+  'settings.backup.snapshots.drillDisabledHint': '검증하기 전에 백업을 먼저 만드세요.',
   'settings.backup.snapshots.drillSuccess':
-    '복구 드릴 통과: {time}의 백업({objects}개 객체)을 검증했으며 현재 데이터는 변경되지 않았습니다.',
-  'settings.backup.snapshots.drillFailed': '복구 드릴이 실패했습니다. 현재 데이터는 변경되지 않았습니다.',
+    '{time} 백업({objects}개 객체)을 검증했습니다. 로컬 데이터는 변경되지 않았습니다.',
+  'settings.backup.snapshots.drillFailed': '검증에 실패했습니다. 로컬 데이터는 변경되지 않았습니다.',
   'settings.backup.snapshots.drillNever':
-    '복구 드릴은 최신 백업을 내려받아 검증만 하며 현재 데이터를 변경하지 않습니다.',
-  'settings.backup.snapshots.lastDrillSuccess': '마지막 복구 드릴 통과 · {time}',
-  'settings.backup.snapshots.lastDrillFailed': '마지막 복구 드릴 실패 · {time} · {message}',
+    '최신 원격 스냅샷을 내려받아 복호화하고 검증합니다. 로컬 데이터는 변경되지 않습니다.',
+  'settings.backup.snapshots.lastDrillSuccess': '최근 검증 성공 · {time}',
+  'settings.backup.snapshots.lastDrillFailed': '최근 검증 실패 · {time} · {message}',
   'settings.backup.notifications.failureTitle': 'Qterm 자동 백업 실패',
   'settings.backup.notifications.failureBodyWithRetry':
-    '자동 백업이 {failures}회 연속 실패했습니다. {time}에 자동으로 다시 시도합니다. 자세한 내용은 설정 → 백업 및 복구에서 확인하세요.',
+    '자동 백업이 {failures}회 연속 실패했습니다. {time}에 자동으로 다시 시도합니다. 자세한 내용은 설정 → 백업 및 동기화에서 확인하세요.',
   'settings.backup.notifications.failureBodyNoRetry':
-    '자동 백업이 {failures}회 연속 실패했습니다. 자세한 내용은 설정 → 백업 및 복구에서 확인하세요.',
+    '자동 백업이 {failures}회 연속 실패했습니다. 자세한 내용은 설정 → 백업 및 동기화에서 확인하세요.',
   'settings.backup.error.rollbackDetected':
     '원격 백업이 이 기기의 기록보다 오래되었거나 비워져 있어 롤백 또는 교체되었을 수 있습니다. 작업이 거부되었습니다. 다른 사람이 백업 대상을 변경하지 않았는지 확인한 뒤 다시 시도하세요.',
   'settings.backup.error.notificationUnavailable':
     '현재 환경에서는 시스템 알림을 보낼 수 없습니다. 지원되지 않거나 알림 권한이 없을 수 있습니다.',
   'settings.backup.error.notificationFailed': '시스템 알림을 보내지 못했습니다.',
+  'settings.category.sync': '동기화',
+  'settings.category.sync.description': '자산, 휴대용 기본 설정, AI 설정, 알려진 호스트 지문을 종단간 암호화로 동기화',
+  'settings.sync.loading': '동기화 설정을 불러오는 중…',
+  'settings.sync.loadFailed': '동기화 설정을 불러올 수 없습니다.',
+  'settings.sync.retry': '다시 시도',
+  'settings.sync.cancel': '취소',
+  'settings.sync.join.targetRequired':
+    '아직 백업 대상이 설정되지 않았습니다. 설정 → 백업 및 동기화 → 저장 위치에서 저장 위치를 저장한 뒤 페어링 코드를 입력해 참여하세요.',
+  'settings.sync.saveConfirm.title': '동기화 설정을 저장할까요?',
+  'settings.sync.saveConfirm.description':
+    '저장하면 이 기기가 첫 번째(기본) 동기화 노드가 되어 동기화 그룹을 만들고 로컬 데이터를 업로드합니다.',
+  'settings.sync.saveConfirm.warning':
+    '새 동기화 그룹을 만들 것이 확실할 때만 ‘직접 저장’을 선택하세요. 다른 기기가 이미 동기화 중이라면 직접 저장 시 별도의 그룹이 만들어지고 다른 기기와 합칠 수 없습니다.',
+  'settings.sync.saveConfirm.joinExisting': '기존 동기화 노드에 참여',
+  'settings.sync.saveConfirm.directSave': '직접 저장',
+  'settings.sync.reset.title': '이 기기의 동기화를 재설정할까요?',
+  'settings.sync.reset.description':
+    '재설정은 이 기기의 동기화 상태만 지웁니다. 로컬 호스트, 자격 증명, 백업, 원격 데이터는 유지됩니다.',
+  'settings.sync.reset.entryTitle': '이 기기의 동기화 재설정',
+  'settings.sync.reset.entryDescription':
+    '이 기기의 동기화 신원, 신뢰 상태, 보류 중인 변경, 기록/녹화 동기화 로컬 상태를 지웁니다. 원격 동기화 데이터가 비워졌거나 동기화 그룹을 다시 만들어야 할 때 사용하세요.',
+  'settings.sync.reset.entryButton': '이 기기의 동기화 재설정',
+  'settings.sync.reset.confirm': '동기화 재설정',
+  'settings.sync.reset.resetting': '재설정 중…',
+  'settings.sync.reset.success':
+    '이 기기의 동기화를 재설정했습니다. 다시 활성화하고 저장해 새 그룹을 만들거나 새 페어링 코드로 참여하세요.',
+  'settings.sync.reset.warning':
+    '이전 동기화 상태는 앱 데이터 폴더에서 이름을 바꿔 백업됩니다. 기록 및 녹화 동기화의 로컬 상태도 함께 지워집니다. 원격 데이터는 삭제되지 않습니다. 원격을 실수로 지웠다면 먼저 클라우드 휴지통에서 복원하세요. 복원할 수 없으면 재설정 후 기본 기기에서 활성화하고 저장한 다음, 다른 기기는 새 페어링 코드로 참여하세요.',
+  'settings.sync.error.resetFailed':
+    '이 기기의 동기화를 재설정하지 못했습니다. 다른 동기화 작업이 끝난 뒤 다시 시도하세요.',
+  'settings.sync.close': '닫기',
+  'settings.sync.never': '없음',
+  'settings.sync.status.title': '기기 동기화',
+  'settings.sync.status.description': '동기화 상태, 대기 중인 작업 및 충돌 사본을 확인합니다.',
+  'settings.sync.config.settingsTitle': '동기화 설정',
+  'settings.sync.config.settingsDescription':
+    '자동 동기화, 동기화 범위 및 자격 증명 범위를 구성합니다. 변경 사항은 저장 후 적용됩니다.',
+  'settings.sync.config.expand': '설정 펼치기',
+  'settings.sync.config.collapse': '설정 접기',
+  'settings.sync.status.toggleFailed': '동기화 스위치를 변경하지 못했습니다. 다시 시도하세요.',
+  'settings.sync.status.disabledHint':
+    '동기화가 꺼져 있습니다. 동기화 설정, 페어링, 기기 관리가 숨겨집니다. 기존 구성은 유지되며 다시 켜면 사용할 수 있습니다.',
+  'settings.sync.status.disabledSaveHint':
+    '저장하면 꺼진 상태가 적용됩니다. 기존 동기화 구성은 유지되며 다시 켜면 사용할 수 있습니다.',
+  'settings.sync.status.notConfigured': '미설정',
+  'settings.sync.status.configured': '설정됨',
+  'settings.sync.status.enabled': '사용 중',
+  'settings.sync.status.disabled': '사용 중지됨',
+  'settings.sync.status.notConfiguredHint':
+    '동기화는 하나의 공유 구성입니다. 동기화 설정을 저장하면 이 기기가 첫 번째(기본) 동기화 노드가 되어 동기화 그룹을 만들고 로컬 데이터를 업로드합니다. 다른 기기는 같은 백업 대상에 연결한 뒤 여기서 생성한 페어링 코드로 참여하세요. 각자 별도의 동기화 그룹을 저장하지 마세요.',
+  'settings.sync.status.targetNotConfigured':
+    '백업 대상이 아직 설정되지 않았습니다. 설정 → 백업 및 동기화에서 저장 위치를 먼저 저장한 후 동기화를 켜세요.',
+  'settings.sync.status.revoked':
+    '이 기기가 다른 기기에 의해 해지되어 더 이상 동기화, 새 기기 초대, 설정 저장을 할 수 없습니다. 먼저 ‘이 기기의 동기화 재설정’을 실행한 뒤 신뢰할 수 있는 기기에서 생성한 새 페어링 코드로 다시 참여하세요.',
+  'settings.sync.status.targetMismatch':
+    '동기화를 연결한 뒤 백업 대상이 변경되어 현재 저장 위치가 동기화 기록과 일치하지 않습니다. 원래 백업 대상을 복원하거나 ‘이 기기의 동기화 재설정’으로 이전 연결을 지운 뒤 다시 참여하세요.',
+  'settings.sync.status.deviceNameLabel': '이 기기 이름',
+  'settings.sync.status.lastSyncLabel': '마지막 동기화',
+  'settings.sync.status.lastAttemptLabel': '마지막 시도',
+  'settings.sync.status.lastErrorLabel': '마지막 오류',
+  'settings.sync.status.pendingLabel': '대기 중인 푸시',
+  'settings.sync.status.conflictsLabel': '충돌 사본',
+  'settings.sync.status.errorCode': '오류 코드: {code}',
+  'settings.sync.run': '지금 동기화',
+  'settings.sync.runRetry': '동기화 다시 시도',
+  'settings.sync.running': '동기화 중…',
+  'settings.sync.runSuccess':
+    '동기화 완료: 푸시 {pushed}개, 가져오기 {pulled}개, 대기 {pending}개, 충돌 {conflicts}개.',
+  'settings.sync.runFailed': '동기화에 실패했습니다. 오류 내용을 확인한 뒤 다시 시도하세요.',
+  'settings.sync.runDisabledNotConfigured': '먼저 동기화를 설정하고 저장한 뒤 지금 동기화하세요.',
+  'settings.sync.runDisabledDisabled': '동기화가 비활성화되어 있습니다. 먼저 활성화하고 저장하세요.',
+  'settings.sync.runDisabledRevoked': '이 기기는 해지되어 동기화할 수 없습니다.',
+  'settings.sync.runDisabledTarget': '사용할 수 있는 백업 대상이 설정되지 않았습니다.',
+  'settings.sync.runDisabledMismatch': '백업 대상이 변경되어 동기화할 수 없습니다.',
+  'settings.sync.config.title': '동기화 설정',
+  'settings.sync.config.description': '동기화 스위치, 자격 증명 포함 정책, 자동 동기화 및 동기화 범위를 설정합니다.',
+  'settings.sync.config.enabled': '동기화 사용',
+  'settings.sync.config.enabledDescriptionNew':
+    '처음 사용하면 이 기기의 동기화 ID를 만들고 자격 증명 포함 정책을 고정합니다. 나중에 언제든지 사용 중지하거나 다시 사용할 수 있습니다.',
+  'settings.sync.config.enabledDescriptionExisting':
+    '끄면 자동 및 수동 동기화는 중지되지만 이 기기의 동기화 ID와 기기 기록은 유지됩니다.',
+  'settings.sync.config.enabledLockedTarget': '백업 대상을 먼저 설정한 뒤 동기화를 활성화하세요.',
+  'settings.sync.config.includeCredentials': '동기화에 자격 증명 포함',
+  'settings.sync.config.includeCredentialsDescription':
+    '켜면 비밀번호, 개인 키, 프록시 자격 증명이 종단간 암호화되어 신뢰하는 기기로 동기화됩니다. 끄면 이러한 자격 증명은 이 기기를 떠나지 않습니다. 처음 사용한 뒤에는 이 항목이 고정되며 모든 기기에서 같아야 합니다.',
+  'settings.sync.config.includeCredentialsLocked':
+    '자격 증명 포함 정책은 처음 동기화를 활성화할 때 고정되어 변경할 수 없습니다. 모든 신뢰 기기에서 같아야 합니다.',
+  'settings.sync.config.autoSync': '자동 동기화',
+  'settings.sync.config.autoSyncDescription':
+    '앱이 실행되는 동안 백그라운드에서 신뢰하는 기기와 변경 사항을 자동 동기화합니다.',
+  'settings.sync.config.saving': '저장 중…',
+  'settings.sync.config.save': '동기화 설정 저장',
+  'settings.sync.config.saved': '동기화 설정이 저장되었습니다.',
+  'settings.sync.config.enabledSaved': '동기화가 활성화되고 저장되었습니다.',
+  'settings.sync.config.saveFailed': '동기화 설정을 저장할 수 없습니다.',
+  'settings.sync.config.enableRequired': '저장하기 전에 ‘동기화 사용’을 먼저 켜세요.',
+  'settings.sync.config.deviceNameRequired': '기기 이름을 입력하세요.',
+  'settings.sync.config.deviceNameTooLong': '기기 이름은 64바이트를 초과할 수 없습니다.',
+  'settings.sync.config.deviceNameInvalid': '기기 이름에는 제어 문자나 앞뒤 공백이 없어야 합니다.',
+  'settings.sync.pairing.title': '기기 페어링',
+  'settings.sync.pairing.description':
+    '일회용 페어링 코드로 새 기기를 초대하거나, 코드를 입력해 기존 동기화 그룹에 참여합니다.',
+  'settings.sync.pairing.inviteLabel': '새 기기 초대',
+  'settings.sync.pairing.inviteDescription':
+    '일회용 페어링 코드를 생성해 같은 백업 대상에 연결된 새 기기에 입력하면 동기화에 참여할 수 있습니다.',
+  'settings.sync.pairing.inviteCreate': '페어링 코드 만들기',
+  'settings.sync.pairing.inviteDisabledHint':
+    '먼저 동기화를 활성화하고 저장해야 하며, 이 기기가 해지되지 않았어야 페어링 코드를 만들 수 있습니다.',
+  'settings.sync.pairing.inviteDisabledTarget':
+    '사용할 수 있는 백업 대상을 설정하고 동기화 대상과 일치하는지 먼저 확인하세요.',
+  'settings.sync.pairing.joinLabel': '기존 동기화 참여',
+  'settings.sync.pairing.joinDescription':
+    '다른 기기가 이미 동기화 중인가요? 그 기기에서 생성한 일회용 페어링 코드를 입력해 이 기기를 같은 동기화 그룹에 참여시키세요.',
+  'settings.sync.invite.title': '새 기기 초대',
+  'settings.sync.invite.description': '새 기기 이름을 입력하면 이곳에서 한 번만 표시되는 페어링 코드가 생성됩니다.',
+  'settings.sync.invite.nameLabel': '새 기기 이름',
+  'settings.sync.invite.namePlaceholder': '예: iPhone 또는 사무실 컴퓨터',
+  'settings.sync.invite.nameHint': '최대 64바이트이며 제어 문자는 허용되지 않습니다.',
+  'settings.sync.invite.generate': '페어링 코드 생성',
+  'settings.sync.invite.generating': '생성 중…',
+  'settings.sync.invite.codeLabel': '일회용 페어링 코드',
+  'settings.sync.invite.expires': '유효 기간: {time}까지 (15분 내 유효)',
+  'settings.sync.invite.onceWarning':
+    '페어링 코드는 한 번만 표시되며 대화상자를 닫으면 다시 표시되지 않습니다. 만료되기 전에 직접 또는 신뢰할 수 있는 경로로 새 기기에 전달하세요.',
+  'settings.sync.invite.copy': '페어링 코드 복사',
+  'settings.sync.invite.copied': '복사됨',
+  'settings.sync.invite.copyFailed': '자동으로 복사할 수 없습니다. 페어링 코드를 직접 선택해 복사하세요.',
+  'settings.sync.invite.failed': '페어링 코드를 만들 수 없습니다. 백업 대상과 동기화 상태를 확인한 뒤 다시 시도하세요.',
+  'settings.sync.invite.done': '완료',
+  'settings.sync.join.codeLabel': '페어링 코드',
+  'settings.sync.join.codePlaceholder': 'QTSYNC-로 시작하는 일회용 코드를 붙여넣거나 입력하세요',
+  'settings.sync.join.codeRequired': '페어링 코드를 입력하세요.',
+  'settings.sync.join.submit': '동기화 참여',
+  'settings.sync.join.submitting': '참여 중…',
+  'settings.sync.join.success': '동기화에 참여했습니다. 지금 바로 동기화를 시도합니다.',
+  'settings.sync.join.failed':
+    '동기화에 참여할 수 없습니다. 페어링 코드, 백업 대상, 네트워크를 확인한 뒤 다시 시도하세요.',
+  'settings.sync.join.syncFailed':
+    '동기화에 참여했지만 즉시 동기화에 실패했습니다. 나중에 ‘지금 동기화’를 눌러 다시 시도하세요.',
+  'settings.sync.devices.title': '신뢰하는 기기',
+  'settings.sync.devices.description':
+    '이 동기화 그룹의 기기를 확인합니다. 해지된 기기는 더 이상 동기화할 수 없습니다.',
+  'settings.sync.devices.manageTitle': '기기 관리',
+  'settings.sync.devices.manageDescription': '새 기기를 페어링하고 신뢰하는 기기를 확인하며 분실한 기기를 취소합니다.',
+  'settings.sync.devices.emptyTitle': '아직 신뢰하는 기기가 없습니다',
+  'settings.sync.devices.empty': '동기화를 활성화하거나 다른 기기에 참여하면 여기에 기기 목록이 표시됩니다.',
+  'settings.sync.devices.thisDevice': '이 기기',
+  'settings.sync.devices.revoked': '해지됨',
+  'settings.sync.devices.revokedAt': '{time}에 해지됨',
+  'settings.sync.devices.joinedAt': '{time}에 참여함',
+  'settings.sync.devices.revoke': '기기 해지',
+  'settings.sync.devices.revokeAria': '기기 {name} 해지',
+  'settings.sync.revoke.title': '기기를 해지할까요?',
+  'settings.sync.revoke.description':
+    '해지 후에는 해당 기기가 더 이상 동기화할 수 없으며, 이후 변경 사항이 보이지 않도록 동기화 키(epoch)가 교체됩니다.',
+  'settings.sync.revoke.warning':
+    '“{name}” 기기를 해지하려 합니다. 이 작업은 되돌릴 수 없으며, 다시 참여하려면 새 페어링 코드가 필요합니다.',
+  'settings.sync.revoke.confirm': '기기 해지',
+  'settings.sync.revoke.revoking': '해지 중…',
+  'settings.sync.revoke.failed': '기기를 해지할 수 없습니다. 나중에 다시 시도하세요.',
+  'settings.sync.revoke.success': '기기가 해지되고 동기화 키가 교체되었습니다.',
+  'settings.sync.conflicts.title': '처리할 동기화 충돌',
+  'settings.sync.conflicts.description':
+    '여러 기기가 같은 레코드를 수정하면 Qterm이 충돌 사본을 보관해 선택을 기다립니다. 처리하기 전까지 현재 레코드는 덮어쓰거나 자동으로 병합되지 않습니다.',
+  'settings.sync.conflicts.empty': '처리할 충돌 사본이 없습니다. 다른 기기에서 이미 해결했거나 병합했을 수 있습니다.',
+  'settings.sync.conflicts.untitled': '제목 없는 레코드',
+  'settings.sync.conflicts.fromDevice': '출처: {device}',
+  'settings.sync.conflicts.keep': '사본 유지',
+  'settings.sync.conflicts.discard': '사본 버리기',
+  'settings.sync.conflicts.keepAria': '{label}의 충돌 사본 유지',
+  'settings.sync.conflicts.discardAria': '{label}의 충돌 사본 버리기',
+  'settings.sync.conflicts.kept': '사본을 유지하고 푸시했습니다.',
+  'settings.sync.conflicts.discarded': '사본을 버렸습니다.',
+  'settings.sync.conflicts.failed': '이 충돌을 처리할 수 없습니다. 새로 고친 뒤 다시 시도하세요.',
+  'settings.sync.conflicts.keepSyncFailed': '사본은 유지했지만 푸시하지 못했습니다. 나중에 동기화를 다시 시도하세요.',
+  'settings.sync.error.alreadyConfigured': '이 기기에 이미 동기화가 설정되어 있어 다시 참여할 수 없습니다.',
+  'settings.sync.error.applyFailed': '일부 동기화 변경 사항을 로컬 데이터에 적용할 수 없습니다. 다시 시도하세요.',
+  'settings.sync.error.busy': '다른 동기화 작업이 진행 중입니다. 완료된 후 다시 시도하세요.',
+  'settings.sync.error.conflictNotFound':
+    '해당 충돌 사본이 더 이상 존재하지 않습니다. 목록을 새로 고친 뒤 다시 시도하세요.',
+  'settings.sync.error.deviceNotFound':
+    '기기를 찾을 수 없습니다. 제거되었거나 해지되었을 수 있으니 새로 고친 뒤 다시 시도하세요.',
+  'settings.sync.error.deviceRevoked':
+    '이 기기가 해지되어 더 이상 동기화할 수 없습니다. 먼저 동기화를 재설정한 뒤 신뢰할 수 있는 기기에서 생성한 새 페어링 코드로 다시 참여하세요.',
+  'settings.sync.error.failed': '동기화 작업에 실패했습니다. 나중에 다시 시도하세요.',
+  'settings.sync.error.integrity': '동기화 데이터의 무결성 검사에 실패했습니다. 데이터가 손상되었을 수 있습니다.',
+  'settings.sync.error.invalidInput': '동기화 설정 또는 페어링 정보가 올바르지 않습니다. 확인한 뒤 다시 시도하세요.',
+  'settings.sync.error.invalidInvite':
+    '페어링 코드 형식이 올바르지 않습니다. 전체를 붙여넣었는지 확인한 뒤 다시 시도하세요.',
+  'settings.sync.error.inviteExpired': '페어링 코드가 만료되었습니다. 다른 기기에서 새로 생성한 뒤 다시 시도하세요.',
+  'settings.sync.error.inviteUnavailable':
+    '페어링 코드가 더 이상 유효하지 않거나 존재하지 않습니다. 다른 기기에서 새로 생성한 뒤 다시 시도하세요.',
+  'settings.sync.error.notConfigured': '동기화 기능이 아직 준비되지 않았습니다. 나중에 다시 시도하세요.',
+  'settings.sync.error.notEnabled':
+    '동기화가 활성화되지 않았거나 이미 설정되어 있습니다. 먼저 동기화를 활성화하고 저장하세요.',
+  'settings.sync.error.policyLocked': '자격 증명 포함 정책은 동기화를 처음 활성화한 뒤 고정되어 변경할 수 없습니다.',
+  'settings.sync.error.rollbackDetected':
+    '원격 동기화 데이터가 이 기기 기록보다 오래되었거나 비워졌습니다. 롤백되거나 교체되었을 수 있어 작업을 거부했습니다. 실수로 삭제했다면 먼저 클라우드 휴지통에서 동기화 데이터를 복원한 뒤 다시 시도하세요. 복원할 수 없고 이전 기기가 모두 중지된 상태라면 ‘이 기기의 동기화 재설정’으로 그룹을 다시 만들거나 재설정 후 새 페어링 코드로 참여하세요.',
+  'settings.sync.error.targetAuth':
+    '동기화 대상이 자격 증명을 거부했습니다. 백업 대상의 사용자 이름과 비밀번호 또는 액세스 키를 확인하세요.',
+  'settings.sync.error.targetChanged':
+    '동기화를 연결한 뒤 백업 대상이 변경되어 이 그룹에서 계속 동기화할 수 없습니다. 원래 백업 대상을 복원하세요. 새 대상을 사용하려면 먼저 동기화를 재설정한 뒤 다시 저장하고 참여하세요.',
+  'settings.sync.error.targetMismatch':
+    '백업 대상이 동기화에 연결된 대상과 일치하지 않습니다. 원래 백업 대상을 복원하거나 ‘이 기기의 동기화 재설정’으로 이전 연결을 지운 뒤 다시 저장하고 참여하세요.',
+  'settings.sync.error.targetNotConfigured':
+    '백업 대상이 설정되지 않았습니다. 먼저 설정 → 백업 및 동기화에서 백업 대상을 저장한 뒤 동기화를 사용하세요.',
+  'settings.sync.error.targetRejected':
+    '백업 대상이 동기화 요청을 거부했습니다. 저장소 설정, 권한과 여유 공간을 확인하세요.',
+  'settings.sync.error.targetTransport': '동기화 대상에 연결할 수 없습니다. 백업 경로 또는 네트워크 연결을 확인하세요.',
+  'settings.sync.error.cancelled': '작업이 취소되었습니다.',
+  'settings.sync.error.timeout': '작업 시간이 초과되었습니다. 다시 시도하세요.',
+  'settings.sync.error.unknown': '동기화 중 알 수 없는 오류가 발생했습니다. 다시 시도하세요.',
+  'settings.sync.scope.title': '동기화 범위',
+  'settings.sync.scope.description':
+    '호스트, 그룹, 스니펫, 프록시, 자격 증명 프롬프트 규칙 같은 논리 자산과 테마, 언어, 터미널 모양 같은 휴대용 기본 설정, AI 컨텍스트 설정, AI 명령 규칙, 알려진 호스트 지문을 동기화합니다.',
+  'settings.sync.scope.credentials':
+    '자격 증명(비밀번호, 개인 키, 프록시 자격 증명 등)은 ‘자격 증명 포함’을 켰을 때만 종단간 암호화되어 신뢰하는 기기로 동기화되며, 끄면 이 기기를 떠나지 않습니다.',
+  'settings.sync.scope.excluded':
+    '액세스 토큰, MCP 환경 변수, 로컬 경로, 창 위치, 녹화 내용, 로그 등 비밀 정보나 기기 로컬 값은 항상 동기화되지 않습니다.',
+  'settings.sync.conflicts.collections.host': '호스트',
+  'settings.sync.conflicts.collections.group': '호스트 그룹',
+  'settings.sync.conflicts.collections.snippet': '스니펫',
+  'settings.sync.conflicts.collections.snippetGroup': '스니펫 그룹',
+  'settings.sync.conflicts.collections.credential': '자격 증명',
+  'settings.sync.conflicts.collections.proxy': '프록시',
+  'settings.sync.conflicts.collections.promptRule': '자격 증명 프롬프트 규칙',
+  'settings.sync.conflicts.collections.preference': '휴대용 기본 설정',
+  'settings.sync.conflicts.collections.aiContext': 'AI 컨텍스트 설정',
+  'settings.sync.conflicts.collections.aiRules': 'AI 명령 규칙',
+  'settings.sync.conflicts.collections.knownHost': '알려진 호스트 지문',
+  'settings.sync.conflicts.collections.unknown': '기타 동기화 데이터',
+  'settings.ai.memory.title': 'AI 장기 기억',
+  'settings.ai.memory.description':
+    '대화 전반에서 재사용할 선호, 프로젝트 제약, 호스트 메모를 저장합니다. 참고 정보로만 주입되며 시스템 지침이나 현재 요청을 덮어쓰지 않습니다.',
+  'settings.ai.memory.hint':
+    '최대 100개, 각 500자. 전역 기억은 모든 대화에 적용되고 호스트 기억은 해당 호스트에만 적용됩니다.',
+  'settings.ai.memory.add': '새 기억',
+  'settings.ai.memory.refresh': '기억 새로고침',
+  'settings.ai.memory.loading': '장기 기억을 불러오는 중…',
+  'settings.ai.memory.emptyTitle': '아직 장기 기억이 없습니다',
+  'settings.ai.memory.emptyHint': '"새 기억"을 눌러 전역 선호나 특정 호스트 메모를 저장하세요.',
+  'settings.ai.memory.scope': '적용 범위',
+  'settings.ai.memory.scopeGlobal': '전역 (모든 대화)',
+  'settings.ai.memory.scopeHostUnknown': '알 수 없는 호스트',
+  'settings.ai.memory.edit': '기억 편집',
+  'settings.ai.memory.delete': '기억 삭제',
+  'settings.ai.memory.editTitle': '장기 기억 편집',
+  'settings.ai.memory.createTitle': '새 장기 기억',
+  'settings.ai.memory.textLabel': '기억 내용',
+  'settings.ai.memory.textPlaceholder': '예: 운영 호스트는 조회만 허용하며 변경 전에 확인합니다.',
+  'settings.ai.memory.textCount': '{count}/500자',
+  'settings.ai.memory.invalid': '1–500자를 입력하세요 (공백만 입력할 수 없습니다).',
+  'settings.ai.memory.formHint':
+    '저장된 기억은 이후 Agent 및 질의 요청에 참고 정보로 주입되며, 시스템 지침, 안전 규칙, 현재 요청을 덮어쓰지 않습니다.',
+  'settings.ai.memory.cancel': '취소',
+  'settings.ai.memory.save': '저장',
+  'settings.ai.memory.saving': '저장 중…',
+  'settings.ai.memory.saved': '기억이 저장되었습니다',
+  'settings.ai.memory.saveFailed': '기억을 저장하지 못했습니다',
+  'settings.ai.memory.deleteTitle': '이 기억을 삭제할까요?',
+  'settings.ai.memory.deleteConfirm': '삭제하면 이후 Agent 및 질의 요청에서 사용되지 않습니다: {text}',
+  'settings.ai.memory.deleting': '삭제 중…',
+  'settings.ai.memory.deleted': '기억이 삭제되었습니다',
+  'settings.ai.memory.deleteFailed': '기억을 삭제하지 못했습니다',
+  'settings.ai.memory.loadFailed': '기억을 불러오지 못했습니다',
+  'settings.backup.config.targetOneDrive': 'OneDrive',
+  'settings.backup.config.targetOneDriveDescription': 'OneDrive 앱 폴더에 종단 간 암호화 백업',
+  'settings.backup.config.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.config.targetGitHubGistDescription':
+    '비공개 Gist에 소용량 암호화 백업 저장(슬롯이 적어 WebDAV 또는 S3 권장)',
+  'settings.backup.config.targetGiteeSnippet': 'Gitee 스니펫',
+  'settings.backup.config.targetGiteeSnippetDescription':
+    '비공개 스니펫에 단일 암호화 백업 저장(파일 슬롯 10개, WebDAV 또는 S3 권장)',
+  'settings.backup.config.gistGiteeRecommendation':
+    '권장: 정기 자동 백업, 여러 버전 보존, 많은 데이터 동기화가 필요하면 WebDAV 또는 S3 호환 스토리지를 사용하세요. Gist/Gitee는 소용량·저빈도 백업에만 적합합니다.',
+  'settings.backup.status.targetOneDrive': 'OneDrive',
+  'settings.backup.status.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.status.targetGiteeSnippet': 'Gitee 스니펫',
+  'settings.backup.config.deviceName': '기본 기기 이름',
+  'settings.backup.config.deviceNamePlaceholder': '예: 내 노트북',
+  'settings.backup.config.deviceNameHint':
+    '새 백업과 동기화를 처음 활성화한 기기를 표시하는 데 사용합니다. 페어링된 기기는 기존 이름을 유지합니다.',
+  'settings.backup.validation.deviceNameTooLong': '기기 이름은 최대 64바이트여야 합니다.',
+  'settings.backup.validation.deviceNameInvalid': '기기 이름에 잘못된 문자가 있습니다(제어 문자는 사용할 수 없음).',
+  'settings.backup.config.oneDriveClientId': 'OneDrive 클라이언트 ID',
+  'settings.backup.config.oneDriveClientIdPlaceholder': 'Entra 앱(공용 클라이언트) ID 입력',
+  'settings.backup.config.oneDriveClientIdHint':
+    'Microsoft Entra ID에 등록된 공용 클라이언트 앱 ID입니다. 장치 코드 흐름과 OneDrive 파일 액세스를 허용해야 합니다.',
+  'settings.backup.config.oneDriveNamespace': '원격 네임스페이스',
+  'settings.backup.config.oneDriveNamespacePlaceholder': 'default',
+  'settings.backup.config.oneDriveNamespaceHint':
+    '같은 Client ID 아래에서 백업을 구분합니다. 1–64자의 영문자, 숫자, 점, 밑줄, 하이픈을 사용하며 첫 글자는 영문자 또는 숫자여야 합니다. 기본값은 default입니다.',
+  'settings.backup.config.oneDriveAuth': 'OneDrive 권한 부여',
+  'settings.backup.config.oneDriveAuthHint':
+    '처음 사용하거나 Client ID를 바꾸면 장치 코드 권한 부여가 필요합니다. Client ID가 같으면 저장된 권한을 재사용합니다(네임스페이스는 변경 가능).',
+  'settings.backup.config.oneDriveAuthConnected': '권한 부여됨',
+  'settings.backup.config.oneDriveConnect': 'OneDrive 연결',
+  'settings.backup.config.oneDriveReconnect': '다시 권한 부여',
+  'settings.backup.validation.oneDriveClientIdRequired': 'OneDrive Client ID를 입력하세요.',
+  'settings.backup.validation.oneDriveClientIdInvalid':
+    'OneDrive Client ID는 1–128자의 영문자, 숫자, 점, 밑줄, 하이픈이어야 합니다.',
+  'settings.backup.validation.oneDriveNamespaceInvalid':
+    '원격 네임스페이스는 1–64자의 영문자, 숫자, 점, 밑줄, 하이픈이어야 하며 영문자나 숫자로 시작해야 합니다.',
+  'settings.backup.validation.oneDriveAuthRequired':
+    '저장하기 전에 OneDrive 권한을 부여하거나 저장된 권한을 재사용하세요.',
+  'settings.backup.validation.oneDriveAuthExpired':
+    'OneDrive 권한이 만료되었거나 더 이상 유효하지 않습니다. OneDrive를 다시 연결하세요.',
+  'settings.backup.oneDriveAuth.title': 'OneDrive 연결',
+  'settings.backup.oneDriveAuth.description':
+    '브라우저에서 인증 페이지를 열고 아래 장치 코드를 입력한 뒤 Microsoft 계정으로 로그인하세요.',
+  'settings.backup.oneDriveAuth.starting': '장치 코드 권한 부여를 시작하는 중…',
+  'settings.backup.oneDriveAuth.userCode': '장치 코드',
+  'settings.backup.oneDriveAuth.verificationUri': '인증 페이지',
+  'settings.backup.oneDriveAuth.openLink': '인증 페이지 열기',
+  'settings.backup.oneDriveAuth.copyCode': '코드 복사',
+  'settings.backup.oneDriveAuth.copyLink': '링크 복사',
+  'settings.backup.oneDriveAuth.copied': '복사됨',
+  'settings.backup.oneDriveAuth.copyFailed': '복사하지 못했습니다. 직접 선택해 복사하세요.',
+  'settings.backup.oneDriveAuth.waiting': '브라우저에서 권한 부여를 완료할 때까지 기다리는 중…',
+  'settings.backup.oneDriveAuth.slowDown': '인증 서비스에서 폴링 속도를 늦추라고 요청했습니다. 계속 기다리는 중…',
+  'settings.backup.oneDriveAuth.expires': '권한 부여는 {time}에 만료됩니다(남은 시간 {remaining})',
+  'settings.backup.oneDriveAuth.declined': '권한 부여가 거부되었습니다. 닫고 다시 시도하세요.',
+  'settings.backup.oneDriveAuth.expired': '장치 코드가 만료되었습니다. 닫고 다시 시도하세요.',
+  'settings.backup.oneDriveAuth.completedToast': 'OneDrive 권한이 부여되었습니다. 구성을 저장하세요.',
+  'settings.backup.oneDriveAuth.startFailed':
+    'OneDrive 권한 부여를 시작할 수 없습니다. Client ID와 네트워크를 확인한 뒤 다시 시도하세요.',
+  'settings.backup.oneDriveAuth.pollFailed': 'OneDrive 권한 상태를 확인하지 못했습니다. 나중에 다시 시도하세요.',
+  'settings.backup.oneDriveAuth.cancel': '취소',
+  'settings.backup.oneDriveAuth.close': '닫기',
+  'settings.backup.config.gitHubGistId': 'Gist ID',
+  'settings.backup.config.gitHubGistIdPlaceholder': '비공개 Gist ID 입력',
+  'settings.backup.config.gitHubGistIdHint':
+    '먼저 GitHub에서 비공개(secret) Gist를 만든 뒤 ID를 입력하세요. 이 버전은 Gist를 자동으로 만들지 않습니다.',
+  'settings.backup.config.gitHubToken': 'GitHub 토큰',
+  'settings.backup.config.gitHubTokenPlaceholder': 'Personal Access Token 입력(gist 권한 필요)',
+  'settings.backup.config.gitHubTokenKeptPlaceholder': '저장됨 — 비워 두면 현재 토큰 재사용',
+  'settings.backup.config.gitHubTokenHint':
+    '토큰은 로컬 백엔드로만 전송되어 암호화 저장되며 다시 표시되거나 브라우저에 저장되지 않습니다. gist 권한만 있는 토큰을 사용하세요.',
+  'settings.backup.config.gitHubGistLimitHint':
+    'GitHub Gist는 객체당 약 4MiB, 최대 300개 파일 슬롯, 최대 100개 스냅샷을 지원합니다. 구성 동기화는 지원하지만 세션 기록과 녹화 동기화는 지원하지 않습니다. 슬롯이 부족하면 보존 정책을 초과한 오래된 스냅샷을 먼저 안전하게 회수합니다. 그래도 공간이 부족하거나 여러 버전/기기를 사용할 때는 WebDAV 또는 S3 호환 스토리지로 전환하세요.',
+  'settings.backup.validation.gitHubGistIdRequired': 'Gist ID를 입력하세요.',
+  'settings.backup.validation.gitHubGistIdInvalid': 'Gist ID는 1–128자의 영문자, 숫자, 밑줄, 하이픈이어야 합니다.',
+  'settings.backup.validation.gitHubTokenRequired': 'GitHub Personal Access Token을 입력하세요.',
+  'settings.backup.validation.gitHubTokenInvalid':
+    'GitHub 토큰은 1–4096바이트여야 하며 제어 문자를 포함할 수 없습니다.',
+  'settings.backup.config.giteeSnippetId': '스니펫 ID',
+  'settings.backup.config.giteeSnippetIdPlaceholder': '비공개 Gitee 스니펫 ID 입력',
+  'settings.backup.config.giteeSnippetIdHint':
+    '먼저 Gitee에서 비공개 스니펫을 만든 뒤 ID를 입력하세요. 이 버전은 스니펫을 자동으로 만들지 않습니다.',
+  'settings.backup.config.giteeToken': 'Gitee 액세스 토큰',
+  'settings.backup.config.giteeTokenPlaceholder': '개인 토큰 입력(gists 권한 필요)',
+  'settings.backup.config.giteeTokenKeptPlaceholder': '저장됨 — 비워 두면 현재 토큰 재사용',
+  'settings.backup.config.giteeTokenHint':
+    '토큰은 로컬 백엔드로만 전송되어 암호화 저장되며 다시 표시되거나 브라우저에 저장되지 않습니다. gists 권한만 있는 개인 토큰을 사용하세요.',
+  'settings.backup.config.giteeSnippetLimitHint':
+    'Gitee 스니펫은 최대 10개 파일(키링, 스냅샷 및 기타 파일 포함)을 담을 수 있으며 ‘최신 한 개만 보관’만 지원합니다. 슬롯이 부족하면 오래된 스냅샷을 먼저 안전하게 회수합니다. 그래도 부족하거나 백업이 크면 WebDAV 또는 S3 호환 스토리지를 사용하세요.',
+  'settings.backup.config.giteeModeNote':
+    'Gitee 스니펫은 최대 10개 파일을 담을 수 있으며 ‘최신 한 개만 보관’ 백업 모드만 지원합니다.',
+  'settings.backup.validation.giteeSnippetIdRequired': 'Gitee 스니펫 ID를 입력하세요.',
+  'settings.backup.validation.giteeSnippetIdInvalid':
+    'Gitee 스니펫 ID는 1–128자의 영문자, 숫자, 밑줄, 하이픈이어야 합니다.',
+  'settings.backup.validation.giteeTokenRequired': 'Gitee 액세스 토큰을 입력하세요.',
+  'settings.backup.validation.giteeTokenInvalid': 'Gitee 토큰은 1–4096바이트여야 하며 제어 문자를 포함할 수 없습니다.',
+  'settings.backup.validation.giteeLatestOnly': 'Gitee 스니펫은 ‘최신 한 개만 보관’ 백업 모드만 지원합니다.',
+  'settings.backup.validation.retentionMax': '최대 {max}개의 스냅샷만 보관할 수 있습니다.',
+  'settings.backup.config.targetDropbox': 'Dropbox',
+  'settings.backup.config.targetDropboxDescription':
+    '수동 OAuth 자격 증명으로 Dropbox에 백업 및 동기화합니다. 직접 만든 Dropbox 앱의 자격 증명을 입력하세요. 토큰은 로컬 백엔드에 저장됩니다.',
+  'settings.backup.config.dropboxCredentialHint':
+    '직접 만든 Dropbox 앱의 자격 증명을 입력하세요. App Folder 권한이 있는 Scoped App을 권장합니다. 토큰은 로컬 백엔드에 암호화되어 저장되며 다시 표시되지 않습니다.',
+  'settings.backup.config.dropboxClientId': 'Dropbox App Key(클라이언트 ID)',
+  'settings.backup.config.dropboxClientIdPlaceholder': 'Dropbox App Key 입력',
+  'settings.backup.config.dropboxClientSecret': 'Dropbox App Secret(클라이언트 시크릿)',
+  'settings.backup.config.dropboxClientSecretPlaceholder': 'Dropbox App Secret 입력',
+  'settings.backup.config.dropboxClientSecretKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.dropboxRefreshToken': 'Dropbox 리프레시 토큰',
+  'settings.backup.config.dropboxRefreshTokenPlaceholder': 'Dropbox Refresh Token 입력',
+  'settings.backup.config.dropboxRefreshTokenKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.dropboxAccessToken': 'Dropbox 액세스 토큰(선택)',
+  'settings.backup.config.dropboxAccessTokenPlaceholder': '선택 사항인 일회성 액세스 토큰',
+  'settings.backup.config.dropboxRoot': 'Dropbox 루트 폴더(선택)',
+  'settings.backup.config.dropboxRootPlaceholder': '기본값: qterm-backup/v1',
+  'settings.backup.config.s3VirtualHost': '가상 호스트 스타일 주소 지정',
+  'settings.backup.config.s3VirtualHostHint':
+    'virtual-hosted-style 액세스를 요구하는 S3 호환 서비스에는 버킷을 호스트 이름에 포함한 요청을 사용합니다. 엔드포인트는 IP 주소가 아닌 DNS 도메인이어야 합니다. 기본값은 계속 path-style입니다.',
+  'settings.backup.config.targetPan123': '123 클라우드',
+  'settings.backup.config.targetPan123Description':
+    '123 클라우드 오픈 플랫폼 앱 자격 증명(Client ID 및 Client Secret)으로 백업 및 동기화합니다.',
+  'settings.backup.config.pan123CredentialHint':
+    '123 클라우드 오픈 플랫폼 앱 자격 증명을 사용합니다. 액세스 토큰은 자동으로 갱신되어 암호화된 상태로 로컬에 저장되며, 자격 증명과 토큰은 백업이나 동기화 데이터에 포함되지 않습니다.',
+  'settings.backup.config.pan123ClientId': '123 클라우드 Client ID',
+  'settings.backup.config.pan123ClientIdPlaceholder': '오픈 플랫폼 앱 Client ID 입력',
+  'settings.backup.config.pan123ClientSecret': '123 클라우드 Client Secret',
+  'settings.backup.config.pan123ClientSecretPlaceholder': '오픈 플랫폼 앱 Client Secret 입력',
+  'settings.backup.config.pan123ClientSecretKeptPlaceholder': '저장됨 - 비워 두면 재사용',
+  'settings.backup.config.pan123Root': '123 클라우드 루트 폴더(선택)',
+  'settings.backup.config.pan123RootPlaceholder': '기본값: qterm-backup/v1',
+  'settings.backup.config.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.config.targetYandexDiskDescription':
+    '수동 OAuth Client ID, Client Secret, Refresh Token으로 Yandex Disk에 백업 및 동기화합니다.',
+  'settings.backup.config.yandexDiskCredentialHint':
+    '디스크 읽기/쓰기 권한이 있는 Yandex OAuth 앱이 필요합니다. 토큰은 로컬에 암호화되어 저장되며 백업이나 동기화 데이터에 포함되지 않습니다.',
+  'settings.backup.config.yandexDiskClientId': 'Yandex Disk 클라이언트 ID',
+  'settings.backup.config.yandexDiskClientIdPlaceholder': 'Yandex OAuth Client ID 입력',
+  'settings.backup.config.yandexDiskClientSecret': 'Yandex Disk 클라이언트 시크릿',
+  'settings.backup.config.yandexDiskClientSecretPlaceholder': 'Yandex OAuth Client Secret 입력',
+  'settings.backup.config.yandexDiskClientSecretKeptPlaceholder': '저장됨 - 비워 두면 재사용',
+  'settings.backup.config.yandexDiskRefreshToken': 'Yandex Disk 리프레시 토큰',
+  'settings.backup.config.yandexDiskRefreshTokenPlaceholder': 'OAuth Refresh Token 입력',
+  'settings.backup.config.yandexDiskRefreshTokenKeptPlaceholder': '저장됨 - 비워 두면 재사용',
+  'settings.backup.config.yandexDiskAccessToken': 'Yandex Disk Access Token(선택)',
+  'settings.backup.config.yandexDiskAccessTokenPlaceholder': '선택적 일회성 Access Token',
+  'settings.backup.config.yandexDiskAccessTokenKeptPlaceholder': '저장됨 - 비워 두면 재사용',
+  'settings.backup.config.yandexDiskAppFolder': '앱 폴더만 사용(app:/)',
+  'settings.backup.config.yandexDiskAppFolderHint':
+    'OAuth 앱에 앱 폴더 권한(cloud_api:disk.app_folder)만 부여한 경우 켭니다. 객체는 disk:/ 대신 app:/에 저장됩니다. 전체 디스크 권한이면 끄세요.',
+  'settings.backup.config.yandexDiskRoot': 'Yandex Disk 루트 폴더(선택)',
+  'settings.backup.config.yandexDiskRootPlaceholder': '기본값: qterm-backup/v1',
+  'settings.backup.config.targetGitRepo': 'Git 저장소',
+  'settings.backup.config.targetGitRepoDescription':
+    '암호화된 스냅샷을 HTTPS Git 저장소(GitHub, Gitee, Gitea, GitLab 또는 자체 호스팅)에 백업합니다. 백업마다 한 번 커밋하며 동기화, 기록/녹화 동기화, 루트 키 순환은 지원하지 않습니다.',
+  'settings.backup.config.gitRepoUrl': 'Git 저장소 URL',
+  'settings.backup.config.gitRepoUrlPlaceholder': '예: https://github.com/you/qterm-backup.git',
+  'settings.backup.config.gitRepoBranch': '대상 브랜치',
+  'settings.backup.config.gitRepoBranchPlaceholder': '기본값: main',
+  'settings.backup.config.gitRepoUsername': 'Git 사용자 이름',
+  'settings.backup.config.gitRepoUsernamePlaceholder': '기본값: x-access-token(제공자가 다른 이름을 요구할 때만 변경)',
+  'settings.backup.config.gitRepoToken': '개인 액세스 토큰',
+  'settings.backup.config.gitRepoTokenPlaceholder': '이 저장소의 contents 읽기/쓰기 권한이 있는 토큰을 입력하세요',
+  'settings.backup.config.gitRepoTokenKeptPlaceholder': '저장됨 - 비워 두면 재사용',
+  'settings.backup.config.gitRepoRoot': '저장소 루트 폴더(선택)',
+  'settings.backup.config.gitRepoRootPlaceholder': '기본값: qterm-backup/v1',
+  'settings.backup.config.targetGoogleDrive': 'Google Drive',
+  'settings.backup.config.targetGoogleDriveDescription':
+    '수동 OAuth 자격 증명으로 Google Drive에 백업 및 동기화합니다. 사용자의 Google OAuth 앱 자격 증명을 입력하세요. 토큰은 로컬 백엔드에만 보관됩니다.',
+  'settings.backup.config.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.config.targetAliyunDriveDescription':
+    '수동 OAuth 자격 증명으로 AliyunDrive에 백업 및 동기화합니다. 기본값은 리소스 드라이브이며 용도에 맞게 드라이브 유형을 선택할 수 있습니다.',
+  'settings.backup.config.googleDriveClientId': 'Google Drive Client ID',
+  'settings.backup.config.googleDriveClientIdPlaceholder': 'Google OAuth Client ID 입력',
+  'settings.backup.config.googleDriveClientIdHint':
+    'Google Cloud에서 만든 OAuth 앱의 Client ID입니다. Client ID는 설정에 저장되며 다시 표시될 수 있습니다.',
+  'settings.backup.config.googleDriveClientSecret': 'Google Drive Client Secret',
+  'settings.backup.config.googleDriveClientSecretPlaceholder': 'OAuth Client Secret 입력',
+  'settings.backup.config.googleDriveClientSecretKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.googleDriveClientSecretHint':
+    '로컬 백엔드로만 전송되고 암호화되어 저장되며 다시 표시되지 않습니다. 같은 Client ID라면 비워 두어 저장된 시크릿을 재사용할 수 있습니다. 최초 설정 또는 Client ID 변경 시 필수입니다.',
+  'settings.backup.config.googleDriveRefreshToken': 'Google Drive Refresh Token',
+  'settings.backup.config.googleDriveRefreshTokenPlaceholder': 'OAuth Refresh Token 입력',
+  'settings.backup.config.googleDriveRefreshTokenKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.googleDriveRefreshTokenHint':
+    '액세스 토큰을 자동으로 받는 데 사용됩니다. 암호화되어 저장되며 다시 표시되지 않습니다. 같은 Client ID라면 비워 두어 저장되거나 교체된 토큰을 재사용할 수 있습니다. 최초 설정 또는 Client ID 변경 시 필수입니다.',
+  'settings.backup.config.googleDriveAccessToken': 'Google Drive Access Token(선택)',
+  'settings.backup.config.googleDriveAccessTokenPlaceholder': '선택: 일회용 초기화 토큰',
+  'settings.backup.config.googleDriveAccessTokenKeptPlaceholder': '비워 두면 저장된 Refresh Token으로 갱신',
+  'settings.backup.config.googleDriveAccessTokenHint':
+    '최초 토큰 초기화에만 쓰는 일회용 토큰입니다. 비워 두면 백엔드가 저장된 Refresh Token으로 갱신합니다. 다시 표시되지 않으며 브라우저에 저장되지 않습니다.',
+  'settings.backup.config.googleDriveRoot': 'Google Drive 루트 폴더(선택)',
+  'settings.backup.config.googleDriveRootPlaceholder': '예: backups/qterm',
+  'settings.backup.config.googleDriveRootHint':
+    'Google Drive 루트 아래의 폴더입니다. 비워 두면 드라이브 루트를 사용하며 Qterm은 qterm-backup/v1 아래에 저장합니다. 각 세그먼트에는 영문자, 숫자, 마침표, 밑줄, 하이픈만 사용할 수 있습니다.',
+  'settings.backup.config.googleDriveCredentialKeptHint':
+    '이 Client ID에 저장된 자격 증명이 있습니다. Client Secret과 Refresh Token을 비워 두면 재사용할 수 있으며 저장된 토큰은 표시되지 않습니다.',
+  'settings.backup.config.aliyunDriveClientId': 'AliyunDrive 클라이언트 ID',
+  'settings.backup.config.aliyunDriveClientIdPlaceholder': 'AliyunDrive OAuth Client ID 입력',
+  'settings.backup.config.aliyunDriveClientIdHint':
+    'AliyunDrive 오픈 플랫폼에서 만든 OAuth 앱의 Client ID입니다. Client ID는 설정에 저장되며 다시 표시될 수 있습니다.',
+  'settings.backup.config.aliyunDriveClientSecret': 'AliyunDrive 클라이언트 시크릿',
+  'settings.backup.config.aliyunDriveClientSecretPlaceholder': 'OAuth Client Secret 입력',
+  'settings.backup.config.aliyunDriveClientSecretKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.aliyunDriveClientSecretHint':
+    '로컬 백엔드로만 전송되고 암호화되어 저장되며 다시 표시되지 않습니다. 같은 Client ID라면 비워 두어 저장된 시크릿을 재사용할 수 있습니다. 최초 설정 또는 Client ID 변경 시 필수입니다.',
+  'settings.backup.config.aliyunDriveRefreshToken': 'AliyunDrive 리프레시 토큰',
+  'settings.backup.config.aliyunDriveRefreshTokenPlaceholder': 'OAuth Refresh Token 입력',
+  'settings.backup.config.aliyunDriveRefreshTokenKeptPlaceholder': '저장됨 — 비워 두면 재사용',
+  'settings.backup.config.aliyunDriveRefreshTokenHint':
+    '액세스 토큰을 자동으로 받는 데 사용됩니다. 암호화되어 저장되며 다시 표시되지 않습니다. 같은 Client ID라면 비워 두어 저장되거나 교체된 토큰을 재사용할 수 있습니다. 최초 설정 또는 Client ID 변경 시 필수입니다.',
+  'settings.backup.config.aliyunDriveAccessToken': 'AliyunDrive Access Token(선택)',
+  'settings.backup.config.aliyunDriveAccessTokenPlaceholder': '선택: 일회용 초기화 토큰',
+  'settings.backup.config.aliyunDriveAccessTokenKeptPlaceholder': '비워 두면 저장된 Refresh Token으로 갱신',
+  'settings.backup.config.aliyunDriveAccessTokenHint':
+    '최초 토큰 초기화에만 쓰는 일회용 토큰입니다. 비워 두면 백엔드가 저장된 Refresh Token으로 갱신합니다. 다시 표시되지 않으며 브라우저에 저장되지 않습니다.',
+  'settings.backup.config.aliyunDriveRoot': 'AliyunDrive 루트 폴더(선택)',
+  'settings.backup.config.aliyunDriveRootPlaceholder': '예: backups/qterm',
+  'settings.backup.config.aliyunDriveRootHint':
+    'AliyunDrive 루트 아래의 폴더입니다. 비워 두면 드라이브 루트를 사용하며 Qterm은 qterm-backup/v1 아래에 저장합니다. 각 세그먼트에는 영문자, 숫자, 마침표, 밑줄, 하이픈만 사용할 수 있습니다.',
+  'settings.backup.config.aliyunDriveCredentialKeptHint':
+    '이 Client ID에 저장된 자격 증명이 있습니다. Client Secret과 Refresh Token을 비워 두면 재사용할 수 있으며 저장된 토큰은 표시되지 않습니다.',
+  'settings.backup.config.aliyunDriveType': '드라이브 유형',
+  'settings.backup.config.aliyunDriveTypeHint':
+    '백업을 저장할 AliyunDrive 유형입니다. 기본값은 리소스 드라이브이며 전용 백업 공간에는 백업 드라이브를 선택하세요.',
+  'settings.backup.config.aliyunDriveTypeDefault': '기본 드라이브',
+  'settings.backup.config.aliyunDriveTypeResource': '리소스 드라이브',
+  'settings.backup.config.aliyunDriveTypeBackup': '백업 드라이브',
+  'settings.backup.status.targetGoogleDrive': 'Google Drive',
+  'settings.backup.status.targetPan123': '123 클라우드',
+  'settings.backup.status.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.status.targetGitRepo': 'Git 저장소',
+  'settings.backup.status.targetDropbox': 'Dropbox',
+  'settings.backup.status.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.validation.cloudClientIdRequired': 'Client ID를 입력하세요.',
+  'settings.backup.validation.cloudClientIdInvalid':
+    'Client ID는 영문자, 숫자, 마침표, 밑줄, 하이픈으로 1–128자여야 합니다.',
+  'settings.backup.validation.cloudClientSecretRequired': 'Client Secret을 입력하세요.',
+  'settings.backup.validation.cloudClientSecretRequiredAfterChange':
+    'Client ID가 변경되어 저장된 Client Secret을 재사용할 수 없습니다. 다시 입력하세요.',
+  'settings.backup.validation.cloudClientSecretInvalid': 'Client Secret은 제어 문자 없이 1–4096바이트여야 합니다.',
+  'settings.backup.validation.cloudRefreshTokenRequired': 'Refresh Token을 입력하세요.',
+  'settings.backup.validation.cloudRefreshTokenRequiredAfterChange':
+    'Client ID가 변경되어 저장된 Refresh Token을 재사용할 수 없습니다. 다시 입력하세요.',
+  'settings.backup.validation.cloudRefreshTokenInvalid': 'Refresh Token은 제어 문자 없이 1–16384바이트여야 합니다.',
+  'settings.backup.validation.cloudAccessTokenInvalid': 'Access Token은 제어 문자 없이 1–4096바이트여야 합니다.',
+  'settings.backup.validation.cloudRootInvalid':
+    '루트 폴더는 최대 512바이트이고 세그먼트당 최대 128바이트여야 합니다. 각 세그먼트는 영문자, 숫자, 마침표, 밑줄, 하이픈만 사용할 수 있으며 . 또는 ..일 수 없습니다.',
+  'settings.backup.validation.aliyunDriveTypeInvalid': '올바른 AliyunDrive 유형(기본, 리소스, 백업)을 선택하세요.',
+  'settings.backup.validation.s3VirtualHostEndpointInvalid':
+    '가상 호스트 스타일에는 경로가 없는 DNS 도메인 엔드포인트가 필요합니다. IP 주소와 localhost는 지원하지 않습니다.',
+  'settings.backup.validation.gitRepoUrlRequired': 'HTTPS Git 저장소 URL을 입력하세요.',
+  'settings.backup.validation.gitRepoUrlInvalid':
+    '자격 증명, 쿼리, 프래그먼트 또는 끝 슬래시가 없는 유효한 HTTPS Git 저장소 URL을 입력하세요.',
+  'settings.backup.validation.gitRepoBranchInvalid':
+    '브랜치 이름이 잘못되었습니다. 1–128자 ASCII 경로 세그먼트를 사용하고 .., 점으로 시작, .lock 접미사는 허용되지 않습니다.',
+  'settings.backup.validation.gitRepoUsernameInvalid':
+    'Git 사용자 이름은 1–128자의 표시 가능한 ASCII 문자여야 하며 콜론을 포함할 수 없습니다.',
+  'settings.backup.validation.gitRepoTokenRequired': '개인 액세스 토큰을 입력하세요.',
+  'settings.backup.validation.gitRepoTokenRequiredAfterChange':
+    '저장소 ID가 변경되어 저장된 토큰을 재사용할 수 없습니다. 다시 입력하세요.',
+  'settings.backup.snapshots.sourceDevice': '원본 기기: {device}',
+  'settings.backup.snapshots.unknownDevice': '알 수 없는 기기(이전 스냅샷)',
+  'settings.sync.status.targetUnsupported':
+    '현재 백업 대상은 동기화를 지원하지 않습니다. 로컬 폴더는 이 기기의 백업 전용입니다. 저장 위치 탭에서 WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 클라우드, Yandex Disk, GitHub Gist 또는 Gitee Snippet으로 변경하세요.',
+  'settings.sync.status.targetUnsupportedBadge': '동기화 사용 불가',
+  'settings.sync.runDisabledTargetUnsupported': '현재 백업 대상은 동기화를 지원하지 않습니다',
+  'settings.sync.config.enabledUnsupported':
+    '현재 백업 대상은 동기화를 지원하지 않습니다. 먼저 동기화를 지원하는 백업 대상으로 변경하세요.',
+  'settings.sync.pairing.inviteDisabledUnsupported':
+    '현재 백업 대상은 동기화를 지원하지 않아 페어링 초대를 만들 수 없습니다.',
+  'settings.sync.error.targetUnsupported':
+    '현재 백업 대상은 동기화를 지원하지 않습니다. WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 클라우드, Yandex Disk, GitHub Gist 또는 Gitee Snippet으로 변경한 뒤 다시 시도하세요.',
+  'settings.backup.error.targetCapacity':
+    '백업 대상의 용량이 부족하거나 객체가 너무 큽니다(예: Gitee 스니펫 파일 슬롯 가득 참, GitHub Gist 객체가 약 4MiB 초과). 자동 백업에서 Gist/Gitee는 보존 정책을 초과한 오래된 스냅샷을 먼저 안전하게 회수합니다. 그래도 공간이 부족하면 불필요한 파일을 정리하거나 WebDAV 또는 S3 호환 스토리지로 전환한 뒤 다시 시도하세요.',
+  'settings.sync.scope.options.hosts.label': '호스트',
+  'settings.sync.scope.options.hosts.description':
+    '주소, 포트, 로그인 방식 등 호스트 연결 설정. 비밀번호와 개인 키는 별도의 ‘자격 증명 포함’으로 제어됩니다.',
+  'settings.sync.scope.options.groups.label': '호스트 그룹',
+  'settings.sync.scope.options.groups.description': '호스트 그룹의 이름, 계층 및 구성원 소속.',
+  'settings.sync.scope.options.snippets.label': '스니펫',
+  'settings.sync.scope.options.snippets.description': '스니펫과 스니펫 그룹의 이름, 내용 및 변수.',
+  'settings.sync.scope.options.proxies.label': '프록시',
+  'settings.sync.scope.options.proxies.description':
+    '프록시 서버 설정. 프록시 자격 증명은 별도의 ‘자격 증명 포함’으로 제어됩니다.',
+  'settings.sync.scope.options.promptRules.label': '자격 증명 프롬프트 규칙',
+  'settings.sync.scope.options.promptRules.description':
+    '로그인 프롬프트를 자동으로 인식해 자격 증명과 연결하는 규칙 설정.',
+  'settings.sync.scope.options.preferences.label': '휴대용 기본 설정',
+  'settings.sync.scope.options.preferences.description': '테마, 언어, 터미널 모양 등 휴대 가능한 설정.',
+  'settings.sync.scope.options.ai.label': 'AI 설정',
+  'settings.sync.scope.options.ai.description': 'AI 컨텍스트 설정 및 AI 명령 규칙.',
+  'settings.sync.scope.options.knownHosts.label': '알려진 호스트 지문',
+  'settings.sync.scope.options.knownHosts.description': '호스트 신원을 확인하는 관리 대상 SSH 호스트 지문.',
+  'settings.sync.scope.summaryAll': '전체 카테고리',
+  'settings.sync.scope.summarySelected': '{count}개 선택됨: {items}',
+  'settings.sync.scope.summaryCredentialsOnly': '자격 증명만(선택한 카테고리 없음)',
+  'settings.sync.scope.summaryEmpty': '선택한 동기화 카테고리 없음',
+  'settings.sync.scope.selectAll': '모두 선택',
+  'settings.sync.scope.reset': '현재 범위로 되돌리기',
+  'settings.sync.scope.unsaved': '동기화 범위가 변경되었습니다. 저장하면 적용됩니다.',
+  'settings.sync.scope.errorRequired':
+    '하나 이상의 동기화 카테고리를 선택하거나 ‘자격 증명 포함’을 켜서 자격 증명만 동기화하세요.',
+  'settings.sync.scope.onlyCredentialsHint': '선택한 카테고리가 없습니다. 자격 증명만 동기화됩니다.',
+  'settings.sync.scope.optionsAria': '동기화할 콘텐츠 카테고리 선택',
+  'settings.backup.config.autoDrill': '자동 백업 검증',
+  'settings.backup.config.advancedVerification': '고급 검증 설정',
+  'settings.backup.config.autoDrillDescription':
+    '최신 백업을 주기적으로 내려받아 복호화하고 검증합니다. 로컬 데이터는 변경되지 않습니다.',
+  'settings.backup.config.drillIntervalDays': '검증 간격',
+  'settings.backup.config.drillIntervalDaysDescription':
+    '켜면 {days}일마다 최신 스냅샷을 자동으로 복호화하여 검증하며, 로컬 데이터를 덮어쓰거나 원격 스냅샷을 수정하지 않습니다.',
+  'settings.backup.config.drillIntervalUnit': '일',
+  'settings.backup.validation.drillIntervalDays': '검증 간격은 1~30 사이의 정수로 입력하세요.',
+  'settings.backup.status.nextDrill': '다음 자동 검증: {time}',
+  'settings.backup.status.drillFailures':
+    '자동 검증이 연속 {count}회 실패했습니다. 저장 위치에 접근할 수 있는지 확인한 뒤 수동으로 검증하세요.',
+  'settings.backup.error.invalidPassword': '백업 비밀번호가 올바르지 않습니다. 다시 입력하세요.',
+  'settings.backup.error.weakPassword':
+    '백업 비밀번호가 너무 약합니다. 12~128자, 서로 다른 문자 5개 이상이어야 하며 제어 문자나 앞뒤 공백을 포함할 수 없습니다.',
+  'settings.backup.error.passwordRequired': '이 백업은 비밀번호로 보호되어 있습니다. 먼저 백업 비밀번호를 입력하세요.',
+  'settings.backup.error.passwordNotConfigured':
+    '이 백업에는 설정된 비밀번호가 없으므로 비밀번호로 잠금 해제할 필요가 없습니다.',
+  'settings.backup.error.keyRotationPending':
+    '백업 키 교체가 아직 끝나지 않았거나 상태를 일시적으로 확인할 수 없습니다. 잠시 후 다시 시도하세요.',
+  'settings.backup.error.rotationUnsupported':
+    '현재 백업 대상은 루트 키 교체를 지원하지 않습니다. 로컬 폴더, WebDAV, S3 호환 스토리지, OneDrive, Google Drive AliyunDrive, 123 클라우드 또는 Yandex Disk로 전환하세요.',
+  'settings.backup.security.title': '복구 및 키',
+  'settings.backup.security.advanced': '고급 키 관리',
+  'settings.backup.security.description':
+    '복구 키는 새 기기에서 백업을 잠금 해제하는 키입니다. 백업 비밀번호는 선택적인 다른 잠금 해제 방법입니다. 루트 키는 보관된 스냅샷을 암호화하며 보통 직접 다룰 필요가 없습니다.',
+  'settings.backup.security.passwordLabel': '백업 비밀번호',
+  'settings.backup.security.passwordHint':
+    '선택 사항. 긴 복구 키 대신 새 기기에서 백업을 잠금 해제할 비밀번호를 설정할 수 있습니다. 복구 키도 계속 사용할 수 있습니다.',
+  'settings.backup.security.setPassword': '비밀번호 설정',
+  'settings.backup.security.changePassword': '비밀번호 변경',
+  'settings.backup.security.removePassword': '비밀번호 제거',
+  'settings.backup.security.lockedHint':
+    '비밀번호와 백업 키를 관리하려면 먼저 백업 설정을 저장하고 기존 백업을 인계받아야 합니다.',
+  'settings.backup.security.pendingLockedHint':
+    '키 교체가 아직 진행 중입니다. 비밀번호나 복구 키를 변경하기 전에 먼저 마무리하세요.',
+  'settings.backup.security.recoveryKeyLabel': '복구 키',
+  'settings.backup.security.recoveryKeyHint':
+    '백업을 켜면 자동으로 생성되는 고엔트로피 키입니다. 새 기기나 재설치 후 백업을 잠금 해제할 때 사용하므로 백업 위치와 다른 안전한 곳에 보관하세요.',
+  'settings.backup.security.regenerateRecoveryKey': '복구 키 다시 생성',
+  'settings.backup.security.rootKeyLabel': '루트 키',
+  'settings.backup.security.rootKeyHint':
+    '이 기기에서 생성되어 보관된 스냅샷을 암호화하는 키입니다. 교체하면 새 루트 키와 복구 키가 생성되고 보관 중인 스냅샷(로컬 롤백 스냅샷 포함)이 다시 암호화됩니다. 다른 기기에서는 백업을 다시 잠금 해제해야 합니다. 클라우드 기록 버전은 유지됩니다.',
+  'settings.backup.security.rotateRootKey': '루트 키 교체',
+  'settings.backup.security.rotateUnsupportedHint':
+    '현재 백업 대상은 루트 키 교체를 지원하지 않습니다. 로컬 폴더, WebDAV, S3 호환 스토리지, OneDrive, Google Drive AliyunDrive, 123 클라우드 또는 Yandex Disk를 사용하세요.',
+  'settings.backup.status.passwordSet': '비밀번호 설정됨',
+  'settings.backup.status.passwordNotSet': '비밀번호 없음',
+  'settings.backup.status.keyRotationPending':
+    '이전 백업 키 교체가 아직 끝나지 않았습니다. 다른 작업을 하기 전에 "계속 처리"를 눌러 완료하세요.',
+  'settings.backup.status.keyRotationCleanupPending':
+    '새 루트 키가 적용되었지만 이전 스냅샷 정리가 끝나지 않았습니다. "계속 처리"를 눌러 마무리하세요.',
+  'settings.backup.status.resumeKeyOperation': '계속 처리',
+  'settings.backup.status.resumingKeyOperation': '계속 처리 중…',
+  'settings.backup.status.resumeSucceeded': '백업 키 교체를 계속 처리했습니다.',
+  'settings.backup.status.resumeStillPending': '작업이 아직 진행 중입니다. 잠시 후 "계속 처리"를 다시 누르세요.',
+  'settings.backup.status.rotationResult': '루트 키 교체 결과:',
+  'settings.backup.status.rotationResultCounts':
+    '새 루트 키로 원격 스냅샷 {snapshots}개와 로컬 롤백 스냅샷 {rollback}개를 다시 암호화했습니다.',
+  'settings.backup.status.rotationCleanupPending': '이전 스냅샷 정리가 끝나지 않았습니다. "계속 처리"를 누르세요.',
+  'settings.backup.status.rotationCleanupDone': '이전 스냅샷 정리가 완료되었습니다.',
+  'settings.backup.password.titleSet': '백업 비밀번호 설정',
+  'settings.backup.password.titleChange': '백업 비밀번호 변경',
+  'settings.backup.password.titleRemove': '백업 비밀번호 제거',
+  'settings.backup.password.descriptionSet':
+    '설정 후 새 기기에서 이 비밀번호로 백업을 잠금 해제할 수 있습니다. 안전하게 보관하세요. 비밀번호를 잊고 복구 키도 없으면 데이터를 복구할 수 없습니다.',
+  'settings.backup.password.descriptionChange':
+    '새 비밀번호를 입력하고 확인하세요. 새 비밀번호가 적용되면 이전 비밀번호는 즉시 무효화됩니다.',
+  'settings.backup.password.descriptionRemove':
+    '제거 후에도 이 기기와 복구 키로는 백업을 잠금 해제할 수 있지만, 새 기기는 복구 키로만 인계할 수 있습니다.',
+  'settings.backup.password.newLabel': '새 비밀번호',
+  'settings.backup.password.newPlaceholder': '새 비밀번호 입력',
+  'settings.backup.password.confirmLabel': '새 비밀번호 확인',
+  'settings.backup.password.confirmPlaceholder': '새 비밀번호를 다시 입력',
+  'settings.backup.password.policyHint':
+    '12~128자, 서로 다른 문자 5개 이상을 사용하세요. 제어 문자나 앞뒤 공백은 안 됩니다. 비밀번호는 이 기기나 로그에 저장되지 않습니다.',
+  'settings.backup.password.submitSet': '비밀번호 저장',
+  'settings.backup.password.submitChange': '비밀번호 업데이트',
+  'settings.backup.password.removeConfirm': '비밀번호 제거',
+  'settings.backup.password.processing': '처리 중…',
+  'settings.backup.password.setSuccess': '백업 비밀번호가 설정되었습니다.',
+  'settings.backup.password.changeSuccess': '백업 비밀번호가 업데이트되었으며 이전 비밀번호는 무효화되었습니다.',
+  'settings.backup.password.removeSuccess': '백업 비밀번호가 제거되었습니다.',
+  'settings.backup.password.setFailed': '백업 비밀번호를 설정하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'settings.backup.password.changeFailed': '백업 비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'settings.backup.password.removeFailed': '백업 비밀번호를 제거하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'settings.backup.validation.newPasswordRequired': '백업 비밀번호를 입력하세요.',
+  'settings.backup.validation.passwordTooShort': '비밀번호는 12자 이상이어야 합니다.',
+  'settings.backup.validation.passwordTooLong': '비밀번호는 128자를 초과하거나 512바이트를 넘을 수 없습니다.',
+  'settings.backup.validation.passwordTooWeak': '서로 다른 문자를 5개 이상 포함하세요.',
+  'settings.backup.validation.passwordControl': '비밀번호에는 제어 문자를 포함할 수 없습니다.',
+  'settings.backup.validation.passwordEdgeSpace': '비밀번호의 앞뒤에 공백을 둘 수 없습니다.',
+  'settings.backup.validation.passwordNotWellFormed': '비밀번호에 잘못된 문자가 있습니다. 다시 입력하세요.',
+  'settings.backup.validation.passwordConfirmRequired': '확인을 위해 새 비밀번호를 다시 입력하세요.',
+  'settings.backup.validation.passwordMismatch': '새 비밀번호가 서로 일치하지 않습니다. 다시 확인하세요.',
+  'settings.backup.recover.modeLabel': '잠금 해제 방식',
+  'settings.backup.recover.modeRecoveryKey': '복구 키 사용',
+  'settings.backup.recover.modePassword': '백업 비밀번호 사용',
+  'settings.backup.recover.titlePassword': '백업 비밀번호로 백업 인계',
+  'settings.backup.recover.descriptionPassword':
+    '대상 위치에 비밀번호로 보호된 암호화 백업이 있습니다. 이 백업의 비밀번호를 입력하여 이 기기를 다시 연결하고 기존 데이터를 유지하세요.',
+  'settings.backup.recover.passwordLabel': '백업 비밀번호',
+  'settings.backup.recover.passwordPlaceholder': '해당 백업의 비밀번호 입력',
+  'settings.backup.recover.passwordHint':
+    '비밀번호는 이번 잠금 해제에만 사용되며 이 기기에 저장되거나 로그에 기록되지 않습니다.',
+  'settings.backup.recover.passwordEmpty': '해당 백업의 비밀번호를 입력하세요.',
+  'settings.backup.replaceKey.title': '복구 키를 다시 생성할까요?',
+  'settings.backup.replaceKey.description': '같은 루트 키로 다시 감싸 새 복구 키를 생성합니다.',
+  'settings.backup.replaceKey.warning':
+    '이전 복구 키는 즉시 무효화되어 이 백업을 더 이상 잠금 해제할 수 없습니다. 루트 키가 교체되는 것은 아니며, 클라우드의 이전 버전은 이전 키로 읽을 수 있을 수 있습니다. 새 키를 안전하게 보관할 준비를 하세요.',
+  'settings.backup.replaceKey.confirm': '다시 생성',
+  'settings.backup.replaceKey.processing': '다시 생성 중…',
+  'settings.backup.replaceKey.success': '복구 키를 다시 생성했습니다. 이전 복구 키는 무효화되었습니다.',
+  'settings.backup.replaceKey.failed': '복구 키를 다시 생성하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'settings.backup.rotate.title': '루트 키를 교체할까요?',
+  'settings.backup.rotate.description':
+    '새 루트 키와 복구 키를 생성하고, 보관된 모든 원격 스냅샷과 로컬 롤백 스냅샷을 새 루트 키로 다시 암호화합니다. 다른 기기의 데이터는 자동으로 갱신되지 않으며 다시 동기화해야 합니다.',
+  'settings.backup.rotate.warning':
+    '교체 중에는 앱을 닫지 마세요. 클라우드의 이전 버전과 휴지통은 삭제되지 않으며, 이전 스냅샷은 이전 키로 읽을 수 있을 수 있습니다. 완료 후 한 번만 표시되는 새 복구 키를 안전하게 보관하세요.',
+  'settings.backup.rotate.passwordLabel': '새 비밀번호(기존 비밀번호 재사용 가능)',
+  'settings.backup.rotate.passwordPlaceholder': '새 비밀번호 입력',
+  'settings.backup.rotate.passwordHint':
+    '현재 비밀번호가 설정되어 있습니다. 교체 시 새 비밀번호(기존 비밀번호 가능)를 입력해 다시 감싸거나, 교체 후 비밀번호 제거를 선택하세요.',
+  'settings.backup.rotate.removePassword': '교체 후 백업 비밀번호 제거',
+  'settings.backup.rotate.passwordRequired': '새 비밀번호를 입력하거나 "교체 후 백업 비밀번호 제거"를 선택하세요.',
+  'settings.backup.rotate.confirmLabel':
+    '보관된 스냅샷이 다시 암호화되며 다른 기기에서 백업을 다시 잠금 해제해야 함을 확인합니다.',
+  'settings.backup.rotate.confirm': '루트 키 교체',
+  'settings.backup.rotate.processing': '교체 중…',
+  'settings.backup.rotate.success': '루트 키 교체가 완료되었습니다. 한 번만 표시되는 새 복구 키를 지금 저장하세요.',
+  'settings.backup.rotate.failed':
+    '루트 키 교체에 실패했습니다. 나중에 다시 시도하세요. 그때까지 백업은 이전 키를 사용합니다.',
+  'settings.historySync.title': '세션 기록 동기화',
+  'settings.historySync.description':
+    '세션 기록 메타데이터를 동일한 백업 대상으로 종단간 암호화하여 동기화합니다. 기본값은 꺼짐이며, 꺼도 로컬이나 원격 기록이 삭제되지 않습니다. 켜면 핵심 동기화가 자동 동기화될 때 기록 변경도 함께 동기화되며, 언제든 수동으로 동기화할 수 있습니다.',
+  'settings.historySync.loading': '세션 기록 동기화 상태를 불러오는 중…',
+  'settings.historySync.loadFailed': '세션 기록 동기화 상태를 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.historySync.retry': '다시 시도',
+  'settings.historySync.content.included':
+    '세션 기록의 호스트 이름, 주소, 시작·종료 시간, 상태, 메모, 보관 표시를 포함하며 명령 출력, 비밀번호, 키는 포함하지 않습니다.',
+  'settings.historySync.content.encryption':
+    '활성화하면 이 메타데이터가 동일한 백업 대상으로 종단간 암호화되어 동기화되며, 구버전 클라이언트와 일반 백업은 이를 복호화하거나 읽을 수 없습니다.',
+  'settings.historySync.content.retention':
+    '로컬에서 녹음을 잘라내거나 정리해도 클라우드 기록은 삭제되지 않습니다. 동기화를 끄면 비활성화만 되며 로컬 기록을 지우거나 원격 기록을 삭제하지 않습니다.',
+  'settings.historySync.toggle.label': '세션 기록 동기화',
+  'settings.historySync.toggle.failed': '세션 기록 동기화 설정을 업데이트하지 못했습니다. 다시 시도하세요.',
+  'settings.historySync.reason.e2eNotConfigured':
+    '세션 기록 동기화를 사용하려면 먼저 ‘동기화’에서 종단간 암호화 동기화를 설정하세요.',
+  'settings.historySync.reason.e2eDisabled':
+    '세션 기록 동기화를 사용하려면 먼저 ‘동기화’에서 종단간 암호화 동기화를 활성화하세요.',
+  'settings.historySync.reason.deviceRevoked': '이 기기가 철회되어 세션 기록 동기화를 활성화하거나 사용할 수 없습니다.',
+  'settings.historySync.reason.targetUnsupported':
+    '현재 백업 대상은 세션 기록 동기화를 지원하지 않습니다. WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 클라우드 또는 Yandex Disk를 사용하세요. 로컬 폴더는 이 기기의 백업 전용입니다.',
+  'settings.historySync.status.lastSync': '마지막 동기화: {time}',
+  'settings.historySync.status.lastAttempt': '마지막 시도: {time}',
+  'settings.historySync.status.pendingSummary':
+    '업로드 대기 {outbox}개 · 동기화 대기 변경 {changes}개 · 충돌 {conflicts}개',
+  'settings.historySync.sync.run': '지금 기록 동기화',
+  'settings.historySync.sync.running': '동기화 중…',
+  'settings.historySync.sync.retry': '동기화 다시 시도',
+  'settings.historySync.sync.success':
+    '세션 기록 동기화 완료: 푸시 {pushed}, 풀 {pulled}, 적용 {applied}, 삭제 {deleted}, 대기 {pending}, 충돌 {conflicts}.',
+  'settings.historySync.sync.failed': '세션 기록 동기화에 실패했습니다. 잠시 후 다시 시도하세요.',
+  'settings.historySync.conflicts.title': '세션 기록 충돌',
+  'settings.historySync.conflicts.description':
+    '여러 기기가 같은 세션 기록 항목을 수정했습니다. 충돌마다 이 기기 버전을 유지하거나 원격 버전을 선택하세요. 해결 후 즉시 동기화를 시도하지만 자동으로 병합하지 않습니다.',
+  'settings.historySync.conflicts.empty': '처리 대기 중인 세션 기록 충돌이 없습니다.',
+  'settings.historySync.conflicts.loadFailed': '세션 기록 충돌을 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.historySync.conflicts.local': '이 기기 유지',
+  'settings.historySync.conflicts.remote': '원격 버전 사용',
+  'settings.historySync.conflicts.resolveFailed': '충돌을 해결하지 못했습니다. 다시 시도하세요.',
+  'settings.historySync.conflicts.resolveSyncFailed':
+    '충돌은 해결되었지만 즉시 동기화에 실패했습니다. 나중에 ‘동기화 다시 시도’를 눌러 결과를 다른 기기로 푸시하세요.',
+  'settings.historySync.error.disabled': '세션 기록 동기화가 활성화되어 있지 않습니다. 먼저 기능을 켜세요.',
+  'settings.historySync.error.e2eNotConfigured':
+    '종단간 암호화 동기화가 설정되지 않아 세션 기록을 동기화할 수 없습니다.',
+  'settings.historySync.error.e2eDisabled': '종단간 암호화 동기화가 비활성화되어 세션 기록을 동기화할 수 없습니다.',
+  'settings.historySync.error.targetUnsupported':
+    '이 백업 대상은 세션 기록 동기화를 지원하지 않습니다. 지원되는 백업 대상으로 변경하세요.',
+  'settings.historySync.error.targetChanged':
+    '백업 대상이 변경되었습니다. 세션 기록을 동기화하기 전에 ‘동기화’에서 대상을 새로 고치거나 다시 저장하세요.',
+  'settings.historySync.error.deviceRevoked':
+    '이 기기가 철회되어 세션 기록을 동기화할 수 없습니다. 먼저 동기화에 다시 참여하세요.',
+  'settings.historySync.error.keyUnavailable':
+    '이 기기에 세션 기록 동기화에 필요한 암호화 키가 없습니다. 다시 잠금 해제하거나 동기화를 다시 설정하세요.',
+  'settings.historySync.error.invalidRecord':
+    '세션 기록 중 유효하지 않은 항목이 있어 동기화할 수 없습니다. 해당 항목을 확인한 뒤 다시 시도하세요.',
+  'settings.historySync.error.fieldTooLarge':
+    '세션 기록의 한 필드가 너무 커서 동기화할 수 없습니다. 메모나 보관 내용을 줄인 뒤 다시 시도하세요.',
+  'settings.historySync.error.conflictNotFound':
+    '해당 충돌이 없거나 이미 해결되었습니다. 충돌 목록을 새로 고친 뒤 다시 시도하세요.',
+  'settings.recordingSync.title': '녹화 클라우드 동기화',
+  'settings.recordingSync.description':
+    '종료된 터미널 녹화를 종단간 암호화하여 백업 대상에 업로드하고 다른 기기에서 내려받아 복원합니다. 진행 중인 녹화는 업로드하지 않습니다. 켜면 핵심 동기화가 자동 동기화될 때 대기 중인 녹화도 함께 업로드되며, 언제든 수동으로 동기화할 수 있습니다.',
+  'settings.recordingSync.loading': '녹화 동기화 상태를 불러오는 중…',
+  'settings.recordingSync.loadFailed': '녹화 동기화 상태를 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.retry': '다시 시도',
+  'settings.recordingSync.contentIncluded':
+    '동기화 내용: 종료된 녹화의 메타데이터(호스트 이름, 주소, 시작/종료 시간, 상태, 메모), 길이 정보, 암호화된 녹화 파일. 진행 중이거나 일시 중지된 녹화는 제외됩니다.',
+  'settings.recordingSync.contentEncryption':
+    '녹화 파일과 메타데이터는 동일한 백업 대상에 종단간 암호화되어 저장되며 서버나 객체 스토리지는 내용을 읽을 수 없습니다.',
+  'settings.recordingSync.contentRetention':
+    '녹화 동기화를 끄면 이후 동기화만 중지되며, 기기 내 녹화나 이미 업로드된 원격 녹화는 삭제되지 않습니다.',
+  'settings.recordingSync.toggleLabel': '녹화 클라우드 동기화 사용',
+  'settings.recordingSync.toggleFailed': '녹화 동기화 스위치를 저장하지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.reason.e2eNotConfigured':
+    '종단간 암호화 동기화가 아직 설정되지 않았습니다. 먼저 동기화에서 설정을 완료하세요.',
+  'settings.recordingSync.reason.e2eDisabled': '종단간 암호화 동기화가 꺼져 있습니다. 먼저 동기화에서 사용 설정하세요.',
+  'settings.recordingSync.reason.deviceRevoked':
+    '이 기기가 해지되었습니다. 종단간 암호화 동기화에 다시 참여한 후 녹화 동기화를 사용 설정하세요.',
+  'settings.recordingSync.reason.targetUnsupported':
+    '현재 백업 대상은 녹화 클라우드 동기화를 지원하지 않습니다. WebDAV, S3, OneDrive, Google Drive AliyunDrive, 123 클라우드 또는 Yandex Disk를 사용하세요. 로컬 폴더는 이 기기의 백업 전용입니다.',
+  'settings.recordingSync.reason.targetMismatch':
+    '백업 대상이 변경되어 동기화에 연결된 대상과 일치하지 않습니다. 원래 대상을 복원하거나 동기화를 다시 설정하세요.',
+  'settings.recordingSync.reason.notReady':
+    '종단간 암호화 동기화가 준비되지 않았습니다. 먼저 동기화에서 연결 상태를 확인하세요.',
+  'settings.recordingSync.statusUploaded': '업로드됨',
+  'settings.recordingSync.statusRemoteCount': '원격 녹화',
+  'settings.recordingSync.statusLastSync': '최근 동기화',
+  'settings.recordingSync.statusLastAttempt': '최근 시도',
+  'settings.recordingSync.statusLastError': '최근 오류',
+  'settings.recordingSync.syncRun': '지금 녹화 동기화',
+  'settings.recordingSync.syncRunning': '녹화 동기화 중…',
+  'settings.recordingSync.syncRetry': '녹화 동기화 다시 시도',
+  'settings.recordingSync.syncSuccess':
+    '녹화 동기화 완료: 업로드 {uploaded}, 건너뜀 {skipped}, 실패 {failed}, 남음 {remaining}; 원격 {remoteCount}개.',
+  'settings.recordingSync.syncFailed': '녹화 동기화에 실패했습니다. 백업 대상과 연결을 확인한 후 다시 시도하세요.',
+  'settings.recordingSync.remainingHint':
+    '이번 배치는 처리되었지만 아직 {remaining}개가 대기 중입니다. 다음 자동 동기화 또는 동기화를 다시 클릭하면 계속 업로드됩니다.',
+  'settings.recordingSync.remoteTitle': '원격 녹화',
+  'settings.recordingSync.remoteDescription':
+    '백업 대상에 업로드된 녹화입니다. 기기로 내려받거나 원격 사본을 삭제할 수 있습니다(기기 내 녹화는 삭제되지 않음).',
+  'settings.recordingSync.remoteRefresh': '원격 목록 새로고침',
+  'settings.recordingSync.remoteLoading': '원격 녹화를 불러오는 중…',
+  'settings.recordingSync.remoteLoadFailed': '원격 녹화를 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.remoteEmpty': '아직 원격 대상에 업로드된 녹화가 없습니다.',
+  'settings.recordingSync.remoteDownload': '내려받기',
+  'settings.recordingSync.remoteDelete': '원격 사본 삭제',
+  'settings.recordingSync.remoteSyncedAt': '{time}에 동기화됨',
+  'settings.recordingSync.remoteDownloadCreated': '녹화 “{host}”을(를) 기기로 내려받았습니다.',
+  'settings.recordingSync.remoteDownloadExisting': '기기에 “{host}” 녹화가 이미 있어 기존 파일을 덮어쓰지 않았습니다.',
+  'settings.recordingSync.remoteDownloadFailed': '녹화를 내려받지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.remoteDeleted': '원격 녹화 사본이 삭제되었습니다.',
+  'settings.recordingSync.remoteCleanupPending':
+    '원격 사본이 삭제 표시되었지만 일부 객체가 아직 정리되지 않았습니다. 나중에 새로고침하거나 동기화하세요. 다시 삭제하지 마세요.',
+  'settings.recordingSync.deleteTitle': '원격 녹화 사본을 삭제할까요?',
+  'settings.recordingSync.deleteDescription':
+    '백업 대상에서 “{host}”의 클라우드 녹화 사본을 삭제하고 삭제 표식을 기록합니다.',
+  'settings.recordingSync.deleteWarning':
+    '이 작업은 기기 내 녹화를 삭제하거나 녹화 클라우드 동기화를 끄지 않습니다. 삭제 표식은 다른 기기에서 이 사본을 다시 업로드하지 않도록 합니다.',
+  'settings.recordingSync.deleteCancel': '취소',
+  'settings.recordingSync.deleteConfirm': '원격 사본 삭제',
+  'settings.recordingSync.deleteFailed': '원격 녹화를 삭제하지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.localTitle': '기기 내 종료된 녹화',
+  'settings.recordingSync.localDescription':
+    '종료된 녹화만 표시됩니다(최근 20개까지). 업로드를 클릭하면 해당 녹화를 백업 대상에 동기화합니다.',
+  'settings.recordingSync.localLoading': '기기 내 녹화를 불러오는 중…',
+  'settings.recordingSync.localLoadFailed': '기기 내 녹화 목록을 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.recordingSync.localEmpty': '업로드할 수 있는 종료된 녹화가 없습니다.',
+  'settings.recordingSync.localUpload': '업로드',
+  'settings.recordingSync.localUploading': '업로드 중…',
+  'settings.recordingSync.localUploadCreated': '녹화 “{host}”을(를) 원격 대상에 업로드했습니다.',
+  'settings.recordingSync.localUploadExisting': '원격에 “{host}” 녹화가 이미 있어 기기 내 매핑만 갱신했습니다.',
+  'settings.recordingSync.localUploadFailed':
+    '녹화를 업로드하지 못했습니다. 백업 대상과 연결을 확인한 후 다시 시도하세요.',
+  'settings.recordingSync.localLimitHint':
+    '최근 종료된 녹화 {shown}개만 표시합니다(전체 {total}개). 더 오래된 녹화는 기록에서 확인하세요.',
+  'settings.recordingSync.ariaDownload': '녹화 {host} 내려받기',
+  'settings.recordingSync.ariaDelete': '원격 녹화 {host} 삭제',
+  'settings.recordingSync.ariaUpload': '녹화 {host} 업로드',
+  'settings.sync.conflicts.diff.show': '차이 보기',
+  'settings.sync.conflicts.diff.hide': '차이 숨기기',
+  'settings.sync.conflicts.diff.toggleAria': '“{label}”의 필드 차이 보기 또는 숨기기',
+  'settings.sync.conflicts.diff.loading': '필드 차이를 불러오는 중…',
+  'settings.sync.conflicts.diff.loadFailed': '필드 차이를 불러오지 못했습니다. 다시 시도하세요.',
+  'settings.sync.conflicts.diff.stale':
+    '이 충돌은 이미 처리되었거나 더 이상 존재하지 않을 수 있어 충돌 목록을 새로 고쳤습니다.',
+  'settings.sync.conflicts.diff.currentLabel': '현재 값(기기)',
+  'settings.sync.conflicts.diff.candidateLabel': '후보 값(원격)',
+  'settings.sync.conflicts.diff.missing': '없음(설정 안 됨)',
+  'settings.sync.conflicts.diff.empty': '빈 문자열',
+  'settings.sync.conflicts.diff.deleted': '삭제됨',
+  'settings.sync.conflicts.diff.redactedValue': '숨김(민감한 필드)',
+  'settings.sync.conflicts.diff.redactedNotice': '일부 민감한 필드의 값은 길이와 요약을 포함해 숨겨집니다.',
+  'settings.sync.conflicts.diff.truncated': '잘림',
+  'settings.sync.conflicts.diff.truncatedNotice': '일부 값이 너무 길어 잘린 내용만 표시합니다.',
+  'settings.sync.conflicts.diff.deletedNotice':
+    '기기 내 현재 레코드가 삭제되었습니다. 현재 값은 삭제됨으로 표시되고 후보 값은 충돌 사본에서 가져옵니다.',
+  'settings.sync.conflicts.diff.noFields': '표시할 필드 차이가 없습니다.',
+  'settings.ai.automation.title': '자동화',
+  'settings.ai.automation.description':
+    '타이머와 터미널 출력 감시를 만들고 관리합니다. 알림은 포그라운드에서 앱 내 카드로, 백그라운드에서 시스템 알림으로 표시되며 미루기도 지원합니다.',
+  'settings.ai.automation.hint':
+    '타이머는 한 번, 매일 또는 평일 반복으로 설정할 수 있습니다. 여기서 만들거나 AI 도우미에게 맡기세요. 명령은 실행하지 않습니다.',
+  'settings.ai.automation.createTitle': '새 타이머',
+  'settings.ai.automation.messagePlaceholder': '알림 내용 (예: 배포 로그 확인)',
+  'settings.ai.automation.createHint':
+    '시간이 되면 오른쪽 아래에 카드가 계속 표시되며, 백그라운드에서는 먼저 시스템 알림을 시도합니다.',
+  'settings.ai.automation.preset1': '1분 후',
+  'settings.ai.automation.preset10': '10분 후',
+  'settings.ai.automation.presetTomorrow9': '내일 9시',
+  'settings.ai.automation.presetDaily9': '매일 9시',
+  'settings.ai.automation.presetWeekdays9': '평일 9시',
+  'settings.ai.automation.messageRequired': '먼저 알림 내용을 입력하세요',
+  'settings.ai.automation.created': '생성됨: {time}에 알려 드립니다',
+  'settings.ai.automation.createFailed': '타이머를 만들지 못했습니다',
+  'settings.ai.automation.repeatDaily': '매일',
+  'settings.ai.automation.repeatWeekdays': '평일',
+  'settings.ai.automation.refresh': '새로 고침',
+  'settings.ai.automation.loading': '자동화 작업을 불러오는 중…',
+  'settings.ai.automation.loadFailed': '자동화 작업을 불러오지 못했습니다',
+  'settings.ai.automation.emptyTitle': '자동화 작업 없음',
+  'settings.ai.automation.emptyHint': 'AI 도우미가 타이머 또는 터미널 출력 감시를 만들면 여기에 표시됩니다.',
+  'settings.ai.automation.timers': '타이머',
+  'settings.ai.automation.timersEmpty': '대기 중인 타이머가 없습니다.',
+  'settings.ai.automation.watches': '터미널 출력 감시',
+  'settings.ai.automation.watchesEmpty': '실행 중인 터미널 출력 감시가 없습니다.',
+  'settings.ai.automation.cancel': '취소',
+  'settings.ai.automation.cancelling': '취소 중…',
+  'settings.ai.automation.cancelFailed': '자동화 작업을 취소하지 못했습니다',
+  'settings.ai.automation.timerCancelled': '타이머가 취소되었습니다',
+  'settings.ai.automation.watchCancelled': '터미널 출력 감시가 취소되었습니다',
+  'settings.ai.automation.dueNow': '곧 실행',
+  'settings.ai.automation.secondsLeft': '{count}초 후',
+  'settings.ai.automation.minutesLeft': '{count}분 후',
+  'settings.ai.automation.hoursLeft': '{count}시간 후',
+  'settings.ai.automation.sessionLabel': '세션 {id}',
+  'settings.ai.automation.watchHost': '{host}',
+  'settings.ai.automation.localHost': '로컬',
+  'settings.ai.automation.watchModeOnce': '1회',
+  'settings.ai.automation.watchModeContinuous': '지속',
+  'settings.ai.automation.cancelTimerAria': '타이머 취소: {message}',
+  'settings.ai.automation.cancelWatchAria': '터미널 출력 감시 취소: {label}',
 }

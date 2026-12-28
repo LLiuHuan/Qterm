@@ -1,12 +1,23 @@
 import type {
   AIExternalAgentAccess,
+  AIMcpOAuthStart,
+  AIMcpOAuthStatus,
   AIMcpServer,
   AIMcpTestResult,
   AIMcpToolInfo,
+  AIMcpToolPolicy,
 } from '../../bindings/changeme/internal/model/models'
 import { hasWailsRuntime } from './runtime'
 
-export type { AIExternalAgentAccess, AIMcpServer, AIMcpTestResult, AIMcpToolInfo }
+export type {
+  AIExternalAgentAccess,
+  AIMcpOAuthStart,
+  AIMcpOAuthStatus,
+  AIMcpServer,
+  AIMcpTestResult,
+  AIMcpToolInfo,
+  AIMcpToolPolicy,
+}
 
 export const MAX_AI_MCP_SERVERS = 20
 
@@ -56,6 +67,40 @@ export async function deleteAIMcpServer(serverId: string): Promise<void> {
   )
 }
 
+export async function startAIMcpOAuth(serverId: string): Promise<AIMcpOAuthStart> {
+  return withRuntime(
+    async (api) => await api.AIMcpOAuthStart(serverId),
+    () => {
+      throw new Error('MCP OAuth is only available in the desktop app.')
+    },
+  )
+}
+
+export async function completeAIMcpOAuth(serverId: string, callback: string): Promise<AIMcpOAuthStatus> {
+  return withRuntime(
+    async (api) => await api.AIMcpOAuthComplete(serverId, callback),
+    () => {
+      throw new Error('MCP OAuth is only available in the desktop app.')
+    },
+  )
+}
+
+export async function loadAIMcpOAuthStatus(serverId: string): Promise<AIMcpOAuthStatus> {
+  return withRuntime(
+    async (api) => await api.AIMcpOAuthStatus(serverId),
+    () => ({ authorized: false }),
+  )
+}
+
+export async function disconnectAIMcpOAuth(serverId: string): Promise<void> {
+  await withRuntime(
+    async (api) => {
+      await api.AIMcpOAuthDisconnect(serverId)
+    },
+    () => undefined,
+  )
+}
+
 export async function testAIMcpServer(input: AIMcpServer): Promise<AIMcpTestResult> {
   return withRuntime(
     async (api) => await api.AIMcpTestServer(input),
@@ -76,4 +121,20 @@ export async function loadAIMcpServerTools(serverId: string): Promise<AIMcpTestR
 
 export async function loadAIExternalAgentAccess(): Promise<AIExternalAgentAccess> {
   return withRuntime(async (api) => await api.AIExternalAgentAccess(), fallbackExternalAccess)
+}
+
+export async function loadAIMcpToolPolicies(): Promise<AIMcpToolPolicy[]> {
+  return withRuntime(
+    async (api) => (await api.AIMcpToolPolicies()) ?? [],
+    () => [],
+  )
+}
+
+export async function setAIMcpToolPolicy(serverId: string, tool: string, policy: string): Promise<AIMcpToolPolicy[]> {
+  return withRuntime(
+    async (api) => (await api.AIMcpSetToolPolicy(serverId, tool, policy)) ?? [],
+    () => {
+      throw new Error('MCP servers are only available in the desktop app.')
+    },
+  )
 }

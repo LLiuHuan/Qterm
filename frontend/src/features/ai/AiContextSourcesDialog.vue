@@ -221,7 +221,7 @@ function onFileChange(event: Event): void {
         </p>
 
         <ScrollArea v-if="props.items.length" type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
-          <div class="flex min-w-0 flex-col gap-2 pe-1">
+          <div class="flex min-w-0 flex-col gap-2">
             <details
               v-for="item in props.items"
               :key="item.id"

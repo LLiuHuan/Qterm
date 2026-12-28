@@ -171,7 +171,7 @@ func mcpSafeDetail(err error) string {
 }
 
 func aiMcpConfig(server model.AIMcpServer) mcpclient.Config {
-	return mcpclient.Config{
+	cfg := mcpclient.Config{
 		Transport: server.Transport,
 		Command:   server.Command,
 		Args:      append([]string(nil), server.Args...),
@@ -179,6 +179,12 @@ func aiMcpConfig(server model.AIMcpServer) mcpclient.Config {
 		URL:       server.URL,
 		Headers:   cloneAIMcpStringMap(server.Headers),
 	}
+
+	if strings.EqualFold(strings.TrimSpace(server.Transport), "http") && strings.TrimSpace(server.ID) != "" {
+		cfg.ReuseSession = true
+		cfg.SessionKey = server.ID
+	}
+	return cfg
 }
 
 func aiMcpToolInfos(serverID, serverName string, tools []mcpclient.ToolInfo) []model.AIMcpToolInfo {
@@ -229,6 +235,8 @@ func (s *Service) AIMcpSaveServer(input model.AIMcpServer) (model.AIMcpServer, e
 	defer s.aiMcpMu.Unlock()
 	ctx := context.Background()
 	servers := loadAIMcpServers(ctx, s.preferences)
+	var previous model.AIMcpServer
+	hadPrevious := false
 	if normalized.ID == "" {
 		if len(servers) >= model.MaxAIMcpServers {
 			return model.AIMcpServer{}, errno.New(errno.CodeInvalidArg, "ai.mcp.too_many", "")
@@ -243,10 +251,19 @@ func (s *Service) AIMcpSaveServer(input model.AIMcpServer) (model.AIMcpServer, e
 		if index < 0 {
 			return model.AIMcpServer{}, errno.New(errno.CodeNotFound, "ai.mcp.not_found", "")
 		}
+		previous = servers[index]
+		hadPrevious = true
 		servers[index] = normalized
 	}
 	if err := saveAIMcpServers(ctx, s.preferences, servers); err != nil {
 		return model.AIMcpServer{}, err
+	}
+	if hadPrevious && (previous.URL != normalized.URL ||
+		previous.Transport != normalized.Transport ||
+		previous.OAuth != normalized.OAuth ||
+		previous.OAuthClientID != normalized.OAuthClientID) {
+
+		s.clearAIMcpOAuthForServer(normalized.ID)
 	}
 	return cloneAIMcpServer(normalized), nil
 }
@@ -268,7 +285,25 @@ func (s *Service) AIMcpDeleteServer(serverID string) error {
 		return errno.New(errno.CodeNotFound, "ai.mcp.not_found", "")
 	}
 	servers = append(servers[:index], servers[index+1:]...)
-	return saveAIMcpServers(ctx, s.preferences, servers)
+	if err := saveAIMcpServers(ctx, s.preferences, servers); err != nil {
+		return err
+	}
+
+	policies := loadAIMcpToolPolicies(ctx, s.preferences)
+	kept := make([]model.AIMcpToolPolicy, 0, len(policies))
+	for _, policy := range policies {
+		if policy.ServerID != id {
+			kept = append(kept, policy)
+		}
+	}
+	if len(kept) != len(policies) {
+		if err := saveAIMcpToolPolicies(ctx, s.preferences, kept); err != nil {
+			return err
+		}
+	}
+
+	s.clearAIMcpOAuthForServer(id)
+	return nil
 }
 
 func (s *Service) AIMcpTestServer(input model.AIMcpServer) (model.AIMcpTestResult, error) {
@@ -281,7 +316,11 @@ func (s *Service) AIMcpTestServer(input model.AIMcpServer) (model.AIMcpTestResul
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), aiMcpTestTimeout)
 	defer cancel()
-	info, tools, inspectErr := mcpclient.Inspect(ctx, aiMcpConfig(normalized))
+	cfg, cfgErr := s.aiMcpConfigFor(ctx, normalized)
+	if cfgErr != nil {
+		return model.AIMcpTestResult{}, cfgErr
+	}
+	info, tools, inspectErr := mcpclient.Inspect(ctx, cfg)
 	if inspectErr != nil {
 		return model.AIMcpTestResult{}, mapMcpConnectError(ctx, inspectErr)
 	}
@@ -310,7 +349,11 @@ func (s *Service) AIMcpServerTools(serverID string) (model.AIMcpTestResult, erro
 	server := servers[index]
 	ctx, cancel := context.WithTimeout(context.Background(), aiMcpTestTimeout)
 	defer cancel()
-	info, tools, inspectErr := mcpclient.Inspect(ctx, aiMcpConfig(server))
+	cfg, cfgErr := s.aiMcpConfigFor(ctx, server)
+	if cfgErr != nil {
+		return model.AIMcpTestResult{}, cfgErr
+	}
+	info, tools, inspectErr := mcpclient.Inspect(ctx, cfg)
 	if inspectErr != nil {
 		return model.AIMcpTestResult{}, mapMcpConnectError(ctx, inspectErr)
 	}

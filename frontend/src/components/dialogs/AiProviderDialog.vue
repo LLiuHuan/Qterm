@@ -46,7 +46,6 @@ const error = ref('')
 const contextWindowInput = ref('')
 
 const testReply = ref('')
-const testError = ref('')
 const testing = ref(false)
 let dialogVersion = 0
 let previewVersion = 0
@@ -58,7 +57,8 @@ function resetPreview(): void {
   testing.value = false
   refreshing.value = false
   testReply.value = ''
-  testError.value = ''
+
+  error.value = ''
 }
 function close(): void {
   if (busy.value) return
@@ -149,6 +149,7 @@ async function refreshModels(): Promise<void> {
   if (refreshing.value) return
   refreshing.value = true
   error.value = ''
+  testReply.value = ''
   const version = ++previewVersion
   try {
     const models = await previewProviderModels({
@@ -201,7 +202,7 @@ async function testConnection(): Promise<void> {
   if (testing.value) return
   testing.value = true
   testReply.value = ''
-  testError.value = ''
+  error.value = ''
   const version = ++previewVersion
   try {
     const request = previewProviderConnection({
@@ -221,7 +222,7 @@ async function testConnection(): Promise<void> {
     testReply.value = outcome.reply.slice(0, 200) || t('settings.ai.testEmpty')
   } catch (cause) {
     if (version !== previewVersion || !props.open) return
-    testError.value = aiErrorMessage(cause, t('settings.ai.testFailed'))
+    error.value = aiErrorMessage(cause, t('settings.ai.testFailed'))
   } finally {
     if (version === previewVersion) {
       testing.value = false
@@ -436,8 +437,7 @@ async function save(): Promise<void> {
           >
             {{ t('settings.ai.testReply', { reply: testReply }) }}
           </p>
-          <QtermFormMessage v-if="testError" variant="error">{{ testError }}</QtermFormMessage>
-          <QtermFormMessage v-if="error" variant="error">{{ error }}</QtermFormMessage>
+          <QtermFormMessage v-if="error" variant="error" data-ai-provider-error>{{ error }}</QtermFormMessage>
         </fieldset>
       </form>
       <QtermDialogFooter>

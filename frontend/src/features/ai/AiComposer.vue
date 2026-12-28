@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowUp,
-  Layers,
-  Plus,
-  Paperclip,
   Bot,
   Check,
   ChevronDown,
+  Layers,
+  Lightbulb,
   MessageCircle,
+  Paperclip,
+  Plus,
   ShieldCheck,
   Square,
   X,
@@ -23,12 +24,13 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupTextarea,
 } from '../../components/common/ai'
 import { useI18n } from '../../locales'
 import { providerLogo } from './providerLogos'
 import type { AIApprovalMode } from '../../services/aiApproval'
 import type { AIProvider } from '../../services/aiProviders'
+import type { AIPromptSkill } from '../../services/aiPromptLibrary'
+import { formatMentionToken, splitSkillMentions, type SkillMentionTokenSegment } from '../../services/aiSkillMentions'
 
 const props = defineProps<{
   modelValue: string
@@ -45,6 +47,8 @@ const props = defineProps<{
   images?: string[]
 
   imagesEnabled?: boolean
+
+  skills?: AIPromptSkill[]
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -58,6 +62,10 @@ const emit = defineEmits<{
   'remove-image': [index: number]
 
   files: [files: File[]]
+
+  skill: [skill: AIPromptSkill]
+
+  caret: [offset: number | null]
 }>()
 const { t } = useI18n()
 const approvalModes: AIApprovalMode[] = ['strict', 'balanced', 'review', 'automatic']
@@ -71,7 +79,15 @@ const currentLogo = computed(() => providerLogo(props.provider))
 
 const composerRoot = ref<HTMLElement | null>(null)
 const attachMenuOpen = ref(false)
+const attachSkillsOpen = ref(false)
 const attachLocked = computed(() => Boolean(props.busy || props.locked || props.disabled))
+const richInputEl = ref<HTMLDivElement | null>(null)
+
+const composing = ref(false)
+const placeholderText = computed(() => props.placeholder || t('shell.aiChat.placeholder'))
+const showPlaceholder = computed(() => !composing.value && !props.modelValue.trim())
+let savedRange: Range | null = null
+let lastEmittedCaret: number | null | undefined
 
 const ATTACH_ACCEPT =
   'image/png,image/jpeg,image/webp,image/gif,text/*,.md,.txt,.json,.log,.yaml,.yml,.xml,.csv,.go,.ts,.tsx,.vue,.sh,.py,.sql,.html,.css'
@@ -128,6 +144,15 @@ function openContextFromMenu(): void {
   emit('context')
 }
 
+function toggleAttachSkills(): void {
+  attachSkillsOpen.value = !attachSkillsOpen.value
+}
+
+function chooseAttachSkill(skill: AIPromptSkill): void {
+  attachMenuOpen.value = false
+  emit('skill', skill)
+}
+
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target
   if (target instanceof Node && composerRoot.value?.contains(target)) return
@@ -138,7 +163,415 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') attachMenuOpen.value = false
 }
 
+function createMentionChip(segment: SkillMentionTokenSegment): HTMLSpanElement {
+  const chip = document.createElement('span')
+  chip.className = 'ai-composer-mention-chip'
+  chip.contentEditable = 'false'
+  chip.dataset.aiComposerMentionKind = segment.type
+  if (segment.type === 'skill') {
+    chip.dataset.aiComposerSkill = segment.name
+    chip.dataset.aiComposerMentionLabel = segment.name
+    chip.textContent = `@${segment.name}`
+    return chip
+  }
+  chip.dataset.aiComposerMentionId = segment.id
+  chip.dataset.aiComposerMentionLabel = segment.label
+  chip.textContent = `@${segment.label || segment.id}`
+  return chip
+}
+
+function mentionSegmentForChip(chip: HTMLElement): SkillMentionTokenSegment | null {
+  const skill = chip.dataset.aiComposerSkill
+  if (skill !== undefined) return skill ? { type: 'skill', name: skill } : null
+  const kind = chip.dataset.aiComposerMentionKind
+  const id = chip.dataset.aiComposerMentionId
+  if (!id) return null
+  const label = chip.dataset.aiComposerMentionLabel ?? ''
+  if (kind === 'template') return { type: 'template', id, label }
+  if (kind === 'snippet') return { type: 'snippet', id, label }
+  return null
+}
+
+function mentionTokenForChip(chip: HTMLElement): string | null {
+  const segment = mentionSegmentForChip(chip)
+  return segment ? formatMentionToken(segment) : null
+}
+
+function serializeRichChildren(parent: Node): string {
+  let value = ''
+  parent.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      value += child.textContent ?? ''
+      return
+    }
+    if (!(child instanceof HTMLElement)) return
+    const mentionToken = mentionTokenForChip(child)
+    if (mentionToken !== null) {
+      value += mentionToken
+      return
+    }
+    if (child.tagName === 'BR') {
+      value += '\n'
+      return
+    }
+    if ((child.tagName === 'DIV' || child.tagName === 'P') && value && !value.endsWith('\n')) value += '\n'
+    value += serializeRichChildren(child)
+  })
+  return value
+}
+
+function serializeRich(): string {
+  const element = richInputEl.value
+  if (!element) return ''
+
+  if (element.childNodes.length === 1 && element.firstChild?.nodeName === 'BR') return ''
+  return serializeRichChildren(element)
+}
+
+interface RichCaretPoint {
+  node: Node
+  offset: number
+}
+
+function serializedOffsetAtPoint(element: HTMLElement, container: Node, boundaryOffset: number): number | null {
+  let consumed = 0
+  let found: number | null = null
+
+  const walk = (parent: Node): boolean => {
+    let local = ''
+    const children = Array.from(parent.childNodes)
+    for (let index = 0; index < children.length; index += 1) {
+      const child = children[index]
+      if (parent === container && boundaryOffset === index) {
+        if (child instanceof HTMLElement && (child.tagName === 'DIV' || child.tagName === 'P')) {
+          if (local && !local.endsWith('\n')) {
+            consumed += 1
+          }
+        }
+        found = consumed
+        return true
+      }
+      if (child.nodeType === Node.TEXT_NODE) {
+        const text = child.textContent ?? ''
+        if (child === container) {
+          found = consumed + boundaryOffset
+          return true
+        }
+        consumed += text.length
+        local += text
+        continue
+      }
+      if (!(child instanceof HTMLElement)) continue
+      const mentionToken = mentionTokenForChip(child)
+      if (mentionToken !== null) {
+        if (child === container) {
+          found = consumed + mentionToken.length
+          return true
+        }
+        consumed += mentionToken.length
+        local += mentionToken
+        continue
+      }
+      if (child.tagName === 'BR') {
+        if (child === container) {
+          found = consumed + 1
+          return true
+        }
+        consumed += 1
+        local += '\n'
+        continue
+      }
+      if ((child.tagName === 'DIV' || child.tagName === 'P') && local && !local.endsWith('\n')) {
+        consumed += 1
+        local += '\n'
+      }
+      if (child === container || child.contains(container)) {
+        return walk(child)
+      }
+      const serialized = serializeRichChildren(child)
+      consumed += serialized.length
+      local += serialized
+    }
+    if (parent === container && boundaryOffset === children.length) {
+      found = consumed
+      return true
+    }
+    return false
+  }
+
+  return walk(element) ? found : null
+}
+
+function currentCaretOffset(): number | null {
+  const element = richInputEl.value
+  if (!element) return null
+  const selection = window.getSelection()
+  if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return null
+  const range = selection.getRangeAt(0)
+  if (!element.contains(range.startContainer)) return null
+  const offset = serializedOffsetAtPoint(element, range.startContainer, range.startOffset)
+  return offset === null ? null : Math.min(offset, serializeRich().length)
+}
+
+function richRangeAtOffset(element: HTMLElement, requested: number): Range | null {
+  const target = Math.max(0, Math.min(requested, serializeRich().length))
+  let consumed = 0
+
+  const walk = (parent: Node): RichCaretPoint | null => {
+    if (consumed === target) return { node: parent, offset: 0 }
+    let local = ''
+    const children = Array.from(parent.childNodes)
+    for (let index = 0; index < children.length; index += 1) {
+      if (consumed === target) return { node: parent, offset: index }
+      const child = children[index]
+      if (child.nodeType === Node.TEXT_NODE) {
+        const text = child.textContent ?? ''
+        if (target <= consumed + text.length) return { node: child, offset: target - consumed }
+        consumed += text.length
+        local += text
+        continue
+      }
+      if (!(child instanceof HTMLElement)) continue
+      const mentionToken = mentionTokenForChip(child)
+      if (mentionToken !== null) {
+        if (target <= consumed + mentionToken.length) {
+          return { node: parent, offset: target === consumed ? index : index + 1 }
+        }
+        consumed += mentionToken.length
+        local += mentionToken
+        continue
+      }
+      if (child.tagName === 'BR') {
+        if (target <= consumed + 1) return { node: parent, offset: target === consumed ? index : index + 1 }
+        consumed += 1
+        local += '\n'
+        continue
+      }
+      if ((child.tagName === 'DIV' || child.tagName === 'P') && local && !local.endsWith('\n')) {
+        if (target === consumed) return { node: parent, offset: index }
+        consumed += 1
+        local += '\n'
+      }
+      const inside = walk(child)
+      if (inside) return inside
+      local += serializeRichChildren(child)
+    }
+    return consumed === target ? { node: parent, offset: children.length } : null
+  }
+
+  const point = walk(element)
+  if (!point) return null
+  const range = document.createRange()
+  range.setStart(point.node, point.offset)
+  range.collapse(true)
+  return range
+}
+
+function emitCaret(offset: number | null): void {
+  if (offset === lastEmittedCaret) return
+  lastEmittedCaret = offset
+  emit('caret', offset)
+}
+
+function emitCaretOffset(): void {
+  emitCaret(currentCaretOffset())
+}
+
+function renderRich(value: string): void {
+  const element = richInputEl.value
+  if (!element) return
+  element.replaceChildren()
+  savedRange = null
+  for (const segment of splitSkillMentions(value)) {
+    if (segment.type === 'text') {
+      if (segment.text) element.appendChild(document.createTextNode(segment.text))
+    } else {
+      element.appendChild(createMentionChip(segment))
+    }
+  }
+}
+
+function syncRichFromProps(value: string): void {
+  if (composing.value) return
+  if (serializeRich() === value) return
+  renderRich(value)
+}
+
+function saveRange(): void {
+  const element = richInputEl.value
+  const selection = window.getSelection()
+  if (!element || !selection || selection.rangeCount === 0) return
+  const range = selection.getRangeAt(0)
+  if (element.contains(range.commonAncestorContainer)) savedRange = range.cloneRange()
+}
+
+function focusRichRange(range: Range | null): Range | null {
+  const element = richInputEl.value
+  if (!element) return null
+  element.focus()
+  const selection = window.getSelection()
+  let target = range && element.contains(range.commonAncestorContainer) ? range : null
+  if (!target && savedRange && element.contains(savedRange.commonAncestorContainer)) target = savedRange.cloneRange()
+  if (!target) {
+    target = document.createRange()
+    target.selectNodeContents(element)
+    target.collapse(false)
+  }
+  if (selection) {
+    selection.removeAllRanges()
+    selection.addRange(target)
+  }
+  return target
+}
+
+function emitRichValue(): void {
+  emit('update:modelValue', serializeRich())
+}
+
+function insertPlainText(text: string): void {
+  const element = richInputEl.value
+  if (!element) return
+  const range = focusRichRange(null)
+  if (!range) return
+  range.deleteContents()
+  const node = document.createTextNode(text)
+  range.insertNode(node)
+  const after = document.createRange()
+  after.setStartAfter(node)
+  after.collapse(true)
+  const selection = window.getSelection()
+  if (selection) {
+    selection.removeAllRanges()
+    selection.addRange(after)
+  }
+  savedRange = after.cloneRange()
+  emitCaretOffset()
+  nextTick(saveRange)
+  emitRichValue()
+}
+
+function insertSkillMention(skill: AIPromptSkill): void {
+  const element = richInputEl.value
+  if (!element) return
+  const range = focusRichRange(null)
+  if (!range) return
+  range.deleteContents()
+  const chip = createMentionChip({ type: 'skill', name: skill.name })
+  const space = document.createTextNode(' ')
+  const fragment = document.createDocumentFragment()
+  fragment.appendChild(chip)
+  fragment.appendChild(space)
+  range.insertNode(fragment)
+  const after = document.createRange()
+  after.setStartAfter(space)
+  after.collapse(true)
+  const selection = window.getSelection()
+  if (selection) {
+    selection.removeAllRanges()
+    selection.addRange(after)
+  }
+  savedRange = after.cloneRange()
+  emitCaretOffset()
+  nextTick(saveRange)
+  emitRichValue()
+}
+
+function focusInput(): void {
+  const element = richInputEl.value
+  if (!element) return
+  element.focus()
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  range.collapse(false)
+  const selection = window.getSelection()
+  if (selection) {
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+  savedRange = range.cloneRange()
+  emitCaretOffset()
+}
+
+function focusRichOffset(offset: number): void {
+  const element = richInputEl.value
+  if (!element) return
+  syncRichFromProps(props.modelValue)
+  const range = richRangeAtOffset(element, offset)
+  const applied = focusRichRange(range)
+  if (!applied) return
+  savedRange = applied.cloneRange()
+  nextTick(saveRange)
+  emitCaretOffset()
+}
+
+function onRichInput(): void {
+  if (composing.value) return
+  emitRichValue()
+  saveRange()
+  emitCaretOffset()
+}
+
+function onRichKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return
+  if (event.shiftKey) {
+    event.preventDefault()
+    insertPlainText('\n')
+    return
+  }
+  event.preventDefault()
+  submit()
+}
+
+function onRichPaste(event: ClipboardEvent): void {
+  if (props.imagesEnabled) {
+    const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'))
+    if (files.length) {
+      event.preventDefault()
+      void addImageFiles(files)
+      return
+    }
+  }
+  event.preventDefault()
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (text) insertPlainText(text)
+}
+
+function onCompositionStart(): void {
+  composing.value = true
+}
+
+function onCompositionEnd(): void {
+  composing.value = false
+  emitRichValue()
+  saveRange()
+  emitCaretOffset()
+}
+
+function onFallbackInput(event: Event): void {
+  const value = (event.target as HTMLTextAreaElement).value
+  emit('update:modelValue', value)
+  emitCaret(value.length)
+}
+
+watch(
+  () => props.modelValue,
+  (value) => syncRichFromProps(value),
+)
+
+onMounted(() => {
+  renderRich(props.modelValue)
+  document.addEventListener('selectionchange', onSelectionChange)
+})
+
+defineExpose({ focusInput, focusRichOffset, insertSkillMention })
+
+function onSelectionChange(): void {
+  saveRange()
+  emitCaretOffset()
+}
+
 watch(attachMenuOpen, (open) => {
+  attachSkillsOpen.value = false
   if (open) {
     document.addEventListener('pointerdown', onDocumentPointerDown, true)
     document.addEventListener('keydown', onDocumentKeydown)
@@ -151,6 +584,7 @@ watch(attachMenuOpen, (open) => {
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true)
   document.removeEventListener('keydown', onDocumentKeydown)
+  document.removeEventListener('selectionchange', onSelectionChange)
 })
 
 function onPaste(event: ClipboardEvent): void {
@@ -199,17 +633,46 @@ function onKeydown(event: KeyboardEvent): void {
           </button>
         </div>
       </div>
-      <InputGroupTextarea
-        :model-value="props.modelValue"
-        :placeholder="props.placeholder || t('shell.aiChat.placeholder')"
+      <div class="relative w-full">
+        <div
+          ref="richInputEl"
+          class="ai-rich-input max-h-48 min-h-20 w-full overflow-y-auto whitespace-pre-wrap break-words px-3 pt-3 pb-2 text-xs leading-5 outline-none"
+          :contenteditable="props.disabled || props.busy ? 'false' : 'true'"
+          role="textbox"
+          aria-multiline="true"
+          :aria-label="placeholderText"
+          :aria-disabled="props.disabled || props.busy"
+          data-ai-composer-input
+          data-ai-composer-rich
+          data-slot="input-group-control"
+          @input="onRichInput"
+          @keydown="onRichKeydown"
+          @paste="onRichPaste"
+          @compositionstart="onCompositionStart"
+          @compositionend="onCompositionEnd"
+        ></div>
+
+        <span
+          v-if="showPlaceholder"
+          class="ai-rich-placeholder pointer-events-none absolute start-3 end-3 top-3 select-none whitespace-pre-wrap break-words text-xs leading-5"
+          aria-hidden="true"
+          data-ai-composer-placeholder
+        >
+          {{ placeholderText }}
+        </span>
+      </div>
+      <textarea
+        class="sr-only"
+        aria-hidden="true"
+        tabindex="-1"
+        data-ai-composer-fallback
+        :value="props.modelValue"
         :aria-label="props.placeholder || t('shell.aiChat.placeholder')"
         :disabled="props.disabled || props.busy"
-        class="max-h-48 min-h-20 px-3 pt-3 pb-2 text-xs leading-5 placeholder:text-qt-muted/80"
-        data-ai-composer-input
-        @update:model-value="emit('update:modelValue', String($event))"
+        @input="onFallbackInput"
         @keydown="onKeydown"
         @paste="onPaste"
-      />
+      ></textarea>
       <InputGroupAddon align="block-end" class="gap-1 px-2 py-2">
         <InputGroupButton
           size="icon-sm"
@@ -412,6 +875,41 @@ function onKeydown(event: KeyboardEvent): void {
           {{ props.contextCount }}
         </span>
       </button>
+      <template v-if="props.skills?.length">
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-qt-text hover:bg-qt-hover"
+          data-ai-attach-skills
+          :aria-expanded="attachSkillsOpen"
+          @click="toggleAttachSkills"
+        >
+          <Lightbulb class="size-3.5 shrink-0 text-qt-muted" aria-hidden="true" />
+          <span class="min-w-0 flex-1 truncate">{{ t('shell.aiChat.composer.addSkill') }}</span>
+          <span class="shrink-0 text-[10px] tabular-nums text-qt-accent">{{ props.skills.length }}</span>
+        </button>
+        <div
+          v-if="attachSkillsOpen"
+          class="mt-0.5 flex max-h-48 flex-col gap-0.5 overflow-y-auto border-t border-qt-border/70 pt-1"
+          data-ai-attach-skill-list
+        >
+          <button
+            v-for="(skill, skillIndex) in props.skills"
+            :key="`${skill.name}-${skillIndex}`"
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs text-qt-text hover:bg-qt-hover"
+            :data-ai-attach-skill="skill.name"
+            :title="skill.description || skill.name"
+            @click="chooseAttachSkill(skill)"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ skill.name }}</span>
+            <span v-if="skill.description" class="min-w-0 max-w-[55%] truncate text-[10px] text-qt-muted">
+              {{ skill.description }}
+            </span>
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -437,5 +935,24 @@ function onKeydown(event: KeyboardEvent): void {
   background: transparent !important;
   outline: none;
   box-shadow: none !important;
+}
+
+.ai-rich-placeholder {
+  color: color-mix(in srgb, var(--qt-muted) 80%, transparent);
+}
+
+.ai-rich-input :deep(.ai-composer-mention-chip) {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin: 0 1px;
+  background: color-mix(in srgb, var(--qt-accent) 16%, transparent);
+  color: var(--qt-accent);
+  font-weight: 500;
+  line-height: inherit;
+  vertical-align: baseline;
+  white-space: nowrap;
 }
 </style>

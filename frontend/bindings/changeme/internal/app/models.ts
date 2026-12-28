@@ -4,6 +4,9 @@ import * as ai$0 from '../ai/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as hostimport$0 from '../hostimport/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as model$0 from '../model/models.js'
 
 export interface AIBackgroundCommandResult {
   output: string
@@ -156,12 +159,64 @@ export interface OpenSerialSessionInput {
   baud: number
 }
 
+export interface RecordingDeleteResult {
+  opaqueId: string
+  alreadyDeleted: boolean
+  tombstoneWritten: boolean
+  tombstoneReused: boolean
+  manifestDeleted: boolean
+  objectsDeleted: number
+  pendingCleanup: boolean
+}
+
+export interface RecordingDownloadResult {
+  recording: model$0.TerminalRecording
+  created: boolean
+}
+
 export interface RecordingSettings {
   configured: string
 
   effective: string
 
   default: string
+}
+
+export interface RecordingSyncConfigureInput {
+  enabled: boolean
+}
+
+export interface RecordingSyncResult {
+  uploaded: number
+  skipped: number
+  failed: number
+  remaining: number
+  remoteCount: number
+  tombstones: number
+}
+
+export interface RecordingSyncStatus {
+  version: number
+  enabled: boolean
+  e2eConfigured: boolean
+  e2eEnabled: boolean
+  e2eDeviceRevoked: boolean
+  e2eReady: boolean
+  targetKind?: string
+  targetUnsupported: boolean
+  targetMismatch: boolean
+  deviceId?: string
+  deviceName?: string
+  uploaded: number
+  remoteCount: number
+  lastSyncAt?: string | null
+  lastAttemptAt?: string | null
+  lastErrorKey?: string
+}
+
+export interface RecordingUploadResult {
+  recording: RemoteRecordingInfo
+  created: boolean
 }
 
 export interface RemoteHistory {
@@ -180,6 +235,17 @@ export interface RemoteHistoryEntry {
   timestamp: number
 
   source: string
+}
+
+export interface RemoteRecordingInfo {
+  opaqueId: string
+  originalBytes: number
+  createdAt: string
+  startedAt: string
+  endedAt: string
+  hostName: string
+  address: string
+  note: string
 }
 
 export interface SerialPortInfo {

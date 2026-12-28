@@ -42,6 +42,9 @@ import AiProviderDialog from '../../components/dialogs/AiProviderDialog.vue'
 import AiCommandRules from './AiCommandRules.vue'
 import AiMcpSettings from './AiMcpSettings.vue'
 import AiPromptLibrarySettings from './AiPromptLibrarySettings.vue'
+import AiMemorySettings from './AiMemorySettings.vue'
+import AiAutomationSettings from './AiAutomationSettings.vue'
+import AiAgentAuditSettings from './AiAgentAuditSettings.vue'
 import AiContextSettings from './AiContextSettings.vue'
 import { providerLogo } from '../ai/providerLogos'
 
@@ -369,14 +372,6 @@ function providerLabel(provider: AIProvider): string {
       </QtermSettingsRow>
     </div>
 
-    <AiContextSettings />
-
-    <AiCommandRules class="mt-2" />
-
-    <AiMcpSettings />
-
-    <AiPromptLibrarySettings />
-
     <QtermSettingsSectionHeader
       class="settings-subsection-header mt-2"
       :label="t('settings.ai.agent.title')"
@@ -420,7 +415,7 @@ function providerLabel(provider: AIProvider): string {
           class="w-24 shrink-0"
           :model-value="agentSettings.maxSteps"
           :min="1"
-          :max="50"
+          :max="100"
           :aria-label="t('settings.ai.agent.maxSteps')"
           data-ai-agent-max-steps
           @update:model-value="(value) => value !== undefined && saveAgentSettings({ maxSteps: value })"
@@ -538,6 +533,20 @@ function providerLabel(provider: AIProvider): string {
         </div>
       </QtermSettingsRow>
     </div>
+
+    <AiContextSettings />
+
+    <AiCommandRules class="mt-2" />
+
+    <AiMcpSettings />
+
+    <AiPromptLibrarySettings />
+
+    <AiMemorySettings />
+
+    <AiAutomationSettings />
+
+    <AiAgentAuditSettings />
 
     <QtermSettingsSectionHeader
       class="settings-subsection-header mt-2"

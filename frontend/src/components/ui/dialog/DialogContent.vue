@@ -39,6 +39,25 @@ const themeStyle = computed(() => dialogTheme?.value.style ?? {})
 const delegatedProps = reactiveOmit(props, 'class', 'showCloseButton', 'closeOnEscape', 'overlayClass')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+let focusBeforeOpen: HTMLElement | null = null
+
+function handleOpenAutoFocus(event: Event): void {
+  const active = document.activeElement
+  focusBeforeOpen = active instanceof HTMLElement && active !== document.body ? active : null
+  emits('openAutoFocus', event)
+  applyInitialDialogFocus(event)
+}
+
+function handleCloseAutoFocus(event: Event): void {
+  emits('closeAutoFocus', event)
+  if (event.defaultPrevented) return
+
+  event.preventDefault()
+  const target = focusBeforeOpen
+  focusBeforeOpen = null
+  if (target?.isConnected) target.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -50,10 +69,8 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         v-bind="{
           ...$attrs,
           ...forwarded,
-          onOpenAutoFocus: (event: Event) => {
-            emits('openAutoFocus', event)
-            applyInitialDialogFocus(event)
-          },
+          onOpenAutoFocus: handleOpenAutoFocus,
+          onCloseAutoFocus: handleCloseAutoFocus,
           onEscapeKeyDown: (event: KeyboardEvent) => {
             if (!props.closeOnEscape) {
               event.preventDefault()

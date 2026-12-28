@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
+	"changeme/internal/errno"
 	"changeme/internal/model"
 )
 
@@ -178,6 +180,7 @@ func buildAIPromptSkill(fileName, text string) model.AIPromptSkill {
 		name = truncateAIPromptRunes(strings.TrimSuffix(fileName, filepath.Ext(fileName)), model.MaxAIPromptSkillName)
 	}
 	return model.AIPromptSkill{
+		FileName:    strings.TrimSuffix(fileName, filepath.Ext(fileName)),
 		Name:        name,
 		Description: truncateAIPromptRunes(description, model.MaxAIPromptSkillSummary),
 		Content:     text,
@@ -223,4 +226,146 @@ func combineAICustomPrompt(customPrompt, rulesPrompt string) string {
 	default:
 		return base + "\n\n" + rules
 	}
+}
+
+const (
+	aiPromptKindRule        = "rule"
+	aiPromptKindSkill       = "skill"
+	maxAIPromptDocumentName = 80
+)
+
+func aiPromptLibraryDirForKind(dataRoot, kind string) (string, bool) {
+	switch kind {
+	case aiPromptKindRule:
+		return filepath.Join(dataRoot, "ai", aiRulesDirName), true
+	case aiPromptKindSkill:
+		return filepath.Join(dataRoot, "ai", aiSkillsDirName), true
+	default:
+		return "", false
+	}
+}
+
+func normalizeAIPromptDocumentName(value string) (string, error) {
+	name := strings.TrimSpace(value)
+	if strings.HasSuffix(strings.ToLower(name), ".md") {
+		name = strings.TrimSpace(name[:len(name)-3])
+	}
+	if name == "" || utf8.RuneCountInString(name) > maxAIPromptDocumentName ||
+		strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".") || strings.Contains(name, "..") {
+		return "", errno.New(errno.CodeInvalidArg, "ai.prompt_library.invalid_name", "")
+	}
+	for _, char := range name {
+		if unicode.IsLetter(char) || unicode.IsDigit(char) || char == ' ' || char == '-' || char == '_' || char == '.' {
+			continue
+		}
+		return "", errno.New(errno.CodeInvalidArg, "ai.prompt_library.invalid_name", "")
+	}
+	return name, nil
+}
+
+func normalizeAIPromptDocumentContent(value string) (string, error) {
+	content := strings.TrimPrefix(value, "\ufeff")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	content = strings.ReplaceAll(content, "\r", "\n")
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return "", errno.New(errno.CodeInvalidArg, "ai.prompt_library.empty_content", "")
+	}
+	if strings.ContainsRune(content, '\x00') {
+		return "", errno.New(errno.CodeInvalidArg, "ai.prompt_library.invalid_content", "")
+	}
+	return content, nil
+}
+
+func (s *Service) AIPromptSaveDocument(kind, name, content string) (model.AIPromptLibrary, error) {
+	if s == nil || strings.TrimSpace(s.dataRoot) == "" {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.save_failed", "")
+	}
+	dir, ok := aiPromptLibraryDirForKind(s.dataRoot, kind)
+	if !ok {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.invalid_kind", "")
+	}
+	cleanName, err := normalizeAIPromptDocumentName(name)
+	if err != nil {
+		return model.AIPromptLibrary{}, err
+	}
+	cleanContent, err := normalizeAIPromptDocumentContent(content)
+	if err != nil {
+		return model.AIPromptLibrary{}, err
+	}
+	maxBytes := model.MaxAIRuleBytes
+	if kind == aiPromptKindSkill {
+		maxBytes = model.MaxAIPromptSkillBytes
+	}
+	if len(cleanContent) > maxBytes {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.too_large", "")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		slog.Warn("ai prompt directory create failed", "dir", dir, "error", err)
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.save_failed", "")
+	}
+	existing := listMarkdownFiles(dir, 1<<20)
+	others := 0
+	rulesTotal := 0
+	reusePath := ""
+	for _, path := range existing {
+		name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		if strings.EqualFold(name, cleanName) {
+
+			reusePath = path
+			continue
+		}
+		others++
+		if kind == aiPromptKindRule {
+			if raw, readErr := os.ReadFile(path); readErr == nil {
+				rulesTotal += len(raw)
+			}
+		}
+	}
+	if kind == aiPromptKindRule {
+		if others >= model.MaxAIRuleFiles {
+			return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.too_many_files", "")
+		}
+		if rulesTotal+len(cleanContent) > model.MaxAIRulesTotalBytes {
+			return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.too_large", "")
+		}
+	} else if others >= model.MaxAIPromptSkills {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.too_many_files", "")
+	}
+	path := reusePath
+	if path == "" {
+		path = filepath.Join(dir, cleanName+".md")
+	}
+	if err := os.WriteFile(path, []byte(cleanContent), 0o600); err != nil {
+		slog.Warn("ai prompt file write failed", "path", path, "error", err)
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.save_failed", "")
+	}
+	return s.AIPromptLibrary()
+}
+
+func (s *Service) AIPromptDeleteDocument(kind, name string) (model.AIPromptLibrary, error) {
+	if s == nil || strings.TrimSpace(s.dataRoot) == "" {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.delete_failed", "")
+	}
+	dir, ok := aiPromptLibraryDirForKind(s.dataRoot, kind)
+	if !ok {
+		return model.AIPromptLibrary{}, errno.New(errno.CodeInvalidArg, "ai.prompt_library.invalid_kind", "")
+	}
+	cleanName, err := normalizeAIPromptDocumentName(name)
+	if err != nil {
+		return model.AIPromptLibrary{}, err
+	}
+	path := filepath.Join(dir, cleanName+".md")
+	if _, statErr := os.Stat(path); statErr != nil {
+		if os.IsNotExist(statErr) {
+			return model.AIPromptLibrary{}, errno.New(errno.CodeNotFound, "ai.prompt_library.not_found", "")
+		}
+		slog.Warn("ai prompt file stat failed", "path", path, "error", statErr)
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.delete_failed", "")
+	}
+	if err := os.Remove(path); err != nil {
+		slog.Warn("ai prompt file delete failed", "path", path, "error", err)
+		return model.AIPromptLibrary{}, errno.New(errno.CodeStoreFailed, "ai.prompt_library.delete_failed", "")
+	}
+	return s.AIPromptLibrary()
 }

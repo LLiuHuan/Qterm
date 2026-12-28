@@ -7,6 +7,35 @@ export const HELPER_SRC =
 export const HELPER_DST = "/usr/local/bin/qterm-freerdp-helper";
 export const CLI_SRC = "./bin/qterm-cli";
 export const CLI_DST = "/usr/local/bin/qterm-cli";
+export const DEB_PACKAGE_NAME = "lliuhuan-qterm";
+
+export function withDebIdentity(text) {
+  const replacements = [
+    ['name: "qterm"', `name: "${DEB_PACKAGE_NAME}"`],
+    [
+      'dst: "/usr/local/bin/qterm"',
+      `dst: "/usr/local/bin/${DEB_PACKAGE_NAME}"`,
+    ],
+    [
+      'dst: "/usr/share/pixmaps/qterm.png"',
+      `dst: "/usr/share/pixmaps/${DEB_PACKAGE_NAME}.png"`,
+    ],
+    [
+      'src: "./build/linux/qterm.desktop"',
+      `src: "./build/linux/${DEB_PACKAGE_NAME}.desktop"`,
+    ],
+    [
+      'dst: "/usr/share/applications/qterm.desktop"',
+      `dst: "/usr/share/applications/${DEB_PACKAGE_NAME}.desktop"`,
+    ],
+  ];
+  for (const [from, to] of replacements) {
+    if (!text.includes(from))
+      throw new Error(`nfpm 配置缺少 DEB 身份锚点：${from}`);
+    text = text.replace(from, to);
+  }
+  return text;
+}
 
 export function withRdpHelper(text, present) {
   if (!present) return text;
@@ -37,14 +66,22 @@ function main() {
   const here = dirname(fileURLToPath(import.meta.url));
   const root = resolve(here, "../../..");
   const source = join(here, "nfpm.yaml");
-  const target = join(here, "nfpm.generated.yaml");
   const present = existsSync(join(root, HELPER_SRC));
   const cliPresent = existsSync(join(root, CLI_SRC));
 
-  const rendered = withCLI(
-    withRdpHelper(readFileSync(source, "utf8"), present),
-    cliPresent,
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--deb")) {
+    throw new Error("用法：node build/linux/nfpm/render-config.mjs [--deb]");
+  }
+  const isDeb = args[0] === "--deb";
+
+  const target = join(
+    here,
+    isDeb ? "nfpm.deb.generated.yaml" : "nfpm.generated.yaml",
   );
+  const base = readFileSync(source, "utf8");
+  const config = isDeb ? withDebIdentity(base) : base;
+  const rendered = withCLI(withRdpHelper(config, present), cliPresent);
   writeFileSync(target, rendered);
   const note = present
     ? "已包含 RDP helper"

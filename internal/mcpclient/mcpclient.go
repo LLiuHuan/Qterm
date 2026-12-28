@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,6 +46,8 @@ var (
 	ErrProtocol = errors.New("mcp protocol error")
 
 	ErrUnsupportedTransport = errors.New("unsupported mcp transport")
+
+	ErrSessionExpired = errors.New("mcp session expired")
 )
 
 type Config struct {
@@ -54,6 +57,10 @@ type Config struct {
 	Env       map[string]string
 	URL       string
 	Headers   map[string]string
+
+	ReuseSession bool
+
+	SessionKey string
 }
 
 type ToolInfo struct {
@@ -232,6 +239,7 @@ type session struct {
 	tr     transport
 	nextID int64
 	info   ServerInfo
+	shared *sharedHTTPSession
 }
 
 func newSession(ctx context.Context, cfg Config) (*session, error) {
@@ -244,6 +252,9 @@ func newSession(ctx context.Context, cfg Config) (*session, error) {
 		defer cancel()
 	}
 	transportKind := strings.ToLower(strings.TrimSpace(cfg.Transport))
+	if transportKind == "http" && cfg.ReuseSession {
+		return acquireSharedHTTPSession(ctx, cfg)
+	}
 	var tr transport
 	var err error
 	switch transportKind {
@@ -265,7 +276,90 @@ func newSession(ctx context.Context, cfg Config) (*session, error) {
 	return sess, nil
 }
 
+const sharedSessionIdleTTL = 5 * time.Minute
+
+var (
+	sharedSessionsMu sync.Mutex
+	sharedSessions   = map[string]*sharedHTTPSession{}
+)
+
+type sharedHTTPSession struct {
+	mu       sync.Mutex
+	tr       *httpTransport
+	info     ServerInfo
+	ready    bool
+	lastUsed time.Time
+}
+
+func sharedSessionCacheKey(cfg Config) string {
+	payload, _ := json.Marshal(struct {
+		Transport string
+		Command   string
+		Args      []string
+		Env       map[string]string
+		URL       string
+		Headers   map[string]string
+	}{
+		Transport: strings.ToLower(strings.TrimSpace(cfg.Transport)),
+		Command:   cfg.Command,
+		Args:      cfg.Args,
+		Env:       cfg.Env,
+		URL:       cfg.URL,
+		Headers:   cfg.Headers,
+	})
+	return cfg.SessionKey + ":" + fmt.Sprintf("%x", sha256.Sum256(payload))
+}
+
+func acquireSharedHTTPSession(ctx context.Context, cfg Config) (*session, error) {
+	key := sharedSessionCacheKey(cfg)
+	sharedSessionsMu.Lock()
+	entry := sharedSessions[key]
+	if entry == nil {
+		entry = &sharedHTTPSession{}
+		sharedSessions[key] = entry
+	}
+	sharedSessionsMu.Unlock()
+
+	entry.mu.Lock()
+	if entry.ready && time.Since(entry.lastUsed) > sharedSessionIdleTTL {
+		_ = entry.tr.close()
+		entry.tr = nil
+		entry.ready = false
+	}
+	if !entry.ready {
+		tr := newHTTPTransport(cfg)
+		s := &session{tr: tr}
+		if err := s.initialize(ctx); err != nil {
+			_ = tr.close()
+			entry.mu.Unlock()
+			return nil, err
+		}
+		entry.tr = tr
+		entry.info = s.info
+		entry.ready = true
+		tr.onSessionExpired = func() {
+			if entry.ready && entry.tr == tr {
+				entry.ready = false
+				entry.tr = nil
+			}
+		}
+	}
+	entry.lastUsed = time.Now()
+
+	return &session{tr: entry.tr, info: entry.info, shared: entry}, nil
+}
+
+func (e *sharedHTTPSession) release() {
+	e.lastUsed = time.Now()
+	e.mu.Unlock()
+}
+
 func (s *session) close() {
+	if s != nil && s.shared != nil {
+		s.shared.release()
+		s.shared = nil
+		return
+	}
 	if s == nil || s.tr == nil {
 		return
 	}
@@ -869,6 +963,8 @@ type httpTransport struct {
 	client          *http.Client
 	protocolVersion string
 	sessionID       string
+
+	onSessionExpired func()
 }
 
 func newHTTPTransport(cfg Config) *httpTransport {
@@ -900,6 +996,12 @@ func (t *httpTransport) request(ctx context.Context, id int64, method string, pa
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode == http.StatusNotFound && t.sessionID != "" {
+			if t.onSessionExpired != nil {
+				t.onSessionExpired()
+			}
+			return nil, fmt.Errorf("%w: http 404", ErrSessionExpired)
+		}
 		return nil, fmt.Errorf("%w: http status %d", ErrTransport, resp.StatusCode)
 	}
 	if value := strings.TrimSpace(resp.Header.Get("Mcp-Session-Id")); value != "" {

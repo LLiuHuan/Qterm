@@ -10,12 +10,17 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -31,6 +36,12 @@ const (
 	s3MaxAccessKeyIDBytes  = 256
 	s3MaxSecretAccessBytes = 1024
 	s3MaxErrorCodeBytes    = 64
+
+	s3MaxLogMessageBytes = 512
+	s3MaxLogFieldBytes   = 256
+
+	s3MaxUserDetailBytes  = 200
+	s3MaxUserMessageBytes = 120
 )
 
 type S3Store struct {
@@ -40,6 +51,7 @@ type S3Store struct {
 	root            string
 	accessKeyID     string
 	secretAccessKey string
+	virtualHost     bool
 	client          *http.Client
 	now             func() time.Time
 }
@@ -47,11 +59,22 @@ type S3Store struct {
 var _ Store = (*S3Store)(nil)
 
 func NewS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey string) (*S3Store, error) {
+	return newS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey, false)
+}
+
+func NewS3StoreWithVirtualHost(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey string, virtualHost bool) (*S3Store, error) {
+	return newS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey, virtualHost)
+}
+
+func newS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey string, virtualHost bool) (*S3Store, error) {
 	base, err := parseS3Endpoint(endpoint)
 	if err != nil {
 		return nil, err
 	}
 	if !validS3Region(region) || !validS3Bucket(bucket) {
+		return nil, ErrInvalidInput
+	}
+	if virtualHost && !s3VirtualHostEndpointValid(base.String()) {
 		return nil, ErrInvalidInput
 	}
 	if strings.TrimSpace(prefix) != prefix {
@@ -75,6 +98,7 @@ func NewS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey s
 		root:            root,
 		accessKeyID:     accessKeyID,
 		secretAccessKey: secretAccessKey,
+		virtualHost:     virtualHost,
 		now:             time.Now,
 		client: &http.Client{
 			Timeout: s3DefaultTimeout,
@@ -85,6 +109,39 @@ func NewS3Store(endpoint, region, bucket, prefix, accessKeyID, secretAccessKey s
 		},
 	}
 	return store, nil
+}
+
+func s3VirtualHostEndpointValid(endpoint string) bool {
+	u, err := parseS3Endpoint(endpoint)
+	if err != nil {
+		return false
+	}
+	if u.Path != "" {
+		return false
+	}
+	host := u.Hostname()
+	if host == "" || strings.Contains(host, "%") || net.ParseIP(host) != nil {
+		return false
+	}
+
+	if !strings.Contains(host, ".") {
+		return false
+	}
+	if len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func parseS3Endpoint(endpoint string) (*url.URL, error) {
@@ -139,28 +196,46 @@ func (s *S3Store) basePath() string {
 }
 
 func (s *S3Store) objectPath(key string) string {
+	if s.virtualHost {
+		return "/" + s.root + key
+	}
 	return s.basePath() + "/" + s.bucket + "/" + s.root + key
 }
 
 func (s *S3Store) listPath() string {
+	if s.virtualHost {
+
+		return "/"
+	}
 
 	return s.basePath() + "/" + s.bucket
+}
+
+func (s *S3Store) requestHost() string {
+	if !s.virtualHost {
+		return strings.ToLower(s.base.Host)
+	}
+	host := strings.ToLower(s.bucket) + "." + strings.ToLower(s.base.Hostname())
+	if port := s.base.Port(); port != "" {
+		return net.JoinHostPort(host, port)
+	}
+	return host
 }
 
 func (s *S3Store) signAndDo(ctx context.Context, method, decodedPath string, query url.Values, body []byte) ([]byte, int, error) {
 	req, err := s.newSignedRequest(ctx, method, decodedPath, query, body)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %w", ErrTargetTransport, err)
+		return nil, 0, newTargetTransportError(err)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %w", ErrTargetTransport, err)
+		return nil, 0, newTargetTransportError(err)
 	}
 	defer resp.Body.Close()
 	limited := io.LimitReader(resp.Body, storeMaxObjectBytes+1)
 	data, readErr := io.ReadAll(limited)
 	if readErr != nil {
-		return nil, resp.StatusCode, fmt.Errorf("%w: %w", ErrTargetTransport, readErr)
+		return nil, resp.StatusCode, newTargetTransportError(readErr)
 	}
 	if int64(len(data)) > storeMaxObjectBytes {
 		return nil, resp.StatusCode, fmt.Errorf("%w: response too large", ErrTargetRejected)
@@ -175,7 +250,7 @@ func (s *S3Store) newSignedRequest(ctx context.Context, method, decodedPath stri
 	payloadHash := sha256HexValue(body)
 	canonicalURI := encodeS3Path(decodedPath)
 	canonicalQuery := canonS3Query(query)
-	host := strings.ToLower(s.base.Host)
+	host := s.requestHost()
 	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
 	canonicalHeaders := "host:" + strings.TrimSpace(host) + "\n" +
 		"x-amz-content-sha256:" + payloadHash + "\n" +
@@ -196,6 +271,7 @@ func (s *S3Store) newSignedRequest(ctx context.Context, method, decodedPath stri
 		", SignedHeaders=" + signedHeaders + ", Signature=" + signature
 
 	target := *s.base
+	target.Host = host
 	target.Path = decodedPath
 	target.RawPath = canonicalURI
 	target.RawQuery = canonicalQuery
@@ -316,15 +392,72 @@ func canonS3Query(values url.Values) string {
 }
 
 type s3ErrorResponseXML struct {
-	Code string `xml:"Code"`
+	Code          string `xml:"Code"`
+	Message       string `xml:"Message"`
+	Resource      string `xml:"Resource"`
+	RequestID     string `xml:"RequestId"`
+	HostID        string `xml:"HostId"`
+	BucketName    string `xml:"BucketName"`
+	Key           string `xml:"Key"`
+	Region        string `xml:"Region"`
+	ArgumentName  string `xml:"ArgumentName"`
+	ArgumentValue string `xml:"ArgumentValue"`
+	Details       string `xml:"Details"`
+}
+
+var s3SensitiveLogPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)authorization\s*[:=]\s*[^\s][^\r\n]*`),
+	regexp.MustCompile(`(?i)(?:x-amz-)?signature\s*[:=]\s*[0-9a-f]+`),
+	regexp.MustCompile(`(?i)x-amz-credential\s*[:=]\s*\S+`),
+	regexp.MustCompile(`(?i)x-amz-security-token\s*[:=]\s*\S+`),
+	regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`),
+}
+
+type s3HTTPStatusError struct {
+	kind   error
+	method string
+	status int
+	code   string
+	detail string
+}
+
+func (e *s3HTTPStatusError) Error() string {
+	suffix := ""
+	if e.code != "" {
+		suffix = " (" + e.code + ")"
+	}
+	return fmt.Sprintf("%s: %s HTTP %d%s", e.kind, e.method, e.status, suffix)
+}
+
+func (e *s3HTTPStatusError) Unwrap() error {
+	return e.kind
+}
+
+func (e *s3HTTPStatusError) safeTargetDetail() string {
+	if e.detail != "" {
+		return e.detail
+	}
+	detail := e.method + " HTTP " + strconv.Itoa(e.status)
+	if e.code != "" {
+		detail += " (" + e.code + ")"
+	}
+	return detail
+}
+
+func parseS3ErrorBody(body []byte) (s3ErrorResponseXML, bool) {
+	var parsed s3ErrorResponseXML
+	if len(body) == 0 {
+		return parsed, false
+	}
+	if err := xml.Unmarshal(body, &parsed); err != nil {
+		return s3ErrorResponseXML{}, false
+	}
+	return parsed, true
 }
 
 func s3ErrorCodeFromBody(body []byte) string {
-	if len(body) == 0 {
-		return ""
-	}
-	var parsed s3ErrorResponseXML
-	if err := xml.Unmarshal(body, &parsed); err != nil {
+	parsed, ok := parseS3ErrorBody(body)
+	if !ok {
 		return ""
 	}
 	code := strings.TrimSpace(parsed.Code)
@@ -341,17 +474,141 @@ func s3ErrorCodeFromBody(body []byte) string {
 	return code
 }
 
-func s3StatusError(method string, status int, body []byte) error {
-	code := s3ErrorCodeFromBody(body)
-	suffix := ""
-	if code != "" {
-		suffix = " (" + code + ")"
+func s3LogSafeText(value string, limit int, secrets ...string) string {
+	if limit <= 0 {
+		return ""
 	}
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	var b strings.Builder
+	lastSpace := false
+	for _, r := range value {
+		if r == utf8.RuneError {
+			continue
+		}
+		space := unicode.IsSpace(r) || unicode.IsControl(r)
+		if space {
+			if !lastSpace && b.Len() > 0 {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		lastSpace = false
+		if b.Len()+utf8.RuneLen(r) > limit {
+			break
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	for _, secret := range secrets {
+		if len(secret) >= 4 {
+			out = strings.ReplaceAll(out, secret, "[redacted]")
+		}
+	}
+	for _, pattern := range s3SensitiveLogPatterns {
+		out = pattern.ReplaceAllString(out, "[redacted]")
+	}
+	for len(out) > limit {
+		_, size := utf8.DecodeLastRuneInString(out)
+		out = out[:len(out)-size]
+	}
+	return strings.TrimSpace(out)
+}
+
+func logS3RequestFailure(method string, status int, parsed s3ErrorResponseXML, accessKeyID, secretAccessKey string) {
+	attrs := []any{"event", "backup.s3.request_failed", "method", method, "status", status}
+	add := func(key, value string, limit int) {
+		if safe := s3LogSafeText(value, limit, accessKeyID, secretAccessKey); safe != "" {
+			attrs = append(attrs, key, safe)
+		}
+	}
+	add("code", parsed.Code, s3MaxErrorCodeBytes)
+	add("message", parsed.Message, s3MaxLogMessageBytes)
+	add("requestId", parsed.RequestID, s3MaxLogFieldBytes)
+	add("hostId", parsed.HostID, s3MaxLogFieldBytes)
+	add("resource", parsed.Resource, s3MaxLogFieldBytes)
+	add("bucket", parsed.BucketName, s3MaxLogFieldBytes)
+	add("key", parsed.Key, s3MaxLogFieldBytes)
+	add("region", parsed.Region, 128)
+	add("argumentName", parsed.ArgumentName, 128)
+	add("argumentValue", parsed.ArgumentValue, s3MaxLogFieldBytes)
+	add("details", parsed.Details, s3MaxLogMessageBytes)
+	slog.Warn("backup.s3 request failed", attrs...)
+}
+
+func s3UserDetail(method string, status int, code string, parsed s3ErrorResponseXML, accessKeyID, secretAccessKey string) string {
+	detail := method + " HTTP " + strconv.Itoa(status)
+	if code != "" {
+		detail += " (" + code + ")"
+	}
+	remaining := s3MaxUserDetailBytes - len(detail) - 2
+	if remaining > s3MaxUserMessageBytes {
+		remaining = s3MaxUserMessageBytes
+	}
+	if message := s3LogSafeText(parsed.Message, remaining, accessKeyID, secretAccessKey); message != "" {
+		detail += ": " + message
+	}
+
+	fields := []struct {
+		name  string
+		value string
+		limit int
+	}{
+		{"requestId", parsed.RequestID, 96},
+		{"hostId", parsed.HostID, 96},
+		{"region", parsed.Region, 48},
+		{"argumentName", parsed.ArgumentName, 64},
+		{"argumentValue", parsed.ArgumentValue, 96},
+		{"details", parsed.Details, 120},
+		{"resource", parsed.Resource, 96},
+		{"bucket", parsed.BucketName, 64},
+		{"key", parsed.Key, 96},
+	}
+	for _, field := range fields {
+		prefix := "; " + field.name + "="
+		remaining := s3MaxUserDetailBytes - len(detail) - len(prefix)
+		if remaining <= 0 {
+			break
+		}
+		value := s3LogSafeText(field.value, field.limit, accessKeyID, secretAccessKey)
+		if value == "" {
+			continue
+		}
+
+		if len(value) > remaining {
+			continue
+		}
+		detail += prefix + value
+	}
+	return detail
+}
+
+func s3StatusError(method string, status int, body []byte) error {
+	return buildS3StatusError(method, status, body, "", "")
+}
+
+func (s *S3Store) s3StatusError(method string, status int, body []byte) error {
+	return buildS3StatusError(method, status, body, s.accessKeyID, s.secretAccessKey)
+}
+
+func buildS3StatusError(method string, status int, body []byte, accessKeyID, secretAccessKey string) error {
+	parsed, _ := parseS3ErrorBody(body)
+	code := s3ErrorCodeFromBody(body)
+	kind := ErrTargetRejected
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("%w: %s HTTP %d%s", ErrTargetAuth, method, status, suffix)
-	default:
-		return fmt.Errorf("%w: %s HTTP %d%s", ErrTargetRejected, method, status, suffix)
+		kind = ErrTargetAuth
+	}
+	logS3RequestFailure(method, status, parsed, accessKeyID, secretAccessKey)
+	return &s3HTTPStatusError{
+		kind:   kind,
+		method: method,
+		status: status,
+		code:   code,
+		detail: s3UserDetail(method, status, code, parsed, accessKeyID, secretAccessKey),
 	}
 }
 
@@ -396,7 +653,7 @@ func (s *S3Store) Get(ctx context.Context, key string) ([]byte, error) {
 	case http.StatusNotFound:
 		return nil, ErrObjectNotFound
 	default:
-		return nil, s3StatusError(http.MethodGet, status, data)
+		return nil, s.s3StatusError(http.MethodGet, status, data)
 	}
 }
 
@@ -415,7 +672,7 @@ func (s *S3Store) Put(ctx context.Context, key string, data []byte) error {
 	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
 		return nil
 	default:
-		return s3StatusError(http.MethodPut, status, body)
+		return s.s3StatusError(http.MethodPut, status, body)
 	}
 }
 
@@ -431,7 +688,7 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	case http.StatusOK, http.StatusNoContent, http.StatusNotFound:
 		return nil
 	default:
-		return s3StatusError(http.MethodDelete, status, body)
+		return s.s3StatusError(http.MethodDelete, status, body)
 	}
 }
 
@@ -513,7 +770,7 @@ func (s *S3Store) List(ctx context.Context, prefix string) ([]ObjectInfo, error)
 		}
 		if status != http.StatusOK {
 
-			return nil, s3StatusError(http.MethodGet, status, body)
+			return nil, s.s3StatusError(http.MethodGet, status, body)
 		}
 		var result s3ListBucketResult
 		if err := xml.Unmarshal(body, &result); err != nil {

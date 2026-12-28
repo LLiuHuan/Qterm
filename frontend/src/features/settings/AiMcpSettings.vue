@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Check, Copy, Pencil, Play, Plus, RefreshCw, Server, Trash2, Wrench, X } from '@lucide/vue'
+import { Check, Copy, Pencil, Play, Plus, Server, Trash2, Wrench, X } from '@lucide/vue'
 import {
   IconButton,
   QtermButton,
@@ -10,6 +10,7 @@ import {
   QtermSettingsSectionHeader,
   QtermSwitch,
   QtermTextarea,
+  RefreshIconButton,
   SegmentedTabs,
 } from '../../components/common'
 import { QtermDialog, QtermDialogContent, QtermDialogFooter, QtermDialogHeader } from '../../components/common/dialog'
@@ -18,17 +19,25 @@ import { useI18n } from '../../locales'
 import { aiErrorMessage } from '../../services/ai'
 import {
   MAX_AI_MCP_SERVERS,
+  completeAIMcpOAuth,
+  disconnectAIMcpOAuth,
   deleteAIMcpServer,
   loadAIExternalAgentAccess,
+  loadAIMcpOAuthStatus,
   loadAIMcpServerTools,
   loadAIMcpServers,
+  loadAIMcpToolPolicies,
   saveAIMcpServer,
+  setAIMcpToolPolicy,
+  startAIMcpOAuth,
   testAIMcpServer,
   type AIExternalAgentAccess,
   type AIMcpServer,
   type AIMcpToolInfo,
+  type AIMcpToolPolicy,
 } from '../../services/aiMcp'
 import { writeClipboardText } from '../../services/clipboard'
+import { openExternalUrl } from '../../services/externalLink'
 import { toast } from '../../services/toast'
 
 type McpTransport = 'stdio' | 'http'
@@ -77,13 +86,28 @@ const form = reactive({
   enabled: true,
   env: [] as KeyValueRow[],
   headers: [] as KeyValueRow[],
+  oauth: false,
+  oauthClientId: '',
 })
 
 const testingForm = ref(false)
 const toolsOpen = ref(false)
+const toolsServerId = ref('')
 const toolsServerName = ref('')
 const toolsProtocol = ref('')
 const tools = ref<AIMcpToolInfo[]>([])
+const policies = ref<AIMcpToolPolicy[]>([])
+const policyBusy = ref('')
+
+const oauthStatus = ref<Record<string, boolean>>({})
+const oauthOpen = ref(false)
+const oauthServerId = ref('')
+const oauthServerName = ref('')
+const oauthAuthUrl = ref('')
+const oauthCallback = ref('')
+const oauthError = ref('')
+const oauthStarting = ref(false)
+const oauthCompleting = ref(false)
 
 const external = ref<AIExternalAgentAccess | null>(null)
 const copiedKey = ref('')
@@ -103,16 +127,26 @@ const toolsDescription = computed(() => {
   return toolsServerName.value
 })
 
-const externalItems = computed(() => {
-  const value = external.value
-  if (!value) return []
+function toolPolicyKey(serverId: string, tool: string): string {
+  return `${serverId}:${tool}`
+}
+
+function toolPolicy(serverId: string, tool: string): string {
+  return policies.value.find((entry) => entry.serverId === serverId && entry.tool === tool)?.policy ?? ''
+}
+
+function policyOptions(disabled: boolean) {
   return [
-    { key: 'command', label: t('settings.ai.mcp.externalCommand'), value: value.command },
-    { key: 'claudeReadWrite', label: t('settings.ai.mcp.externalClaudeReadWrite'), value: value.claudeReadWrite },
-    { key: 'claudeReadOnly', label: t('settings.ai.mcp.externalClaudeReadOnly'), value: value.claudeReadOnly },
-    { key: 'jsonReadWrite', label: t('settings.ai.mcp.externalJSONReadWrite'), value: value.jsonReadWrite },
-    { key: 'jsonReadOnly', label: t('settings.ai.mcp.externalJSONReadOnly'), value: value.jsonReadOnly },
+    { value: '', label: t('settings.ai.mcp.toolPolicyAsk'), disabled },
+    { value: 'allow', label: t('settings.ai.mcp.toolPolicyAllow'), disabled },
+    { value: 'deny', label: t('settings.ai.mcp.toolPolicyDeny'), disabled },
   ]
+}
+
+const externalPrompt = computed(() => {
+  const value = external.value
+  if (!value) return ''
+  return t('settings.ai.mcp.externalPrompt', { command: value.command })
 })
 
 function describeError(cause: unknown, fallbackKey: string): string {
@@ -135,6 +169,8 @@ function resetForm(): void {
   form.enabled = true
   form.env = []
   form.headers = []
+  form.oauth = false
+  form.oauthClientId = ''
   formError.value = ''
 }
 
@@ -158,6 +194,8 @@ function openEdit(server: AIMcpServer): void {
   form.enabled = server.enabled
   form.env = rowsFromMap(server.env)
   form.headers = rowsFromMap(server.headers)
+  form.oauth = server.oauth === true
+  form.oauthClientId = server.oauthClientId ?? ''
   formError.value = ''
   editorOpen.value = true
 }
@@ -184,6 +222,8 @@ function buildFormInput(): AIMcpServer {
     ...base,
     url: form.url.trim(),
     headers: mapFromRows(form.headers),
+    oauth: form.oauth,
+    ...(form.oauth ? { oauthClientId: form.oauthClientId.trim() } : {}),
   }
 }
 
@@ -196,11 +236,28 @@ function replaceServer(saved: AIMcpServer): void {
   }
 }
 
+async function refreshOAuthStatus(server: AIMcpServer): Promise<void> {
+  if (!server.oauth || server.transport !== 'http') {
+    delete oauthStatus.value[server.id]
+    return
+  }
+  try {
+    oauthStatus.value[server.id] = (await loadAIMcpOAuthStatus(server.id)).authorized
+  } catch {
+    oauthStatus.value[server.id] = false
+  }
+}
+
+async function refreshOAuthStatuses(): Promise<void> {
+  await Promise.all(servers.value.map((server) => refreshOAuthStatus(server)))
+}
+
 async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
     servers.value = await loadAIMcpServers()
+    await refreshOAuthStatuses()
   } catch (loadCause) {
     loadError.value = describeError(loadCause, 'settings.ai.mcp.errorLoad')
   } finally {
@@ -211,6 +268,11 @@ async function load(): Promise<void> {
   } catch {
     external.value = null
   }
+  try {
+    policies.value = await loadAIMcpToolPolicies()
+  } catch {
+    policies.value = []
+  }
 }
 
 async function submit(): Promise<void> {
@@ -220,6 +282,7 @@ async function submit(): Promise<void> {
   try {
     const saved = await saveAIMcpServer(buildFormInput())
     replaceServer(saved)
+    if (saved.oauth) void refreshOAuthStatus(saved)
     editorOpen.value = false
     toast.success(t(editingId.value ? 'settings.ai.mcp.updated' : 'settings.ai.mcp.saved'))
   } catch (saveCause) {
@@ -256,11 +319,25 @@ async function testServer(server: AIMcpServer): Promise<void> {
   }
 }
 
+async function updateToolPolicy(serverId: string, tool: AIMcpToolInfo, policy: string): Promise<void> {
+  if (!serverId || !tool.name || policyBusy.value) return
+  policyBusy.value = toolPolicyKey(serverId, tool.name)
+  try {
+    policies.value = await setAIMcpToolPolicy(serverId, tool.name, policy)
+    toast.success(t('settings.ai.mcp.toolPolicySaved', { tool: tool.name }))
+  } catch (policyCause) {
+    toast.error(describeError(policyCause, 'settings.ai.mcp.toolPolicyError'))
+  } finally {
+    policyBusy.value = ''
+  }
+}
+
 async function discover(server: AIMcpServer): Promise<void> {
   if (rowBusy.value) return
   rowBusy.value = `${server.id}:discover`
   try {
     const result = await loadAIMcpServerTools(server.id)
+    toolsServerId.value = server.id
     toolsServerName.value = result.serverName || server.name
     toolsProtocol.value = result.protocolVersion ?? ''
     tools.value = result.tools ?? []
@@ -291,10 +368,70 @@ async function confirmDelete(server: AIMcpServer): Promise<void> {
   try {
     await deleteAIMcpServer(server.id)
     servers.value = servers.value.filter((entry) => entry.id !== server.id)
+    delete oauthStatus.value[server.id]
     deletingId.value = ''
     toast.success(t('settings.ai.mcp.deleted'))
   } catch (deleteCause) {
     toast.error(describeError(deleteCause, 'settings.ai.mcp.errorDelete'))
+  } finally {
+    rowBusy.value = ''
+  }
+}
+
+async function beginOAuth(server: AIMcpServer): Promise<void> {
+  if (oauthStarting.value || rowBusy.value) return
+  oauthServerId.value = server.id
+  oauthServerName.value = server.name
+  oauthAuthUrl.value = ''
+  oauthCallback.value = ''
+  oauthError.value = ''
+  oauthOpen.value = true
+  oauthStarting.value = true
+  try {
+    const started = await startAIMcpOAuth(server.id)
+    oauthAuthUrl.value = started.authUrl
+    await openExternalUrl(started.authUrl)
+  } catch (startCause) {
+    oauthError.value = describeError(startCause, 'settings.ai.mcp.oauth.startFailed')
+  } finally {
+    oauthStarting.value = false
+  }
+}
+
+async function reopenOAuthPage(): Promise<void> {
+  if (oauthAuthUrl.value) await openExternalUrl(oauthAuthUrl.value)
+}
+
+async function completeOAuth(): Promise<void> {
+  if (oauthStarting.value || oauthCompleting.value || !oauthServerId.value) return
+  const callback = oauthCallback.value.trim()
+  if (!callback) {
+    oauthError.value = t('settings.ai.mcp.oauth.callbackRequired')
+    return
+  }
+  oauthCompleting.value = true
+  oauthError.value = ''
+  try {
+    const status = await completeAIMcpOAuth(oauthServerId.value, callback)
+    oauthStatus.value[oauthServerId.value] = status.authorized
+    oauthOpen.value = false
+    toast.success(t('settings.ai.mcp.oauth.authorizedToast'))
+  } catch (completeCause) {
+    oauthError.value = describeError(completeCause, 'settings.ai.mcp.oauth.completeFailed')
+  } finally {
+    oauthCompleting.value = false
+  }
+}
+
+async function disconnectOAuth(server: AIMcpServer): Promise<void> {
+  if (rowBusy.value) return
+  rowBusy.value = `${server.id}:oauth`
+  try {
+    await disconnectAIMcpOAuth(server.id)
+    oauthStatus.value[server.id] = false
+    toast.success(t('settings.ai.mcp.oauth.disconnectedToast'))
+  } catch (disconnectCause) {
+    toast.error(describeError(disconnectCause, 'settings.ai.mcp.oauth.disconnectFailed'))
   } finally {
     rowBusy.value = ''
   }
@@ -327,12 +464,16 @@ onMounted(() => {
     >
       <template #actions>
         <div class="flex items-center gap-2">
-          <IconButton :label="t('settings.ai.mcp.refresh')" size="icon-sm" :disabled="loading" @click="load">
-            <RefreshCw :size="14" />
-          </IconButton>
           <QtermButton size="sm" class="text-xs" type="button" :disabled="loading" data-ai-mcp-add @click="openCreate">
             <Plus :size="14" />{{ t('settings.ai.mcp.add') }}
           </QtermButton>
+          <RefreshIconButton
+            :label="t('settings.ai.mcp.refresh')"
+            :spinning="loading"
+            :disabled="loading"
+            data-ai-mcp-refresh
+            @click="load"
+          />
         </div>
       </template>
     </QtermSettingsSectionHeader>
@@ -389,6 +530,51 @@ onMounted(() => {
             <code class="min-w-0 truncate font-mono text-[11px] text-qt-muted" data-ai-mcp-server-summary>
               {{ serverSummary(server) }}
             </code>
+            <div
+              v-if="server.oauth && server.transport === 'http'"
+              class="mt-0.5 flex flex-wrap items-center gap-1.5"
+              data-ai-mcp-oauth-row
+            >
+              <span
+                class="shrink-0 rounded-full border border-solid px-1.5 py-0.5 text-[10px]"
+                :class="
+                  oauthStatus[server.id] ? 'border-qt-accent/40 text-qt-accent' : 'border-qt-border text-qt-muted'
+                "
+                data-ai-mcp-oauth-state
+                :data-authorized="oauthStatus[server.id] ? 'true' : 'false'"
+              >
+                {{
+                  oauthStatus[server.id]
+                    ? t('settings.ai.mcp.oauth.authorized')
+                    : t('settings.ai.mcp.oauth.unauthorized')
+                }}
+              </span>
+              <QtermButton
+                size="xs"
+                variant="outline"
+                type="button"
+                class="h-6! min-h-6! text-[11px]"
+                :disabled="rowBusy !== ''"
+                data-ai-mcp-oauth-connect
+                @click="beginOAuth(server)"
+              >
+                {{
+                  oauthStatus[server.id] ? t('settings.ai.mcp.oauth.reauthorize') : t('settings.ai.mcp.oauth.authorize')
+                }}
+              </QtermButton>
+              <QtermButton
+                v-if="oauthStatus[server.id]"
+                size="xs"
+                variant="ghost"
+                type="button"
+                class="h-6! min-h-6! text-[11px]"
+                :disabled="rowBusy !== ''"
+                data-ai-mcp-oauth-disconnect
+                @click="disconnectOAuth(server)"
+              >
+                {{ t('settings.ai.mcp.oauth.disconnect') }}
+              </QtermButton>
+            </div>
           </div>
 
           <div v-if="deletingId === server.id" class="flex shrink-0 items-center gap-2" data-ai-mcp-delete-confirm-row>
@@ -467,42 +653,31 @@ onMounted(() => {
       </div>
     </div>
 
-    <template v-if="externalItems.length > 0">
+    <template v-if="externalPrompt">
       <QtermSettingsSectionHeader
         class="settings-subsection-header mt-2"
         :label="t('settings.ai.mcp.externalTitle')"
         :description="t('settings.ai.mcp.externalDescription')"
       />
       <div
-        class="settings-card flex flex-col gap-3 rounded-xl border border-solid border-qt-border px-3 py-3 [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
+        class="settings-card rounded-xl border border-solid border-qt-border px-3 py-3 [background:color-mix(in_srgb,var(--qt-panel)_32%,transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"
         data-ai-mcp-external
       >
-        <div
-          v-for="item in externalItems"
-          :key="item.key"
-          class="flex min-w-0 flex-col gap-1"
-          :data-ai-mcp-external-item="item.key"
-        >
-          <div class="flex-cb gap-2">
-            <span class="text-xs text-qt-muted">{{ item.label }}</span>
-            <QtermButton
-              size="xs"
-              variant="ghost"
-              type="button"
-              class="h-6! min-h-6! shrink-0 gap-1 px-1.5 text-xs"
-              :data-ai-mcp-copy="item.key"
-              @click="copyExternal(item.key, item.value)"
-            >
-              <Check v-if="copiedKey === item.key" :size="12" />
-              <Copy v-else :size="12" />
-              {{ copiedKey === item.key ? t('settings.ai.mcp.copied') : t('settings.ai.mcp.copy') }}
-            </QtermButton>
-          </div>
+        <div class="flex min-w-0 items-start gap-2" data-ai-mcp-external-item="prompt">
           <pre
-            class="m-0 max-h-28 overflow-auto rounded-md border border-solid border-qt-border bg-qt-surface/40 px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap break-all text-qt-text"
-            data-qt-thin-scrollbar
+            class="m-0 min-w-0 flex-1 font-mono text-[11px] leading-5 whitespace-pre-wrap break-words text-qt-text"
             data-ai-mcp-external-value
-            >{{ item.value }}</pre>
+            >{{ externalPrompt }}</pre>
+          <IconButton
+            size="icon-sm"
+            class="shrink-0"
+            :label="copiedKey === 'prompt' ? t('settings.ai.mcp.copied') : t('settings.ai.mcp.copy')"
+            data-ai-mcp-copy="prompt"
+            @click="copyExternal('prompt', externalPrompt)"
+          >
+            <Check v-if="copiedKey === 'prompt'" :size="14" />
+            <Copy v-else :size="14" />
+          </IconButton>
         </div>
       </div>
     </template>
@@ -616,6 +791,33 @@ onMounted(() => {
                 data-ai-mcp-form-url
               />
             </label>
+            <div class="flex-cb gap-3 rounded-md border border-qt-border px-2.5 py-2">
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-xs text-qt-text">{{ t('settings.ai.mcp.oauth.formLabel') }}</span>
+                <span class="text-xs text-qt-muted">{{ t('settings.ai.mcp.oauth.formHelp') }}</span>
+              </div>
+              <QtermSwitch
+                :model-value="form.oauth"
+                :aria-label="t('settings.ai.mcp.oauth.formLabel')"
+                data-ai-mcp-form-oauth
+                @update:model-value="(value) => (form.oauth = value === true)"
+              />
+            </div>
+            <template v-if="form.oauth">
+              <label class="flex flex-col gap-1 text-xs">
+                <span class="text-qt-muted">{{ t('settings.ai.mcp.oauth.clientIdLabel') }}</span>
+                <QtermInput
+                  v-model="form.oauthClientId"
+                  name="mcp-oauth-client-id"
+                  :placeholder="t('settings.ai.mcp.oauth.clientIdPlaceholder')"
+                  data-ai-mcp-form-oauth-client-id
+                />
+                <span class="text-xs text-qt-muted">{{ t('settings.ai.mcp.oauth.clientIdHelp') }}</span>
+              </label>
+              <p class="m-0 text-xs text-qt-muted" data-ai-mcp-form-oauth-hint>
+                {{ t('settings.ai.mcp.oauth.saveFirstHint') }}
+              </p>
+            </template>
             <div class="flex flex-col gap-1 text-xs">
               <div class="flex-cb">
                 <span class="text-qt-muted">{{ t('settings.ai.mcp.headers') }}</span>
@@ -711,6 +913,83 @@ onMounted(() => {
       </QtermDialogContent>
     </QtermDialog>
 
+    <QtermDialog v-model:open="oauthOpen">
+      <QtermDialogContent data-ai-mcp-oauth-dialog>
+        <QtermDialogHeader
+          :title="t('settings.ai.mcp.oauth.title')"
+          :description="t('settings.ai.mcp.oauth.description', { server: oauthServerName })"
+          @close="oauthOpen = false"
+        />
+        <div class="dialog-body flex flex-col gap-3">
+          <QtermFormMessage v-if="oauthError" variant="error" data-ai-mcp-oauth-error>
+            {{ oauthError }}
+          </QtermFormMessage>
+          <p class="m-0 text-xs text-qt-muted" data-ai-mcp-oauth-hint>
+            {{ t('settings.ai.mcp.oauth.stepHint') }}
+          </p>
+          <p v-if="oauthStarting" class="m-0 text-xs text-qt-muted" data-ai-mcp-oauth-starting>
+            {{ t('settings.ai.mcp.oauth.starting') }}
+          </p>
+          <template v-if="oauthAuthUrl">
+            <div class="flex flex-col gap-1 text-xs">
+              <span class="text-qt-muted">{{ t('settings.ai.mcp.oauth.urlLabel') }}</span>
+              <code
+                class="max-h-24 overflow-auto rounded-md border border-solid border-qt-border bg-qt-surface/40 px-2 py-1.5 font-mono text-[11px] break-all whitespace-pre-wrap text-qt-text select-all"
+                data-qt-thin-scrollbar
+                data-ai-mcp-oauth-url
+                >{{ oauthAuthUrl }}</code
+              >
+              <div>
+                <QtermButton
+                  size="xs"
+                  variant="outline"
+                  type="button"
+                  class="h-6! min-h-6! text-xs"
+                  data-ai-mcp-oauth-open
+                  @click="reopenOAuthPage"
+                >
+                  {{ t('settings.ai.mcp.oauth.openAgain') }}
+                </QtermButton>
+              </div>
+            </div>
+            <label class="flex flex-col gap-1 text-xs">
+              <span class="text-qt-muted">{{ t('settings.ai.mcp.oauth.callbackLabel') }}</span>
+              <QtermTextarea
+                v-model="oauthCallback"
+                name="mcp-oauth-callback"
+                :rows="3"
+                :placeholder="t('settings.ai.mcp.oauth.callbackPlaceholder')"
+                data-ai-mcp-oauth-callback
+              />
+              <span class="text-xs text-qt-muted">{{ t('settings.ai.mcp.oauth.callbackHelp') }}</span>
+            </label>
+          </template>
+        </div>
+        <QtermDialogFooter>
+          <QtermButton
+            variant="outline"
+            size="sm"
+            type="button"
+            class="text-xs"
+            data-ai-mcp-oauth-cancel
+            @click="oauthOpen = false"
+          >
+            {{ t('settings.ai.mcp.cancel') }}
+          </QtermButton>
+          <QtermButton
+            type="button"
+            size="sm"
+            class="text-xs"
+            :disabled="oauthStarting || oauthCompleting || !oauthAuthUrl"
+            data-ai-mcp-oauth-complete
+            @click="completeOAuth"
+          >
+            {{ oauthCompleting ? t('settings.ai.mcp.oauth.completing') : t('settings.ai.mcp.oauth.complete') }}
+          </QtermButton>
+        </QtermDialogFooter>
+      </QtermDialogContent>
+    </QtermDialog>
+
     <QtermDialog v-model:open="toolsOpen">
       <QtermDialogContent data-ai-mcp-tools-dialog>
         <QtermDialogHeader
@@ -719,8 +998,8 @@ onMounted(() => {
           @close="toolsOpen = false"
         />
         <div class="dialog-body">
-          <ScrollArea type="hover" :scroll-hide-delay="600" class="h-64">
-            <div class="flex flex-col gap-2 pr-2" data-ai-mcp-tools-list>
+          <ScrollArea type="hover" :scroll-hide-delay="600" class="h-64" data-ai-mcp-tools-scroll>
+            <div class="flex flex-col gap-2" data-ai-mcp-tools-list>
               <QtermEmptyState
                 v-if="tools.length === 0"
                 :icon="Wrench"
@@ -752,6 +1031,18 @@ onMounted(() => {
                 <p class="m-0 mt-1 text-xs text-qt-muted" data-ai-mcp-tool-description>
                   {{ tool.description || t('settings.ai.mcp.toolNoDescription') }}
                 </p>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2" data-ai-mcp-tool-policy-row>
+                  <span class="text-[11px] text-qt-muted" data-ai-mcp-tool-policy-hint>
+                    {{ t('settings.ai.mcp.toolPolicyHint') }}
+                  </span>
+                  <SegmentedTabs
+                    :model-value="toolPolicy(toolsServerId, tool.name)"
+                    :options="policyOptions(policyBusy === toolPolicyKey(toolsServerId, tool.name))"
+                    :label="t('settings.ai.mcp.toolPolicyLabel', { tool: tool.name })"
+                    :data-ai-mcp-tool-policy="tool.name"
+                    @update:model-value="(value) => updateToolPolicy(toolsServerId, tool, value)"
+                  />
+                </div>
               </div>
             </div>
           </ScrollArea>

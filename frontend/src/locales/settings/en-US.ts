@@ -968,6 +968,9 @@ export const settingsCoreEn: Record<string, string> = {
   'appearance.core.color.cursor': 'Cursor',
   'appearance.core.color.cursorAccent': 'Cursor accent',
   'appearance.core.color.selectionBackground': 'Selection background',
+  'appearance.core.color.selectionForeground': 'Selection foreground',
+  'appearance.core.color.selectionInactiveBackground': 'Inactive selection background',
+  'appearance.core.color.fallbackHint': 'Leave empty to follow {label}',
   'appearance.core.color.black': 'Black',
   'appearance.core.color.red': 'Red',
   'appearance.core.color.green': 'Green',
@@ -1237,7 +1240,7 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.title.suffix': ' settings',
   'settings.ai.mcp.title': 'MCP servers',
   'settings.ai.mcp.description':
-    'Let the AI assistant call external MCP tools (stdio subprocess or Streamable HTTP). Every external tool call still asks for your approval.',
+    'Let the AI assistant call external MCP tools (stdio subprocess or Streamable HTTP). Calls ask for approval by default; set a per-tool policy to always allow or deny.',
   'settings.ai.mcp.hint':
     'Server configs are stored in local preferences. Only saved and enabled servers are exposed to the AI; commands, environment variables, and headers are never sent to the model.',
   'settings.ai.mcp.add': 'Add server',
@@ -1302,49 +1305,150 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.ai.mcp.externalTitle': 'Use Qterm from external agents',
   'settings.ai.mcp.externalDescription':
     'Connect the qterm-cli MCP service to Claude Code, Codex, or any MCP-capable agent. They never receive your saved passwords and can only use the tools exposed by qterm-cli.',
+  'settings.ai.mcp.externalPromptLabel': 'Prompt',
+  'settings.ai.mcp.externalPrompt':
+    'Configure Qterm as your MCP server (stdio). In your MCP client, add a server named "qterm" with the command: {command} mcp. Append --read-only if you only need read-only diagnostics. Once connected, use the qterm MCP tools to inspect hosts and sessions and to run operations after I confirm them.',
   'settings.ai.mcp.externalCommand': 'qterm-cli command',
   'settings.ai.mcp.externalClaudeReadWrite': 'Claude Code (read-write)',
   'settings.ai.mcp.externalClaudeReadOnly': 'Claude Code (read-only)',
   'settings.ai.mcp.externalJSONReadWrite': 'Generic MCP JSON (read-write)',
   'settings.ai.mcp.externalJSONReadOnly': 'Generic MCP JSON (read-only)',
+  'settings.ai.mcp.oauth.title': 'OAuth authorization',
+  'settings.ai.mcp.oauth.description':
+    'Authorize “{server}” with OAuth. Tokens are encrypted and stored locally, never in the server configuration.',
+  'settings.ai.mcp.oauth.formLabel': 'Enable OAuth authorization',
+  'settings.ai.mcp.oauth.formHelp':
+    'When enabled, connections use an OAuth access token and override the static Authorization header above; when off, static headers are used.',
+  'settings.ai.mcp.oauth.clientIdLabel': 'Client ID (optional)',
+  'settings.ai.mcp.oauth.clientIdPlaceholder': 'Leave empty to register an OAuth client dynamically',
+  'settings.ai.mcp.oauth.clientIdHelp':
+    'Only MCP servers supporting OAuth 2.0 authorization code with PKCE can be authorized.',
+  'settings.ai.mcp.oauth.saveFirstHint':
+    'Save the server first, then choose Authorize in the list. With OAuth enabled, connection tests use the saved token.',
+  'settings.ai.mcp.oauth.authorized': 'Authorized',
+  'settings.ai.mcp.oauth.unauthorized': 'Not authorized',
+  'settings.ai.mcp.oauth.authorize': 'Authorize',
+  'settings.ai.mcp.oauth.reauthorize': 'Reauthorize',
+  'settings.ai.mcp.oauth.disconnect': 'Disconnect',
+  'settings.ai.mcp.oauth.starting': 'Requesting authorization URL…',
+  'settings.ai.mcp.oauth.urlLabel': 'Authorization URL',
+  'settings.ai.mcp.oauth.openAgain': 'Open browser again',
+  'settings.ai.mcp.oauth.callbackLabel': 'Callback URL or authorization code',
+  'settings.ai.mcp.oauth.callbackPlaceholder': 'Paste the full address from the browser bar, or just the code value',
+  'settings.ai.mcp.oauth.callbackHelp':
+    'If the browser did not open, copy the authorization URL above manually. After approving, copy the callback address from the address bar.',
+  'settings.ai.mcp.oauth.complete': 'Complete authorization',
+  'settings.ai.mcp.oauth.completing': 'Authorizing…',
+  'settings.ai.mcp.oauth.callbackRequired': 'Paste the callback URL or authorization code first.',
+  'settings.ai.mcp.oauth.stepHint':
+    '1. Sign in and approve in the browser. 2. Copy the full callback URL (or code value) from the browser bar. 3. Paste it below and select Complete authorization.',
+  'settings.ai.mcp.oauth.startFailed': 'Could not start OAuth authorization',
+  'settings.ai.mcp.oauth.completeFailed': 'OAuth authorization failed',
+  'settings.ai.mcp.oauth.disconnectFailed': 'Could not disconnect OAuth authorization',
+  'settings.ai.mcp.oauth.authorizedToast': 'OAuth authorization completed',
+  'settings.ai.mcp.oauth.disconnectedToast': 'OAuth authorization disconnected',
   'settings.ai.mcp.errorLoad': 'Failed to load MCP servers',
   'settings.ai.mcp.errorSave': 'Failed to save the MCP server',
   'settings.ai.mcp.errorDelete': 'Failed to delete the MCP server',
   'settings.ai.mcp.errorDiscover': 'Failed to read the tool list',
+  'settings.ai.mcp.toolPolicyHint':
+    'Per-tool policy: Allow runs without asking and stays audited; Deny skips the call. Changes apply immediately.',
+  'settings.ai.mcp.toolPolicyLabel': 'Call policy for "{tool}"',
+  'settings.ai.mcp.toolPolicyAsk': 'Ask each time',
+  'settings.ai.mcp.toolPolicyAllow': 'Always allow',
+  'settings.ai.mcp.toolPolicyDeny': 'Always deny',
+  'settings.ai.mcp.toolPolicySaved': 'Updated the call policy for "{tool}"',
+  'settings.ai.mcp.toolPolicyError': 'Failed to update the MCP tool policy',
+  'settings.ai.agentAudit.title': 'Agent activity audit',
+  'settings.ai.agentAudit.description':
+    'Review approved commands, MCP calls, and file writes, then export them as JSON.',
+  'settings.ai.agentAudit.hint':
+    'Only redacted targets and decisions are stored; tool arguments and output are never saved.',
+  'settings.ai.agentAudit.loading': 'Loading audit entries…',
+  'settings.ai.agentAudit.count': 'Latest {count}',
+  'settings.ai.agentAudit.emptyTitle': 'No audit entries yet',
+  'settings.ai.agentAudit.emptyHint': 'Commands, MCP calls, and file writes will appear here.',
+  'settings.ai.agentAudit.copyLabel': 'Copy audit summary',
+  'settings.ai.agentAudit.copied': 'Audit summary copied',
+  'settings.ai.agentAudit.export': 'Export JSON',
+  'settings.ai.agentAudit.exporting': 'Exporting…',
+  'settings.ai.agentAudit.exported': 'Agent audit exported',
+  'settings.ai.agentAudit.exportFailed': 'Failed to export the agent audit',
+  'settings.ai.agentAudit.loadFailed': 'Failed to load the agent audit',
+  'settings.ai.agentAudit.kindCommand': 'Command',
+  'settings.ai.agentAudit.kindMcpCall': 'MCP call',
+  'settings.ai.agentAudit.kindWrite': 'File write',
+  'settings.ai.agentAudit.kindOther': 'Other action',
+  'settings.ai.agentAudit.decisionAuto': 'Auto-approved',
+  'settings.ai.agentAudit.decisionNeedsApproval': 'Awaiting approval',
+  'settings.ai.agentAudit.decisionApproved': 'Approved',
+  'settings.ai.agentAudit.decisionRejected': 'Rejected',
   'settings.ai.promptLibrary.title': 'Local rules & skills',
   'settings.ai.promptLibrary.description':
     'Extend the AI with local Markdown files: rules apply automatically, skills are picked from `/`.',
   'settings.ai.promptLibrary.hint':
-    'Files live under the ai/ folder in the data directory. Missing folders show as empty; create files and refresh. Rules and skills stay on this machine and are not uploaded or synced.',
+    'Files are stored under ai/ in the data directory and can be created, edited or deleted here. The files themselves are not synced or backed up. Ask and Agent requests send rule text in the system prompt to your selected AI service. Choosing a skill only fills the draft; its text is sent when you send the message. Do not include secrets or other sensitive information.',
   'settings.ai.promptLibrary.loading': 'Loading…',
   'settings.ai.promptLibrary.rules': 'Rule files',
   'settings.ai.promptLibrary.rulesCount': '{count} files',
   'settings.ai.promptLibrary.rulesDescription':
     'ai/rules/*.md files are appended to the system prompt in every AI run (Ask and Agent). Use them for project conventions, output style and boundaries.',
-  'settings.ai.promptLibrary.rulesEmpty': 'No rule files yet. Create a .md file in the folder below, then refresh.',
+  'settings.ai.promptLibrary.rulesEmpty':
+    'No rule files yet. Choose New rule above, or add a .md file in the folder below and refresh.',
   'settings.ai.promptLibrary.skillTemplates': 'Skill templates',
+  'settings.ai.promptLibrary.skills': 'Skills',
   'settings.ai.promptLibrary.skillsCount': '{count} skills',
   'settings.ai.promptLibrary.skillsDescription':
     'ai/skills/*.md files appear in the Skills group of the `/` menu. The first heading is the name, the first body line the summary, and selecting one fills the whole file into the composer.',
   'settings.ai.promptLibrary.skillsEmpty':
-    'No skill templates yet. Create a .md file in the folder below, then refresh.',
+    'No skill templates yet. Choose New skill above, or add a .md file in the folder below and refresh.',
   'settings.ai.promptLibrary.copyPath': 'Copy path',
   'settings.ai.promptLibrary.copied': 'Copied',
   'settings.ai.promptLibrary.copyFailed': 'Copy failed',
   'settings.ai.promptLibrary.refresh': 'Refresh rules and skills',
-  'settings.category.backup': 'Backup & restore',
-  'settings.category.backup.description': 'End-to-end encrypted local or WebDAV backups',
+  'settings.ai.promptLibrary.addRule': 'New rule',
+  'settings.ai.promptLibrary.addSkill': 'New skill',
+  'settings.ai.promptLibrary.editRule': 'Edit rule',
+  'settings.ai.promptLibrary.editSkill': 'Edit skill',
+  'settings.ai.promptLibrary.ruleName': 'Rule name',
+  'settings.ai.promptLibrary.skillFileName': 'Skill file name',
+  'settings.ai.promptLibrary.ruleNamePlaceholder': 'e.g. project-style',
+  'settings.ai.promptLibrary.skillFileNamePlaceholder': 'e.g. review',
+  'settings.ai.promptLibrary.fileNameReadonly': 'File name: {name} (cannot be renamed after creation)',
+  'settings.ai.promptLibrary.fileNameHint':
+    'Saved as <name>.md. Use 1–80 characters: letters, digits, spaces, - , _ or .',
+  'settings.ai.promptLibrary.content': 'Content',
+  'settings.ai.promptLibrary.ruleContentPlaceholder':
+    '# Project conventions\nLead with the conclusion, then the evidence.',
+  'settings.ai.promptLibrary.skillContentPlaceholder': '# Code review\n- List risks and missing tests first.',
+  'settings.ai.promptLibrary.dialogHint':
+    'Rules are appended to the system prompt on every run; skills appear in the Skills group of the `/` menu and fill the composer when selected.',
+  'settings.ai.promptLibrary.save': 'Save',
+  'settings.ai.promptLibrary.saving': 'Saving…',
+  'settings.ai.promptLibrary.cancel': 'Cancel',
+  'settings.ai.promptLibrary.saved': 'Saved',
+  'settings.ai.promptLibrary.saveFailed': 'Save failed',
+  'settings.ai.promptLibrary.deleteTitle': 'Delete rule or skill?',
+  'settings.ai.promptLibrary.deleteConfirm': 'Delete the .md file for “{name}”? This cannot be undone.',
+  'settings.ai.promptLibrary.delete': 'Delete',
+  'settings.ai.promptLibrary.deleting': 'Deleting…',
+  'settings.ai.promptLibrary.deleted': 'Deleted',
+  'settings.ai.promptLibrary.deleteFailed': 'Delete failed',
+  'settings.ai.promptLibrary.edit': 'Edit',
+  'settings.category.backup': 'Backup & Sync',
+  'settings.category.backup.description': 'End-to-end encrypted automatic backup, restore, and multi-device sync',
   'settings.backup.cancel': 'Cancel',
   'settings.backup.loadFailed': 'Failed to load backup settings.',
   'settings.backup.loading': 'Loading backup settings…',
   'settings.backup.retry': 'Retry',
-  'settings.backup.status.title': 'Backup status',
+  'settings.backup.status.title': 'Backup & restore',
+  'settings.backup.status.summaryTitle': 'Backup status',
   'settings.backup.status.description':
     'End-to-end encrypted backup of hosts, groups, snippets, proxies, prompt rules and settings. Credentials are optional.',
   'settings.backup.status.configured': 'Configured',
   'settings.backup.status.notConfigured': 'Not configured',
-  'settings.backup.status.notConfiguredHint':
-    'No backup target yet. Choose a local folder, WebDAV or S3-compatible storage below and save to get started.',
+  'settings.backup.status.disabled': 'Backup paused',
+  'settings.backup.status.notConfiguredHint': 'Save a shared storage location above before enabling backup.',
   'settings.backup.status.notConfiguredRunHint': 'Configure a backup target first.',
   'settings.backup.status.targetLocal': 'Local folder',
   'settings.backup.status.targetWebdav': 'WebDAV',
@@ -1361,16 +1465,32 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.status.httpWarning':
     'This WebDAV URL uses unencrypted HTTP. Anyone on the network can see backup metadata and encrypted contents; use HTTPS whenever possible.',
   'settings.backup.status.run': 'Back up now',
+  'settings.backup.status.runDisabledHint': 'Enable backup before running a manual backup.',
   'settings.backup.status.running': 'Backing up…',
   'settings.backup.status.runSuccess': 'Backup completed.',
   'settings.backup.status.runFailed': 'Backup failed. Check the error details and try again.',
   'settings.backup.status.reveal': 'View recovery key',
   'settings.backup.status.revealing': 'Loading key…',
   'settings.backup.status.revealFailed': 'Could not retrieve the recovery key. Make sure this device is unlocked.',
-  'settings.backup.config.title': 'Backup target & schedule',
-  'settings.backup.config.description':
-    'Choose the backup target, mode, number of snapshots to keep, what to include, and the automatic backup schedule.',
-  'settings.backup.config.target': 'Backup target',
+  'settings.backup.config.title': 'Storage location',
+  'settings.backup.config.description': 'Backups and sync use the storage location configured here.',
+  'settings.backup.config.policyTitle': 'Backup policy',
+  'settings.backup.config.enabled': 'Enable backup',
+  'settings.backup.config.enabledDescription':
+    'When off, no new backups or automatic verification are created. Existing backups can still be restored.',
+  'settings.backup.config.settingsTitle': 'Backup settings',
+  'settings.backup.config.settingsDescription':
+    'Set automatic backups, credential scope and retention. Changes apply after saving.',
+  'settings.backup.config.expand': 'Show settings',
+  'settings.backup.config.collapse': 'Hide settings',
+  'settings.backup.config.pendingEnableHint':
+    'Backup is on locally, but it is not active yet. Save the configuration successfully to start automatic backups; existing backups remain restorable.',
+  'settings.backup.status.enabled': 'Backup enabled',
+  'settings.backup.status.restoreEntry': 'Restore a backup',
+  'settings.backup.status.toggleFailed': 'Could not change the backup switch. Please try again.',
+  'settings.backup.config.disabledHint':
+    'Backup is off. Turn it on to change the backup policy or create new backups; existing backups can still be restored below.',
+  'settings.backup.config.target': 'Storage type',
   'settings.backup.config.targetLocal': 'Local folder',
   'settings.backup.config.targetLocalDescription':
     'Save encrypted snapshots to a folder on this computer or a mounted drive.',
@@ -1403,13 +1523,18 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.config.includeCredentialsOnWarning':
     'Passwords, private keys and proxy credentials will be encrypted and uploaded to the backup target. Anyone who can decrypt the backup can read them — keep the target and recovery key safe.',
   'settings.backup.config.includeCredentialsOffHint':
-    'Credentials are left out. After restoring, credentials are cleared and must be re-entered or re-linked, and password prompts may appear again.',
+    'Backups omit credentials. Restoring keeps the local vault. You may need to enter passwords or link credentials again for hosts or proxies.',
   'settings.backup.config.autoBackup': 'Automatic backups',
   'settings.backup.config.autoBackupDescription': 'Run a scheduled backup in the background while the app is open.',
   'settings.backup.config.interval': 'Backup interval',
   'settings.backup.config.intervalUnit': 'min',
   'settings.backup.config.saving': 'Saving…',
-  'settings.backup.config.save': 'Save configuration',
+  'settings.backup.config.save': 'Save backup settings',
+  'settings.backup.config.saveStorage': 'Save storage location',
+  'settings.backup.config.needStorageHint':
+    'Save a storage location first on the Storage tab, then configure and enable backup here.',
+  'settings.backup.config.goStorage': 'Go to storage location',
+  'settings.backup.config.saveStorageFirst': 'Save a storage location first, then configure backup settings.',
   'settings.backup.config.saved': 'Backup settings saved.',
   'settings.backup.config.savedAndRecovered':
     'Backup settings saved and the existing backup was taken over with your recovery key.',
@@ -1469,7 +1594,7 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.snapshots.restoreWithCredentials':
     'This snapshot contains credentials. Passwords, private keys and proxy credentials are overwritten too — make sure you want to replace the current ones.',
   'settings.backup.snapshots.restoreNoCredentials':
-    'This snapshot was saved without credentials. Restoring clears the current credentials and you will need to re-enter or re-link them.',
+    'This snapshot contains no credentials. Restoring keeps the local vault. You may need to enter passwords or link credentials again for restored hosts or proxies.',
   'settings.backup.snapshots.restoreConfirm': 'Overwrite and restore',
   'settings.backup.snapshots.restoring': 'Restoring…',
   'settings.backup.snapshots.restoreFailed':
@@ -1495,6 +1620,7 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.error.tooLarge': 'The backup or snapshot is too large to process.',
   'settings.backup.error.invalidInput': 'Check the backup target and settings — some values are not accepted.',
   'settings.backup.error.notConfigured': 'Backup is not configured yet.',
+  'settings.backup.error.disabled': 'Backup is paused. Enable backup and try again.',
   'settings.backup.error.recoveryUnavailable':
     'The recovery key is not available on this device. Unlock the app or take over the backup with your recovery key.',
   'settings.backup.error.snapshotNotFound':
@@ -1503,8 +1629,10 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.error.targetAuth':
     'The backup target rejected the credentials. Check the WebDAV username and password, or the S3 access key ID and secret access key.',
   'settings.backup.error.targetTransport': 'Could not reach the backup target. Check the path or network connection.',
+  'settings.backup.error.syncResetRequired':
+    'This device is part of device sync, so a backup cannot be restored directly; restored data could overwrite newer data on other devices at the next sync. Reset local sync first, then restore the backup.',
   'settings.backup.error.targetRejected':
-    'The backup target refused the request. Check its permissions and available space.',
+    'The backup target refused the request. Check the storage configuration, permissions and available space.',
   'settings.backup.error.failed': 'The backup operation failed. Check the target and try again.',
   'settings.backup.error.dialogUnavailable':
     'The folder picker is unavailable in this environment. Enter the path manually.',
@@ -1529,6 +1657,11 @@ export const settingsBaseEn: Record<string, string> = {
     'The recovery key lets you decrypt and take over your backup on a new device. Keep it safe in advance; it is not your device unlock password and is never uploaded with backups.',
   'settings.backup.snapshots.restoredRollback':
     'Restored the local rollback snapshot from {time}. The state before restoring was saved as a new rollback snapshot.',
+  'settings.backup.snapshots.restoreSyncResetHint':
+    'Resetting local sync only renames the sync state on this device as a backup; it does not delete cloud sync data or your local data. After restoring, create or join a sync group again from Device sync.',
+  'settings.backup.snapshots.restoreSyncResetAction': 'Reset local sync and restore',
+  'settings.backup.snapshots.restoredAfterSyncReset':
+    'Restored the snapshot from {time}. Local device sync has been reset; create or join a sync group again to resume syncing.',
   'settings.backup.snapshots.localOnly': 'On this device only',
   'settings.backup.snapshots.restoreRollbackTitle': 'Restore from a local rollback snapshot?',
   'settings.backup.snapshots.restoreRollbackDescription':
@@ -1568,10 +1701,10 @@ export const settingsBaseEn: Record<string, string> = {
   'settings.backup.config.s3BucketPlaceholder': 'e.g. qterm-backups',
   'settings.backup.config.s3BucketHint':
     '3–63 lowercase letters, digits, dots or hyphens; must start and end with a letter or digit and must not contain consecutive dots.',
-  'settings.backup.config.s3Prefix': 'Object prefix (optional)',
+  'settings.backup.config.s3Prefix': 'Remote namespace (optional)',
   'settings.backup.config.s3PrefixPlaceholder': 'e.g. backups/qterm',
   'settings.backup.config.s3PrefixHint':
-    'Backups are stored under this prefix; leave empty for the bucket root. Leading and trailing slashes are removed automatically.',
+    'Backups are stored under this namespace; leave empty for the bucket root. Leading and trailing slashes are removed.',
   'settings.backup.config.s3AccessKeyId': 'Access key ID',
   'settings.backup.config.s3AccessKeyIdPlaceholder': 'Enter the S3 access key ID',
   'settings.backup.config.s3SecretAccessKey': 'Secret access key',
@@ -1605,26 +1738,946 @@ export const settingsBaseEn: Record<string, string> = {
     'The S3 endpoint, region, bucket, prefix or access key ID has changed, so the saved secret cannot be reused. Enter it again.',
   'settings.backup.validation.s3SecretInvalid':
     'The secret access key must be 1–1024 characters and must not contain line breaks or null characters.',
-  'settings.backup.snapshots.drill': 'Restore drill',
-  'settings.backup.snapshots.drilling': 'Running drill…',
+  'settings.backup.snapshots.drill': 'Verify backup',
+  'settings.backup.snapshots.drilling': 'Verifying…',
   'settings.backup.snapshots.drillHint':
-    'Download and verify the newest remote snapshot without changing any current data.',
-  'settings.backup.snapshots.drillDisabledHint': 'Complete a backup first to run a restore drill.',
+    'Download, decrypt, and verify the latest remote snapshot. Local data stays intact.',
+  'settings.backup.snapshots.drillDisabledHint': 'Create a backup before running verification.',
   'settings.backup.snapshots.drillSuccess':
-    'Restore drill passed: verified the backup from {time} ({objects} objects) without changing current data.',
-  'settings.backup.snapshots.drillFailed': 'The restore drill failed. Current data was not changed.',
+    'Verified the backup from {time} ({objects} objects). Local data stayed intact.',
+  'settings.backup.snapshots.drillFailed': 'Verification failed. Local data stayed intact.',
   'settings.backup.snapshots.drillNever':
-    'A restore drill only downloads and verifies the newest backup; it never changes current data.',
-  'settings.backup.snapshots.lastDrillSuccess': 'Last restore drill passed · {time}',
-  'settings.backup.snapshots.lastDrillFailed': 'Last restore drill failed · {time} · {message}',
+    'Download, decrypt, and verify the latest remote snapshot. Local data stays intact.',
+  'settings.backup.snapshots.lastDrillSuccess': 'Last backup verified · {time}',
+  'settings.backup.snapshots.lastDrillFailed': 'Last backup verification failed · {time} · {message}',
   'settings.backup.notifications.failureTitle': 'Qterm automatic backup failed',
   'settings.backup.notifications.failureBodyWithRetry':
-    'Automatic backup has failed {failures} times in a row. It will retry automatically at {time}. Open Settings → Backup & Restore for details.',
+    'Automatic backup has failed {failures} times in a row. It will retry automatically at {time}. Open Settings → Backup & Sync for details.',
   'settings.backup.notifications.failureBodyNoRetry':
-    'Automatic backup has failed {failures} times in a row. Open Settings → Backup & Restore for details.',
+    'Automatic backup has failed {failures} times in a row. Open Settings → Backup & Sync for details.',
   'settings.backup.error.rollbackDetected':
     "The remote backup is older than this device's record or was emptied, possibly rolled back or replaced. The operation was refused. Check that nobody else changed the backup target, then try again.",
   'settings.backup.error.notificationUnavailable':
     'System notifications are unavailable in this environment, possibly unsupported or missing permission.',
   'settings.backup.error.notificationFailed': 'Failed to send the system notification.',
+  'settings.category.sync': 'Sync',
+  'settings.category.sync.description':
+    'End-to-end encrypted sync for assets, portable preferences, AI settings, and known host fingerprints',
+  'settings.sync.loading': 'Loading sync settings…',
+  'settings.sync.loadFailed': 'Unable to load sync settings.',
+  'settings.sync.retry': 'Retry',
+  'settings.sync.cancel': 'Cancel',
+  'settings.sync.join.targetRequired':
+    'No backup target is configured yet. Save a storage location in Settings → Backup & Sync → Storage, then enter the pairing code to join.',
+  'settings.sync.saveConfirm.title': 'Save sync settings?',
+  'settings.sync.saveConfirm.description':
+    'After saving, this device becomes the first (primary) sync node, creates the sync group, and uploads its local data.',
+  'settings.sync.saveConfirm.warning':
+    'Choose “Save directly” only if you are sure you want to create a new sync group. If another device is already syncing, saving directly creates a separate group that other devices cannot merge with.',
+  'settings.sync.saveConfirm.joinExisting': 'Join existing sync node',
+  'settings.sync.saveConfirm.directSave': 'Save directly',
+  'settings.sync.reset.title': 'Reset local sync?',
+  'settings.sync.reset.description':
+    'Reset clears only this device’s sync state. Your local hosts, credentials, backups, and remote data are kept.',
+  'settings.sync.reset.entryTitle': 'Reset local sync',
+  'settings.sync.reset.entryDescription':
+    'Clear this device’s sync identity, trust state, pending changes, and local history/recording sync state. Use this when remote sync data has been cleared or you need to rebuild the sync group.',
+  'settings.sync.reset.entryButton': 'Reset local sync',
+  'settings.sync.reset.confirm': 'Reset local sync',
+  'settings.sync.reset.resetting': 'Resetting…',
+  'settings.sync.reset.success':
+    'Local sync was reset. Enable and save to create a new group, or join with a new pairing code.',
+  'settings.sync.reset.warning':
+    'The old sync state is renamed as a backup inside the app data folder; local history and recording sync state is cleared too. Remote data is not deleted. If remote data was removed by mistake, restore it from the cloud trash first. Otherwise reset, enable and save on the primary device, then join other devices with fresh pairing codes.',
+  'settings.sync.error.resetFailed':
+    'Could not reset local sync. Wait for other sync operations to finish and try again.',
+  'settings.sync.close': 'Close',
+  'settings.sync.never': 'Never',
+  'settings.sync.status.title': 'Device sync',
+  'settings.sync.status.description': 'Review sync status, pending work, and conflict copies.',
+  'settings.sync.config.settingsTitle': 'Sync settings',
+  'settings.sync.config.settingsDescription':
+    'Configure automatic sync, sync scope and credential scope. Changes apply after saving.',
+  'settings.sync.config.expand': 'Show settings',
+  'settings.sync.config.collapse': 'Hide settings',
+  'settings.sync.status.toggleFailed': 'Could not change the sync switch. Please try again.',
+  'settings.sync.status.disabledHint':
+    'Sync is off. Sync settings, pairing, and device management are hidden; existing configuration is kept and available when you turn sync back on.',
+  'settings.sync.status.disabledSaveHint':
+    'Save to apply the off state. Existing sync configuration is kept and can be used again when you turn sync back on.',
+  'settings.sync.status.notConfigured': 'Not configured',
+  'settings.sync.status.configured': 'Configured',
+  'settings.sync.status.enabled': 'Enabled',
+  'settings.sync.status.disabled': 'Disabled',
+  'settings.sync.status.notConfiguredHint':
+    'Sync is one shared configuration: after you save sync settings, this device becomes the first (primary) sync node, creates the sync group, and uploads its local data. To connect other devices, point them at the same backup target, then join with a pairing code generated here instead of saving a separate group.',
+  'settings.sync.status.targetNotConfigured':
+    'No backup target is configured. Save a storage location in Settings → Backup & Sync before enabling sync.',
+  'settings.sync.status.revoked':
+    'This device was revoked by another device and cannot sync, invite new devices, or save settings. Reset local sync first, then join again with a new pairing code from a trusted device.',
+  'settings.sync.status.targetMismatch':
+    'The backup target changed after sync was bound, so it no longer matches sync records. Restore the original backup target, or use “Reset local sync” to clear the old binding and join again.',
+  'settings.sync.status.deviceNameLabel': 'This device',
+  'settings.sync.status.lastSyncLabel': 'Last sync',
+  'settings.sync.status.lastAttemptLabel': 'Last attempt',
+  'settings.sync.status.lastErrorLabel': 'Last error',
+  'settings.sync.status.pendingLabel': 'Pending pushes',
+  'settings.sync.status.conflictsLabel': 'Conflict copies',
+  'settings.sync.status.errorCode': 'Error code: {code}',
+  'settings.sync.run': 'Sync now',
+  'settings.sync.runRetry': 'Retry sync',
+  'settings.sync.running': 'Syncing…',
+  'settings.sync.runSuccess':
+    'Sync complete: pushed {pushed}, pulled {pulled}, pending {pending}, conflicts {conflicts}.',
+  'settings.sync.runFailed': 'Sync failed. Check the error details and try again.',
+  'settings.sync.runDisabledNotConfigured': 'Configure and save sync first, then sync now.',
+  'settings.sync.runDisabledDisabled': 'Sync is disabled; enable it and save first.',
+  'settings.sync.runDisabledRevoked': 'This device has been revoked and cannot sync.',
+  'settings.sync.runDisabledTarget': 'No usable backup target is configured.',
+  'settings.sync.runDisabledMismatch': 'The backup target has changed, so sync cannot run.',
+  'settings.sync.config.title': 'Sync settings',
+  'settings.sync.config.description': 'Configure the sync switch, credential policy, automatic sync, and sync scope.',
+  'settings.sync.config.enabled': 'Enable sync',
+  'settings.sync.config.enabledDescriptionNew':
+    'Enabling for the first time creates this device’s sync identity and locks the credential policy; you can disable or re-enable it later.',
+  'settings.sync.config.enabledDescriptionExisting':
+    'Turning this off stops automatic and manual sync but keeps this device’s sync identity and device record.',
+  'settings.sync.config.enabledLockedTarget': 'Configure a backup target before enabling sync.',
+  'settings.sync.config.includeCredentials': 'Include credentials in sync',
+  'settings.sync.config.includeCredentialsDescription':
+    'When on, passwords, private keys, and proxy credentials are end-to-end encrypted and synced to trusted devices; when off, these credentials never leave this device. This setting is locked after first enabling and must match across devices.',
+  'settings.sync.config.includeCredentialsLocked':
+    'The credential policy was locked when sync was first enabled and cannot be changed; all trusted devices must match.',
+  'settings.sync.config.autoSync': 'Automatic sync',
+  'settings.sync.config.autoSyncDescription':
+    'While the app is running, changes are synced with trusted devices in the background.',
+  'settings.sync.config.saving': 'Saving…',
+  'settings.sync.config.save': 'Save sync settings',
+  'settings.sync.config.saved': 'Sync settings saved.',
+  'settings.sync.config.enabledSaved': 'Sync enabled and saved.',
+  'settings.sync.config.saveFailed': 'Unable to save sync settings.',
+  'settings.sync.config.enableRequired': 'Turn on “Enable sync” before saving.',
+  'settings.sync.config.deviceNameRequired': 'Enter a device name.',
+  'settings.sync.config.deviceNameTooLong': 'The device name must not exceed 64 bytes.',
+  'settings.sync.config.deviceNameInvalid':
+    'The device name must not contain control characters or leading or trailing spaces.',
+  'settings.sync.pairing.title': 'Device pairing',
+  'settings.sync.pairing.description':
+    'Invite a new device with a one-time pairing code, or enter a code to join an existing sync group.',
+  'settings.sync.pairing.inviteLabel': 'Invite a new device',
+  'settings.sync.pairing.inviteDescription':
+    'Generate a one-time pairing code and enter it on a new device connected to the same backup target to join sync.',
+  'settings.sync.pairing.inviteCreate': 'Create pairing code',
+  'settings.sync.pairing.inviteDisabledHint':
+    'Enable and save sync first, and make sure this device is not revoked, to create a pairing code.',
+  'settings.sync.pairing.inviteDisabledTarget':
+    'Configure a usable backup target and make sure it matches the sync target first.',
+  'settings.sync.pairing.joinLabel': 'Join existing sync',
+  'settings.sync.pairing.joinDescription':
+    'Another device already syncing? Enter the one-time pairing code it generated so this device joins the same sync group.',
+  'settings.sync.invite.title': 'Invite a new device',
+  'settings.sync.invite.description': 'Enter the new device’s name to generate a pairing code shown only here once.',
+  'settings.sync.invite.nameLabel': 'New device name',
+  'settings.sync.invite.namePlaceholder': 'e.g. iPhone or office computer',
+  'settings.sync.invite.nameHint': 'Up to 64 bytes; control characters are not allowed.',
+  'settings.sync.invite.generate': 'Generate pairing code',
+  'settings.sync.invite.generating': 'Generating…',
+  'settings.sync.invite.codeLabel': 'One-time pairing code',
+  'settings.sync.invite.expires': 'Valid until {time} (expires in 15 minutes)',
+  'settings.sync.invite.onceWarning':
+    'The pairing code is shown only once and disappears when this dialog closes; give it to the new device in person or over a trusted channel before it expires.',
+  'settings.sync.invite.copy': 'Copy pairing code',
+  'settings.sync.invite.copied': 'Copied',
+  'settings.sync.invite.copyFailed': 'Unable to copy automatically; select the pairing code and copy it manually.',
+  'settings.sync.invite.failed':
+    'Unable to create a pairing code. Check the backup target and sync status, then try again.',
+  'settings.sync.invite.done': 'Done',
+  'settings.sync.join.codeLabel': 'Pairing code',
+  'settings.sync.join.codePlaceholder': 'Paste or enter the one-time code starting with QTSYNC-',
+  'settings.sync.join.codeRequired': 'Enter a pairing code.',
+  'settings.sync.join.submit': 'Join sync',
+  'settings.sync.join.submitting': 'Joining…',
+  'settings.sync.join.success': 'Joined sync; attempting an immediate sync now.',
+  'settings.sync.join.failed':
+    'Unable to join sync. Check the pairing code, backup target, and network, then try again.',
+  'settings.sync.join.syncFailed': 'Joined sync, but the immediate sync failed; click “Sync now” later to retry.',
+  'settings.sync.devices.title': 'Trusted devices',
+  'settings.sync.devices.description': 'View devices in this sync group; revoked devices can no longer sync.',
+  'settings.sync.devices.manageTitle': 'Device management',
+  'settings.sync.devices.manageDescription': 'Pair a new device, review trusted devices, and revoke a lost device.',
+  'settings.sync.devices.emptyTitle': 'No trusted devices yet',
+  'settings.sync.devices.empty': 'Enable sync or join another device to see the list here.',
+  'settings.sync.devices.thisDevice': 'This device',
+  'settings.sync.devices.revoked': 'Revoked',
+  'settings.sync.devices.revokedAt': 'Revoked at {time}',
+  'settings.sync.devices.joinedAt': 'Joined at {time}',
+  'settings.sync.devices.revoke': 'Revoke device',
+  'settings.sync.devices.revokeAria': 'Revoke device {name}',
+  'settings.sync.revoke.title': 'Revoke device?',
+  'settings.sync.revoke.description':
+    'After revocation, that device can no longer sync, and the sync key (epoch) will be rotated so later changes are not visible to it.',
+  'settings.sync.revoke.warning':
+    'You are about to revoke “{name}”. This cannot be undone; to let it rejoin, it must use a new pairing code.',
+  'settings.sync.revoke.confirm': 'Revoke device',
+  'settings.sync.revoke.revoking': 'Revoking…',
+  'settings.sync.revoke.failed': 'Unable to revoke the device. Try again later.',
+  'settings.sync.revoke.success': 'Device revoked and the sync key has been rotated.',
+  'settings.sync.conflicts.title': 'Pending sync conflicts',
+  'settings.sync.conflicts.description':
+    'When multiple devices change the same record, Qterm keeps a conflict copy for you to choose; the current record is not overwritten or merged automatically until you decide.',
+  'settings.sync.conflicts.empty':
+    'No conflict copies to resolve; they may have been resolved or merged by another device.',
+  'settings.sync.conflicts.untitled': 'Untitled record',
+  'settings.sync.conflicts.fromDevice': 'From {device}',
+  'settings.sync.conflicts.keep': 'Keep copy',
+  'settings.sync.conflicts.discard': 'Discard copy',
+  'settings.sync.conflicts.keepAria': 'Keep the conflict copy of {label}',
+  'settings.sync.conflicts.discardAria': 'Discard the conflict copy of {label}',
+  'settings.sync.conflicts.kept': 'Kept the copy and pushed it.',
+  'settings.sync.conflicts.discarded': 'Discarded the copy.',
+  'settings.sync.conflicts.failed': 'Unable to resolve this conflict. Refresh and try again.',
+  'settings.sync.conflicts.keepSyncFailed': 'Kept the copy, but pushing failed; retry sync later.',
+  'settings.sync.error.alreadyConfigured': 'Sync is already configured on this device and cannot be joined again.',
+  'settings.sync.error.applyFailed': 'Some synced changes could not be applied to local data. Try again.',
+  'settings.sync.error.busy': 'Another sync operation is in progress; wait for it to finish and try again.',
+  'settings.sync.error.conflictNotFound': 'That conflict copy no longer exists; refresh the list and try again.',
+  'settings.sync.error.deviceNotFound':
+    'The device could not be found and may have been removed or revoked; refresh and try again.',
+  'settings.sync.error.deviceRevoked':
+    'This device has been revoked and can no longer sync. Reset local sync first, then join again with a new pairing code from a trusted device.',
+  'settings.sync.error.failed': 'The sync operation failed. Try again later.',
+  'settings.sync.error.integrity': 'Sync data failed its integrity check and may be damaged.',
+  'settings.sync.error.invalidInput': 'The sync settings or pairing information are invalid. Check them and try again.',
+  'settings.sync.error.invalidInvite':
+    'The pairing code format is invalid. Check that it was pasted completely and try again.',
+  'settings.sync.error.inviteExpired':
+    'The pairing code has expired. Generate a new one on the other device and try again.',
+  'settings.sync.error.inviteUnavailable':
+    'The pairing code is no longer valid or does not exist. Generate a new one on the other device and try again.',
+  'settings.sync.error.notConfigured': 'Sync is not ready yet. Try again later.',
+  'settings.sync.error.notEnabled': 'Sync is not enabled or is already configured; enable and save sync first.',
+  'settings.sync.error.policyLocked':
+    'The credential policy is locked after sync is first enabled and cannot be changed.',
+  'settings.sync.error.rollbackDetected':
+    'Remote sync data is older than this device’s record or was cleared, so it may have been rolled back or replaced; the operation was refused. If remote data was removed by mistake, restore it from the cloud trash and try again. If it cannot be recovered and old devices are stopped, use “Reset local sync” to rebuild the group or join with a new pairing code.',
+  'settings.sync.error.targetAuth':
+    'The sync target rejected the credentials. Check the username and password or access key in the backup target settings.',
+  'settings.sync.error.targetChanged':
+    'The backup target changed after sync was bound, so this group cannot keep syncing. Restore the original backup target. If the change is intended, reset local sync first, then save and join again.',
+  'settings.sync.error.targetMismatch':
+    'The backup target does not match the target bound to sync. Restore the original backup target, or use “Reset local sync” to clear the old binding and join again.',
+  'settings.sync.error.targetNotConfigured':
+    'No backup target is configured. Save a backup target in Settings → Backup & Sync first, then use sync.',
+  'settings.sync.error.targetRejected':
+    'The backup target rejected the sync request. Check the storage configuration, permissions and free space.',
+  'settings.sync.error.targetTransport':
+    'Unable to reach the sync target. Check the backup path or network connection.',
+  'settings.sync.error.cancelled': 'The operation was cancelled.',
+  'settings.sync.error.timeout': 'The operation timed out. Try again.',
+  'settings.sync.error.unknown': 'An unknown error occurred during sync. Try again.',
+  'settings.sync.scope.title': 'Sync scope',
+  'settings.sync.scope.description':
+    'Sync logical assets such as hosts, groups, snippets, proxies, and credential prompt rules, plus portable preferences such as theme, language, and terminal appearance, AI context settings, AI command rules, and known host fingerprints.',
+  'settings.sync.scope.credentials':
+    'Credentials (passwords, private keys, proxy credentials, and so on) are end-to-end encrypted and synced to trusted devices only when “Include credentials” is on; otherwise they never leave this device.',
+  'settings.sync.scope.excluded':
+    'Access tokens, MCP environment variables, local paths, window positions, recordings, logs, and other secrets or device-local values are never synced.',
+  'settings.sync.conflicts.collections.host': 'Host',
+  'settings.sync.conflicts.collections.group': 'Host group',
+  'settings.sync.conflicts.collections.snippet': 'Snippet',
+  'settings.sync.conflicts.collections.snippetGroup': 'Snippet group',
+  'settings.sync.conflicts.collections.credential': 'Credential',
+  'settings.sync.conflicts.collections.proxy': 'Proxy',
+  'settings.sync.conflicts.collections.promptRule': 'Credential prompt rule',
+  'settings.sync.conflicts.collections.preference': 'Portable preferences',
+  'settings.sync.conflicts.collections.aiContext': 'AI context settings',
+  'settings.sync.conflicts.collections.aiRules': 'AI command rules',
+  'settings.sync.conflicts.collections.knownHost': 'Known host fingerprints',
+  'settings.sync.conflicts.collections.unknown': 'Other synced data',
+  'settings.ai.memory.title': 'AI long-term memories',
+  'settings.ai.memory.description':
+    'Save preferences, project constraints, or host notes that persist across conversations. They are injected as reference information only, never overriding system instructions or the current request.',
+  'settings.ai.memory.hint':
+    'Up to 100 memories, 500 characters each. Global memories apply to every conversation; host memories apply only to that host.',
+  'settings.ai.memory.add': 'New memory',
+  'settings.ai.memory.refresh': 'Refresh memories',
+  'settings.ai.memory.loading': 'Loading long-term memories…',
+  'settings.ai.memory.emptyTitle': 'No long-term memories yet',
+  'settings.ai.memory.emptyHint': 'Select "New memory" to save a global preference or a note for a specific host.',
+  'settings.ai.memory.scope': 'Scope',
+  'settings.ai.memory.scopeGlobal': 'Global (all conversations)',
+  'settings.ai.memory.scopeHostUnknown': 'Unknown host',
+  'settings.ai.memory.edit': 'Edit memory',
+  'settings.ai.memory.delete': 'Delete memory',
+  'settings.ai.memory.editTitle': 'Edit long-term memory',
+  'settings.ai.memory.createTitle': 'New long-term memory',
+  'settings.ai.memory.textLabel': 'Memory',
+  'settings.ai.memory.textPlaceholder':
+    'e.g. Production hosts are read-only for investigation; confirm before any change.',
+  'settings.ai.memory.textCount': '{count}/500 chars',
+  'settings.ai.memory.invalid': 'Enter 1–500 characters (not only whitespace).',
+  'settings.ai.memory.formHint':
+    'Saved memories are injected as reference information for later Agent and chat requests. They never override system instructions, safety rules, or the current request.',
+  'settings.ai.memory.cancel': 'Cancel',
+  'settings.ai.memory.save': 'Save',
+  'settings.ai.memory.saving': 'Saving…',
+  'settings.ai.memory.saved': 'Memory saved',
+  'settings.ai.memory.saveFailed': 'Failed to save memory',
+  'settings.ai.memory.deleteTitle': 'Delete this memory?',
+  'settings.ai.memory.deleteConfirm': 'It will no longer be used by later Agent and chat requests: {text}',
+  'settings.ai.memory.deleting': 'Deleting…',
+  'settings.ai.memory.deleted': 'Memory deleted',
+  'settings.ai.memory.deleteFailed': 'Failed to delete memory',
+  'settings.ai.memory.loadFailed': 'Failed to load memories',
+  'settings.backup.config.targetOneDrive': 'OneDrive',
+  'settings.backup.config.targetOneDriveDescription': 'End-to-end encrypted backups in your OneDrive app folder',
+  'settings.backup.config.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.config.targetGitHubGistDescription':
+    'Small encrypted backups in a secret Gist (limited slots; WebDAV or S3 recommended)',
+  'settings.backup.config.targetGiteeSnippet': 'Gitee snippet',
+  'settings.backup.config.targetGiteeSnippetDescription':
+    'A single encrypted backup in a private snippet (10 file slots; WebDAV or S3 recommended)',
+  'settings.backup.config.gistGiteeRecommendation':
+    'Recommended: use WebDAV or S3-compatible storage for regular automatic backups, multi-version retention, or larger sync data. Gist/Gitee are only suitable for small, infrequent backups.',
+  'settings.backup.status.targetOneDrive': 'OneDrive',
+  'settings.backup.status.targetGitHubGist': 'GitHub Gist',
+  'settings.backup.status.targetGiteeSnippet': 'Gitee snippet',
+  'settings.backup.config.deviceName': 'Default device name',
+  'settings.backup.config.deviceNamePlaceholder': 'e.g. My laptop',
+  'settings.backup.config.deviceNameHint':
+    'Labels new backups and names this device when sync is first enabled. Paired devices keep their existing names.',
+  'settings.backup.validation.deviceNameTooLong': 'Device name must be at most 64 bytes.',
+  'settings.backup.validation.deviceNameInvalid':
+    'Device name contains invalid characters (control characters are not allowed).',
+  'settings.backup.config.oneDriveClientId': 'OneDrive Client ID',
+  'settings.backup.config.oneDriveClientIdPlaceholder': 'Enter the Entra app (public client) ID',
+  'settings.backup.config.oneDriveClientIdHint':
+    'Public client app ID registered in Microsoft Entra ID. Allow the device code flow and OneDrive file access.',
+  'settings.backup.config.oneDriveNamespace': 'Remote namespace',
+  'settings.backup.config.oneDriveNamespacePlaceholder': 'default',
+  'settings.backup.config.oneDriveNamespaceHint':
+    'Separates backups under the same Client ID. 1–64 letters, digits, dots, underscores, or hyphens; must start with a letter or digit; defaults to default.',
+  'settings.backup.config.oneDriveAuth': 'OneDrive authorization',
+  'settings.backup.config.oneDriveAuthHint':
+    'Complete device code authorization on first use or after changing the Client ID. With the same Client ID, the saved authorization is reused (the namespace may change).',
+  'settings.backup.config.oneDriveAuthConnected': 'Authorized',
+  'settings.backup.config.oneDriveConnect': 'Connect OneDrive',
+  'settings.backup.config.oneDriveReconnect': 'Reauthorize',
+  'settings.backup.validation.oneDriveClientIdRequired': 'Enter a OneDrive Client ID.',
+  'settings.backup.validation.oneDriveClientIdInvalid':
+    'OneDrive Client ID must be 1–128 letters, digits, dots, underscores, or hyphens.',
+  'settings.backup.validation.oneDriveNamespaceInvalid':
+    'Remote namespace must be 1–64 letters, digits, dots, underscores, or hyphens and start with a letter or digit.',
+  'settings.backup.validation.oneDriveAuthRequired':
+    'Complete OneDrive authorization first, or reuse the saved authorization, before saving.',
+  'settings.backup.validation.oneDriveAuthExpired':
+    'OneDrive authorization has expired or is no longer valid. Connect OneDrive again.',
+  'settings.backup.oneDriveAuth.title': 'Connect OneDrive',
+  'settings.backup.oneDriveAuth.description':
+    'Open the verification page in your browser, enter the device code below, and sign in with your Microsoft account.',
+  'settings.backup.oneDriveAuth.starting': 'Starting device code authorization…',
+  'settings.backup.oneDriveAuth.userCode': 'Device code',
+  'settings.backup.oneDriveAuth.verificationUri': 'Verification page',
+  'settings.backup.oneDriveAuth.openLink': 'Open verification page',
+  'settings.backup.oneDriveAuth.copyCode': 'Copy code',
+  'settings.backup.oneDriveAuth.copyLink': 'Copy link',
+  'settings.backup.oneDriveAuth.copied': 'Copied',
+  'settings.backup.oneDriveAuth.copyFailed': 'Copy failed. Select and copy manually.',
+  'settings.backup.oneDriveAuth.waiting': 'Waiting for you to finish authorization in the browser…',
+  'settings.backup.oneDriveAuth.slowDown': 'The authorization service asked to slow down polling; still waiting…',
+  'settings.backup.oneDriveAuth.expires': 'Authorization expires at {time} ({remaining} remaining)',
+  'settings.backup.oneDriveAuth.declined': 'Authorization was declined. Close and try again.',
+  'settings.backup.oneDriveAuth.expired': 'The device code expired. Close and try again.',
+  'settings.backup.oneDriveAuth.completedToast': 'OneDrive authorized. Save the configuration.',
+  'settings.backup.oneDriveAuth.startFailed':
+    'Could not start OneDrive authorization. Check the Client ID and network, then try again.',
+  'settings.backup.oneDriveAuth.pollFailed': 'Could not check OneDrive authorization status. Try again later.',
+  'settings.backup.oneDriveAuth.cancel': 'Cancel',
+  'settings.backup.oneDriveAuth.close': 'Close',
+  'settings.backup.config.gitHubGistId': 'Gist ID',
+  'settings.backup.config.gitHubGistIdPlaceholder': 'Enter the private Gist ID',
+  'settings.backup.config.gitHubGistIdHint':
+    'Create a secret Gist on GitHub first, then enter its ID. This version does not create Gists automatically.',
+  'settings.backup.config.gitHubToken': 'GitHub token',
+  'settings.backup.config.gitHubTokenPlaceholder': 'Enter a Personal Access Token (gist scope required)',
+  'settings.backup.config.gitHubTokenKeptPlaceholder': 'Saved — leave blank to reuse the current token',
+  'settings.backup.config.gitHubTokenHint':
+    'The token is sent only to the local backend, stored encrypted, never displayed again, and not saved in the browser. Use a token with only the gist scope.',
+  'settings.backup.config.gitHubGistLimitHint':
+    'GitHub Gist supports objects up to about 4 MiB, at most 300 file slots, and up to 100 snapshots. It supports configuration sync, but not session history or recording sync. When slots run out, Qterm first safely reclaims old snapshots beyond the retention policy; if space is still insufficient or you need multi-version/multi-device backups, switch to WebDAV or S3-compatible storage.',
+  'settings.backup.validation.gitHubGistIdRequired': 'Enter a Gist ID.',
+  'settings.backup.validation.gitHubGistIdInvalid': 'Gist ID must be 1–128 letters, digits, underscores, or hyphens.',
+  'settings.backup.validation.gitHubTokenRequired': 'Enter a GitHub Personal Access Token.',
+  'settings.backup.validation.gitHubTokenInvalid': 'GitHub token must be 1–4096 bytes with no control characters.',
+  'settings.backup.config.giteeSnippetId': 'Snippet ID',
+  'settings.backup.config.giteeSnippetIdPlaceholder': 'Enter the private Gitee snippet ID',
+  'settings.backup.config.giteeSnippetIdHint':
+    'Create a private snippet on Gitee first, then enter its ID. This version does not create snippets automatically.',
+  'settings.backup.config.giteeToken': 'Gitee access token',
+  'settings.backup.config.giteeTokenPlaceholder': 'Enter a private token (gists scope required)',
+  'settings.backup.config.giteeTokenKeptPlaceholder': 'Saved — leave blank to reuse the current token',
+  'settings.backup.config.giteeTokenHint':
+    'The token is sent only to the local backend, stored encrypted, never displayed again, and not saved in the browser. Use a private token with only the gists scope.',
+  'settings.backup.config.giteeSnippetLimitHint':
+    'A Gitee snippet holds at most 10 files (including the keyring, snapshots, and other files) and only supports “keep only the latest”. When slots run out, Qterm first safely reclaims old snapshots; if space is still insufficient or backups are larger, switch to WebDAV or S3-compatible storage.',
+  'settings.backup.config.giteeModeNote':
+    'Gitee snippets hold at most 10 files and only support the “keep only the latest” backup mode.',
+  'settings.backup.validation.giteeSnippetIdRequired': 'Enter a Gitee snippet ID.',
+  'settings.backup.validation.giteeSnippetIdInvalid':
+    'Gitee snippet ID must be 1–128 letters, digits, underscores, or hyphens.',
+  'settings.backup.validation.giteeTokenRequired': 'Enter a Gitee access token.',
+  'settings.backup.validation.giteeTokenInvalid': 'Gitee token must be 1–4096 bytes with no control characters.',
+  'settings.backup.validation.giteeLatestOnly': 'Gitee snippets only support the “keep only the latest” backup mode.',
+  'settings.backup.validation.retentionMax': 'Keep at most {max} snapshots.',
+  'settings.backup.config.targetDropbox': 'Dropbox',
+  'settings.backup.config.targetDropboxDescription':
+    'Manual OAuth backup and sync to Dropbox. Enter credentials from your own Dropbox app; tokens stay on the local backend.',
+  'settings.backup.config.dropboxCredentialHint':
+    'Enter the credentials of the Dropbox app you created. A scoped app with App Folder access is recommended; tokens are stored encrypted on the local backend and never shown again.',
+  'settings.backup.config.dropboxClientId': 'Dropbox App Key (Client ID)',
+  'settings.backup.config.dropboxClientIdPlaceholder': 'Enter your Dropbox App Key',
+  'settings.backup.config.dropboxClientSecret': 'Dropbox App Secret (Client Secret)',
+  'settings.backup.config.dropboxClientSecretPlaceholder': 'Enter the Dropbox App Secret',
+  'settings.backup.config.dropboxClientSecretKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.dropboxRefreshToken': 'Dropbox Refresh Token',
+  'settings.backup.config.dropboxRefreshTokenPlaceholder': 'Enter the Dropbox Refresh Token',
+  'settings.backup.config.dropboxRefreshTokenKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.dropboxAccessToken': 'Dropbox Access Token (optional)',
+  'settings.backup.config.dropboxAccessTokenPlaceholder': 'Optional one-time access token',
+  'settings.backup.config.dropboxRoot': 'Dropbox root folder (optional)',
+  'settings.backup.config.dropboxRootPlaceholder': 'Default: qterm-backup/v1',
+  'settings.backup.config.s3VirtualHost': 'Virtual-hosted-style addressing',
+  'settings.backup.config.s3VirtualHostHint':
+    'Use bucket-in-hostname requests for S3-compatible services that require virtual-hosted-style access. The endpoint must be a DNS domain, not an IP address. Path-style remains the default.',
+  'settings.backup.config.targetPan123': '123 Cloud Drive',
+  'settings.backup.config.targetPan123Description':
+    'Back up and sync to 123 Cloud Drive with Open Platform app credentials (Client ID and Client Secret).',
+  'settings.backup.config.pan123CredentialHint':
+    'Uses your 123 Cloud Drive Open Platform app credentials. Access tokens are refreshed automatically and stored encrypted locally; credentials and tokens never enter backup or sync data.',
+  'settings.backup.config.pan123ClientId': '123 Cloud Drive Client ID',
+  'settings.backup.config.pan123ClientIdPlaceholder': 'Enter the Open Platform app Client ID',
+  'settings.backup.config.pan123ClientSecret': '123 Cloud Drive Client Secret',
+  'settings.backup.config.pan123ClientSecretPlaceholder': 'Enter the Open Platform app Client Secret',
+  'settings.backup.config.pan123ClientSecretKeptPlaceholder': 'Saved - leave blank to reuse',
+  'settings.backup.config.pan123Root': '123 Cloud Drive root folder (optional)',
+  'settings.backup.config.pan123RootPlaceholder': 'Default: qterm-backup/v1',
+  'settings.backup.config.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.config.targetYandexDiskDescription':
+    'Back up and sync to Yandex Disk with a manual OAuth Client ID, Client Secret, and Refresh Token.',
+  'settings.backup.config.yandexDiskCredentialHint':
+    'Requires a Yandex OAuth app with disk read/write permissions. Tokens are stored encrypted locally and never enter backup or sync data.',
+  'settings.backup.config.yandexDiskClientId': 'Yandex Disk Client ID',
+  'settings.backup.config.yandexDiskClientIdPlaceholder': 'Enter the Yandex OAuth Client ID',
+  'settings.backup.config.yandexDiskClientSecret': 'Yandex Disk Client Secret',
+  'settings.backup.config.yandexDiskClientSecretPlaceholder': 'Enter the Yandex OAuth Client Secret',
+  'settings.backup.config.yandexDiskClientSecretKeptPlaceholder': 'Saved - leave blank to reuse',
+  'settings.backup.config.yandexDiskRefreshToken': 'Yandex Disk Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenPlaceholder': 'Enter the OAuth Refresh Token',
+  'settings.backup.config.yandexDiskRefreshTokenKeptPlaceholder': 'Saved - leave blank to reuse',
+  'settings.backup.config.yandexDiskAccessToken': 'Yandex Disk Access Token (optional)',
+  'settings.backup.config.yandexDiskAccessTokenPlaceholder': 'Optional one-time Access Token',
+  'settings.backup.config.yandexDiskAccessTokenKeptPlaceholder': 'Saved - leave blank to reuse',
+  'settings.backup.config.yandexDiskAppFolder': 'Use application folder only (app:/)',
+  'settings.backup.config.yandexDiskAppFolderHint':
+    'Enable only when the OAuth app has just the Application Folder permission (cloud_api:disk.app_folder). Objects use app:/ instead of disk:/; leave this off for full-disk tokens.',
+  'settings.backup.config.yandexDiskRoot': 'Yandex Disk root folder (optional)',
+  'settings.backup.config.yandexDiskRootPlaceholder': 'Default: qterm-backup/v1',
+  'settings.backup.config.targetGitRepo': 'Git repository',
+  'settings.backup.config.targetGitRepoDescription':
+    'Back up encrypted snapshots to an HTTPS Git repository (GitHub, Gitee, Gitea, GitLab, or self-hosted). Each backup is one commit; sync, history and recording sync, and root-key rotation are not supported.',
+  'settings.backup.config.gitRepoUrl': 'Git repository URL',
+  'settings.backup.config.gitRepoUrlPlaceholder': 'https://github.com/you/qterm-backup.git',
+  'settings.backup.config.gitRepoBranch': 'Target branch',
+  'settings.backup.config.gitRepoBranchPlaceholder': 'Default: main',
+  'settings.backup.config.gitRepoUsername': 'Git username',
+  'settings.backup.config.gitRepoUsernamePlaceholder':
+    'Default: x-access-token (change only if your provider requires another username)',
+  'settings.backup.config.gitRepoToken': 'Personal access token',
+  'settings.backup.config.gitRepoTokenPlaceholder':
+    'Enter a token with contents read and write access to this repository',
+  'settings.backup.config.gitRepoTokenKeptPlaceholder': 'Saved - leave blank to reuse',
+  'settings.backup.config.gitRepoRoot': 'Repository root folder (optional)',
+  'settings.backup.config.gitRepoRootPlaceholder': 'Default: qterm-backup/v1',
+  'settings.backup.config.targetGoogleDrive': 'Google Drive',
+  'settings.backup.config.targetGoogleDriveDescription':
+    'Manual OAuth backup and sync to Google Drive. Enter credentials from your own Google OAuth app; tokens stay on the local backend.',
+  'settings.backup.config.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.config.targetAliyunDriveDescription':
+    'Manual OAuth backup and sync to AliyunDrive. Uses the resource drive by default; choose the drive type that fits your data.',
+  'settings.backup.config.googleDriveClientId': 'Google Drive Client ID',
+  'settings.backup.config.googleDriveClientIdPlaceholder': 'Enter your Google OAuth Client ID',
+  'settings.backup.config.googleDriveClientIdHint':
+    'Client ID of the OAuth app you created in Google Cloud. The Client ID is saved in settings and can be shown again.',
+  'settings.backup.config.googleDriveClientSecret': 'Google Drive Client Secret',
+  'settings.backup.config.googleDriveClientSecretPlaceholder': 'Enter the OAuth Client Secret',
+  'settings.backup.config.googleDriveClientSecretKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.googleDriveClientSecretHint':
+    'Sent only to the local backend and encrypted at rest. Never shown again. With the same Client ID, leave blank to reuse the saved secret; required on first setup or when the Client ID changes.',
+  'settings.backup.config.googleDriveRefreshToken': 'Google Drive Refresh Token',
+  'settings.backup.config.googleDriveRefreshTokenPlaceholder': 'Enter the OAuth Refresh Token',
+  'settings.backup.config.googleDriveRefreshTokenKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.googleDriveRefreshTokenHint':
+    'Used to obtain access tokens automatically. Stored encrypted and never shown again. With the same Client ID, leave blank to reuse the saved or rotated token; required on first setup or when the Client ID changes.',
+  'settings.backup.config.googleDriveAccessToken': 'Google Drive Access Token (optional)',
+  'settings.backup.config.googleDriveAccessTokenPlaceholder': 'Optional one-time access token',
+  'settings.backup.config.googleDriveAccessTokenKeptPlaceholder': 'Leave blank to refresh with the saved refresh token',
+  'settings.backup.config.googleDriveAccessTokenHint':
+    'One-time token used only for the initial token setup. Leave blank to let the backend refresh with the saved refresh token. It is never shown again or stored in the browser.',
+  'settings.backup.config.googleDriveRoot': 'Google Drive root folder (optional)',
+  'settings.backup.config.googleDriveRootPlaceholder': 'e.g. backups/qterm',
+  'settings.backup.config.googleDriveRootHint':
+    'Folder under the Google Drive root. Leave blank for the drive root. Qterm stores data under qterm-backup/v1. Segments may contain only letters, digits, dots, underscores, and hyphens.',
+  'settings.backup.config.googleDriveCredentialKeptHint':
+    'Credentials are already configured for this Client ID. Leave Client Secret and Refresh Token blank to reuse them; saved tokens are never displayed.',
+  'settings.backup.config.aliyunDriveClientId': 'AliyunDrive Client ID',
+  'settings.backup.config.aliyunDriveClientIdPlaceholder': 'Enter your AliyunDrive OAuth Client ID',
+  'settings.backup.config.aliyunDriveClientIdHint':
+    'Client ID of the OAuth app you created in AliyunDrive Open Platform. The Client ID is saved in settings and can be shown again.',
+  'settings.backup.config.aliyunDriveClientSecret': 'AliyunDrive Client Secret',
+  'settings.backup.config.aliyunDriveClientSecretPlaceholder': 'Enter the OAuth Client Secret',
+  'settings.backup.config.aliyunDriveClientSecretKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.aliyunDriveClientSecretHint':
+    'Sent only to the local backend and encrypted at rest. Never shown again. With the same Client ID, leave blank to reuse the saved secret; required on first setup or when the Client ID changes.',
+  'settings.backup.config.aliyunDriveRefreshToken': 'AliyunDrive Refresh Token',
+  'settings.backup.config.aliyunDriveRefreshTokenPlaceholder': 'Enter the OAuth Refresh Token',
+  'settings.backup.config.aliyunDriveRefreshTokenKeptPlaceholder': 'Saved — leave blank to reuse',
+  'settings.backup.config.aliyunDriveRefreshTokenHint':
+    'Used to obtain access tokens automatically. Stored encrypted and never shown again. With the same Client ID, leave blank to reuse the saved or rotated token; required on first setup or when the Client ID changes.',
+  'settings.backup.config.aliyunDriveAccessToken': 'AliyunDrive Access Token (optional)',
+  'settings.backup.config.aliyunDriveAccessTokenPlaceholder': 'Optional one-time access token',
+  'settings.backup.config.aliyunDriveAccessTokenKeptPlaceholder': 'Leave blank to refresh with the saved refresh token',
+  'settings.backup.config.aliyunDriveAccessTokenHint':
+    'One-time token used only for the initial token setup. Leave blank to let the backend refresh with the saved refresh token. It is never shown again or stored in the browser.',
+  'settings.backup.config.aliyunDriveRoot': 'AliyunDrive root folder (optional)',
+  'settings.backup.config.aliyunDriveRootPlaceholder': 'e.g. backups/qterm',
+  'settings.backup.config.aliyunDriveRootHint':
+    'Folder under the AliyunDrive root. Leave blank for the drive root. Qterm stores data under qterm-backup/v1. Segments may contain only letters, digits, dots, underscores, and hyphens.',
+  'settings.backup.config.aliyunDriveCredentialKeptHint':
+    'Credentials are already configured for this Client ID. Leave Client Secret and Refresh Token blank to reuse them; saved tokens are never displayed.',
+  'settings.backup.config.aliyunDriveType': 'Drive type',
+  'settings.backup.config.aliyunDriveTypeHint':
+    'Which AliyunDrive to store backups in. Defaults to the resource drive; use the backup drive for dedicated backup storage.',
+  'settings.backup.config.aliyunDriveTypeDefault': 'Default drive',
+  'settings.backup.config.aliyunDriveTypeResource': 'Resource drive',
+  'settings.backup.config.aliyunDriveTypeBackup': 'Backup drive',
+  'settings.backup.status.targetGoogleDrive': 'Google Drive',
+  'settings.backup.status.targetPan123': '123 Cloud Drive',
+  'settings.backup.status.targetYandexDisk': 'Yandex Disk',
+  'settings.backup.status.targetGitRepo': 'Git repository',
+  'settings.backup.status.targetDropbox': 'Dropbox',
+  'settings.backup.status.targetAliyunDrive': 'AliyunDrive',
+  'settings.backup.validation.cloudClientIdRequired': 'Enter a Client ID.',
+  'settings.backup.validation.cloudClientIdInvalid':
+    'Client ID must be 1–128 letters, digits, dots, underscores, or hyphens.',
+  'settings.backup.validation.cloudClientSecretRequired': 'Enter a Client Secret.',
+  'settings.backup.validation.cloudClientSecretRequiredAfterChange':
+    'The Client ID has changed, so the saved Client Secret cannot be reused. Enter it again.',
+  'settings.backup.validation.cloudClientSecretInvalid':
+    'Client Secret must be 1–4096 bytes with no control characters.',
+  'settings.backup.validation.cloudRefreshTokenRequired': 'Enter a Refresh Token.',
+  'settings.backup.validation.cloudRefreshTokenRequiredAfterChange':
+    'The Client ID has changed, so the saved Refresh Token cannot be reused. Enter it again.',
+  'settings.backup.validation.cloudRefreshTokenInvalid':
+    'Refresh Token must be 1–16384 bytes with no control characters.',
+  'settings.backup.validation.cloudAccessTokenInvalid': 'Access Token must be 1–4096 bytes with no control characters.',
+  'settings.backup.validation.cloudRootInvalid':
+    'Root folder must be at most 512 bytes and have at most 128 bytes per segment. Segments may contain only letters, digits, dots, underscores, or hyphens and cannot be . or ..',
+  'settings.backup.validation.aliyunDriveTypeInvalid': 'Choose a valid AliyunDrive type: default, resource, or backup.',
+  'settings.backup.validation.s3VirtualHostEndpointInvalid':
+    'Virtual-hosted-style requires a DNS domain endpoint without a path. IP addresses and localhost are not supported.',
+  'settings.backup.validation.gitRepoUrlRequired': 'Enter an HTTPS Git repository URL.',
+  'settings.backup.validation.gitRepoUrlInvalid':
+    'Enter a valid HTTPS Git repository URL without credentials, query, fragment, or a trailing slash.',
+  'settings.backup.validation.gitRepoBranchInvalid':
+    'Branch name is invalid. Use 1–128 ASCII characters in path segments without .., leading dots, or .lock suffixes.',
+  'settings.backup.validation.gitRepoUsernameInvalid':
+    'Git username must be 1–128 visible ASCII characters and cannot contain a colon.',
+  'settings.backup.validation.gitRepoTokenRequired': 'Enter a Personal access token.',
+  'settings.backup.validation.gitRepoTokenRequiredAfterChange':
+    'The repository identity changed, so the saved token cannot be reused. Enter the token again.',
+  'settings.backup.snapshots.sourceDevice': 'Source device: {device}',
+  'settings.backup.snapshots.unknownDevice': 'Unknown device (older snapshot)',
+  'settings.sync.status.targetUnsupported':
+    'The current backup target does not support sync. Local folders are for local backups only. Switch to WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, Yandex Disk, GitHub Gist, or Gitee Snippet in the Storage location tab.',
+  'settings.sync.status.targetUnsupportedBadge': 'Sync unavailable',
+  'settings.sync.runDisabledTargetUnsupported': 'The current backup target does not support sync',
+  'settings.sync.config.enabledUnsupported':
+    'The current backup target does not support sync. Switch to a sync-capable backup target first.',
+  'settings.sync.pairing.inviteDisabledUnsupported':
+    'The current backup target does not support sync, so a pairing invite cannot be created.',
+  'settings.sync.error.targetUnsupported':
+    'The current backup target does not support sync. Switch to WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, Yandex Disk, GitHub Gist, or Gitee Snippet and try again.',
+  'settings.backup.error.targetCapacity':
+    'The backup target is out of capacity or the object is too large (for example, a full Gitee snippet or a GitHub Gist object over about 4 MiB). For automatic backups, Gist/Gitee first safely reclaim old snapshots beyond the retention policy; if space is still insufficient, clean up unneeded files or switch to WebDAV or S3-compatible storage and try again.',
+  'settings.sync.scope.options.hosts.label': 'Hosts',
+  'settings.sync.scope.options.hosts.description':
+    'Host connection settings such as address, port, and login method; passwords and private keys are controlled separately by “Include credentials”.',
+  'settings.sync.scope.options.groups.label': 'Host groups',
+  'settings.sync.scope.options.groups.description': 'Names, hierarchy, and membership of host groups.',
+  'settings.sync.scope.options.snippets.label': 'Snippets',
+  'settings.sync.scope.options.snippets.description': 'Names, contents, and variables of snippets and their groups.',
+  'settings.sync.scope.options.proxies.label': 'Proxies',
+  'settings.sync.scope.options.proxies.description':
+    'Proxy server settings; proxy credentials are controlled separately by “Include credentials”.',
+  'settings.sync.scope.options.promptRules.label': 'Credential prompt rules',
+  'settings.sync.scope.options.promptRules.description':
+    'Rules that detect login prompts and match them to credentials.',
+  'settings.sync.scope.options.preferences.label': 'Portable preferences',
+  'settings.sync.scope.options.preferences.description':
+    'Portable settings such as theme, language, and terminal appearance.',
+  'settings.sync.scope.options.ai.label': 'AI settings',
+  'settings.sync.scope.options.ai.description': 'AI context settings and AI command rules.',
+  'settings.sync.scope.options.knownHosts.label': 'Known host fingerprints',
+  'settings.sync.scope.options.knownHosts.description': 'Managed SSH host fingerprints used to verify host identities.',
+  'settings.sync.scope.summaryAll': 'All categories',
+  'settings.sync.scope.summarySelected': '{count} selected: {items}',
+  'settings.sync.scope.summaryCredentialsOnly': 'Credentials only (no categories selected)',
+  'settings.sync.scope.summaryEmpty': 'No sync categories selected',
+  'settings.sync.scope.selectAll': 'Select all',
+  'settings.sync.scope.reset': 'Reset to current scope',
+  'settings.sync.scope.unsaved': 'Sync scope modified; save to apply.',
+  'settings.sync.scope.errorRequired':
+    'Select at least one sync category, or turn on “Include credentials” to sync credentials only.',
+  'settings.sync.scope.onlyCredentialsHint': 'No categories selected: only credentials will be synced.',
+  'settings.sync.scope.optionsAria': 'Choose which categories to sync',
+  'settings.backup.config.autoDrill': 'Verify backups automatically',
+  'settings.backup.config.advancedVerification': 'Advanced verification',
+  'settings.backup.config.autoDrillDescription':
+    'Download, decrypt, and verify the latest backup on a schedule. Local data stays intact.',
+  'settings.backup.config.drillIntervalDays': 'Verification interval',
+  'settings.backup.config.drillIntervalDaysDescription':
+    'When enabled, decrypts and verifies the latest snapshot automatically every {days} days without overwriting local data or modifying remote snapshots.',
+  'settings.backup.config.drillIntervalUnit': 'days',
+  'settings.backup.validation.drillIntervalDays': 'The verification interval must be a whole number from 1 to 30 days.',
+  'settings.backup.status.nextDrill': 'Next automatic verification: {time}',
+  'settings.backup.status.drillFailures':
+    'Automatic verification failed {count} times in a row. Check that storage is reachable, then run a manual verification.',
+  'settings.backup.error.invalidPassword': 'The backup password is incorrect. Enter it again.',
+  'settings.backup.error.weakPassword':
+    'The backup password is too weak: use 12–128 characters with at least 5 distinct characters, no control characters, and no leading or trailing whitespace.',
+  'settings.backup.error.passwordRequired': 'This backup is protected by a password. Enter the backup password first.',
+  'settings.backup.error.passwordNotConfigured':
+    'This backup has no password configured, so no password is needed to unlock it.',
+  'settings.backup.error.keyRotationPending':
+    'Backup key rotation has not finished yet or its status is temporarily unavailable. Try again later.',
+  'settings.backup.error.rotationUnsupported':
+    'The current backup target does not support root key rotation. Switch to a local folder, WebDAV, S3-compatible storage, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, or Yandex Disk.',
+  'settings.backup.security.title': 'Recovery & keys',
+  'settings.backup.security.advanced': 'Advanced key operations',
+  'settings.backup.security.description':
+    'Your recovery key unlocks backups on a new device. An optional backup password is another way to unlock them. The root key encrypts retained snapshots and normally needs no attention.',
+  'settings.backup.security.passwordLabel': 'Backup password',
+  'settings.backup.security.passwordHint':
+    'Optional. Set a password to unlock backups on a new device if you prefer not to use the long recovery key. Your recovery key keeps working.',
+  'settings.backup.security.setPassword': 'Set password',
+  'settings.backup.security.changePassword': 'Change password',
+  'settings.backup.security.removePassword': 'Remove password',
+  'settings.backup.security.lockedHint':
+    'Save the backup configuration and take over the existing backup before managing passwords or backup keys.',
+  'settings.backup.security.pendingLockedHint':
+    'Key rotation is still in progress. Finish it before changing the password or recovery key.',
+  'settings.backup.security.recoveryKeyLabel': 'Recovery key',
+  'settings.backup.security.recoveryKeyHint':
+    'A high-entropy key generated when you turn on backup. Use it to unlock backups on a new device or after reinstalling; keep it somewhere safe outside the backup location.',
+  'settings.backup.security.regenerateRecoveryKey': 'Regenerate recovery key',
+  'settings.backup.security.rootKeyLabel': 'Root key',
+  'settings.backup.security.rootKeyHint':
+    'A key generated on this device to encrypt retained snapshots. Rotating it creates a new root key and recovery key and re-encrypts kept snapshots (including local rollback snapshots). Other devices must unlock backups again; cloud version history is kept.',
+  'settings.backup.security.rotateRootKey': 'Rotate root key',
+  'settings.backup.security.rotateUnsupportedHint':
+    'The current backup target does not support root key rotation. Use a local folder, WebDAV, S3-compatible storage, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, or Yandex Disk.',
+  'settings.backup.status.passwordSet': 'Password set',
+  'settings.backup.status.passwordNotSet': 'No password',
+  'settings.backup.status.keyRotationPending':
+    'The previous backup key rotation has not finished. Click "Continue" to complete it before other operations.',
+  'settings.backup.status.keyRotationCleanupPending':
+    'The new root key is active, but cleanup of old snapshots is unfinished. Click "Continue" to finish it.',
+  'settings.backup.status.resumeKeyOperation': 'Continue',
+  'settings.backup.status.resumingKeyOperation': 'Continuing…',
+  'settings.backup.status.resumeSucceeded': 'Backup key rotation has been resumed.',
+  'settings.backup.status.resumeStillPending': 'The operation is still in progress. Click "Continue" again shortly.',
+  'settings.backup.status.rotationResult': 'Root key rotation result:',
+  'settings.backup.status.rotationResultCounts':
+    'Re-encrypted {snapshots} remote snapshots and {rollback} local rollback snapshots with the new root key.',
+  'settings.backup.status.rotationCleanupPending': 'Cleanup of old snapshots is not finished. Click "Continue".',
+  'settings.backup.status.rotationCleanupDone': 'Cleanup of old snapshots is complete.',
+  'settings.backup.password.titleSet': 'Set backup password',
+  'settings.backup.password.titleChange': 'Change backup password',
+  'settings.backup.password.titleRemove': 'Remove backup password',
+  'settings.backup.password.descriptionSet':
+    'Once set, new devices can unlock the backup with this password; store it safely. Forgetting it without the recovery key makes recovery impossible.',
+  'settings.backup.password.descriptionChange':
+    'Enter and confirm a new password. The old password stops working as soon as the new one takes effect.',
+  'settings.backup.password.descriptionRemove':
+    'After removal, this device and the recovery key can still unlock the backup; new devices will have to take it over with the recovery key only.',
+  'settings.backup.password.newLabel': 'New password',
+  'settings.backup.password.newPlaceholder': 'Enter a new password',
+  'settings.backup.password.confirmLabel': 'Confirm new password',
+  'settings.backup.password.confirmPlaceholder': 'Enter the new password again',
+  'settings.backup.password.policyHint':
+    'Use 12–128 characters with at least 5 distinct characters; no control characters or leading/trailing whitespace. The password is never stored on this device or in logs.',
+  'settings.backup.password.submitSet': 'Save password',
+  'settings.backup.password.submitChange': 'Update password',
+  'settings.backup.password.removeConfirm': 'Remove password',
+  'settings.backup.password.processing': 'Working…',
+  'settings.backup.password.setSuccess': 'Backup password set.',
+  'settings.backup.password.changeSuccess': 'Backup password updated. The old password no longer works.',
+  'settings.backup.password.removeSuccess': 'Backup password removed.',
+  'settings.backup.password.setFailed': 'Could not set the backup password. Try again later.',
+  'settings.backup.password.changeFailed': 'Could not change the backup password. Try again later.',
+  'settings.backup.password.removeFailed': 'Could not remove the backup password. Try again later.',
+  'settings.backup.validation.newPasswordRequired': 'Enter a backup password.',
+  'settings.backup.validation.passwordTooShort': 'Use at least 12 characters.',
+  'settings.backup.validation.passwordTooLong': 'Use no more than 128 characters or 512 bytes.',
+  'settings.backup.validation.passwordTooWeak': 'Use at least 5 distinct characters.',
+  'settings.backup.validation.passwordControl': 'The password cannot contain control characters.',
+  'settings.backup.validation.passwordEdgeSpace': 'The password cannot start or end with whitespace.',
+  'settings.backup.validation.passwordNotWellFormed': 'The password contains invalid characters. Enter it again.',
+  'settings.backup.validation.passwordConfirmRequired': 'Enter the new password again to confirm.',
+  'settings.backup.validation.passwordMismatch': 'The new passwords do not match. Try again.',
+  'settings.backup.recover.modeLabel': 'Unlock method',
+  'settings.backup.recover.modeRecoveryKey': 'Use recovery key',
+  'settings.backup.recover.modePassword': 'Use backup password',
+  'settings.backup.recover.titlePassword': 'Take over the backup with password',
+  'settings.backup.recover.descriptionPassword':
+    'The target already contains an encrypted backup protected by a password. Enter that backup password to reconnect this device and keep the existing data.',
+  'settings.backup.recover.passwordLabel': 'Backup password',
+  'settings.backup.recover.passwordPlaceholder': 'Enter the backup password',
+  'settings.backup.recover.passwordHint':
+    'The password is only used for this unlock and is never stored on this device or written to logs.',
+  'settings.backup.recover.passwordEmpty': 'Enter the backup password for this backup.',
+  'settings.backup.replaceKey.title': 'Regenerate recovery key?',
+  'settings.backup.replaceKey.description': 'A new recovery key will be generated by rewrapping the same root key.',
+  'settings.backup.replaceKey.warning':
+    'The old recovery key stops working immediately and can no longer unlock this backup; the root key is not rotated, and historical cloud versions may still be readable with an old key. Be ready to store the new key safely.',
+  'settings.backup.replaceKey.confirm': 'Regenerate',
+  'settings.backup.replaceKey.processing': 'Regenerating…',
+  'settings.backup.replaceKey.success': 'Recovery key regenerated. The old recovery key no longer works.',
+  'settings.backup.replaceKey.failed': 'Could not regenerate the recovery key. Try again later.',
+  'settings.backup.rotate.title': 'Rotate root key?',
+  'settings.backup.rotate.description':
+    'A new root key and recovery key will be generated, and all retained remote snapshots and local rollback snapshots will be re-encrypted. Data on other devices is not updated automatically and must sync again.',
+  'settings.backup.rotate.warning':
+    'Do not close the app during rotation. Historical cloud versions and trash are not erased, and old snapshots may still be readable with the old key. Store the new recovery key shown once after completion.',
+  'settings.backup.rotate.passwordLabel': 'New password (you may reuse the current one)',
+  'settings.backup.rotate.passwordPlaceholder': 'Enter a new password',
+  'settings.backup.rotate.passwordHint':
+    'A password is currently set. During rotation, enter a new password (the current one is allowed) to rewrap, or choose to remove the password after rotation.',
+  'settings.backup.rotate.removePassword': 'Remove the backup password after rotation',
+  'settings.backup.rotate.passwordRequired':
+    'Enter a new password or select "Remove the backup password after rotation".',
+  'settings.backup.rotate.confirmLabel':
+    'I understand that retained snapshots will be re-encrypted and other devices will need to unlock the backup again.',
+  'settings.backup.rotate.confirm': 'Rotate root key',
+  'settings.backup.rotate.processing': 'Rotating…',
+  'settings.backup.rotate.success': 'Root key rotation complete. Save the new recovery key shown once now.',
+  'settings.backup.rotate.failed':
+    'Root key rotation failed. Try again later; until then the backup still uses the previous key.',
+  'settings.historySync.title': 'Session History Sync',
+  'settings.historySync.description':
+    'Sync session history metadata end-to-end encrypted to the same backup target. Off by default; turning it off never deletes local or remote history. When enabled, history changes also sync whenever core sync runs automatically, and you can still sync manually at any time.',
+  'settings.historySync.loading': 'Loading session history sync status…',
+  'settings.historySync.loadFailed': 'Could not load session history sync status. Please retry.',
+  'settings.historySync.retry': 'Retry',
+  'settings.historySync.content.included':
+    'Includes host names, addresses, start and end times, status, notes, and archive flags from session history; excludes command output, passwords, and keys.',
+  'settings.historySync.content.encryption':
+    'Once enabled, this metadata is synced end-to-end encrypted to the same backup target; older clients and ordinary backups cannot decrypt or read it.',
+  'settings.historySync.content.retention':
+    'Trimming or deleting recordings locally never removes cloud history; turning sync off only disables it and never clears local history or deletes remote history.',
+  'settings.historySync.toggle.label': 'Sync session history',
+  'settings.historySync.toggle.failed': 'Could not update the session history sync setting. Please try again.',
+  'settings.historySync.reason.e2eNotConfigured':
+    'Finish configuring end-to-end encrypted sync under “Sync” before enabling session history sync.',
+  'settings.historySync.reason.e2eDisabled':
+    'Enable end-to-end encrypted sync under “Sync” before enabling session history sync.',
+  'settings.historySync.reason.deviceRevoked':
+    'This device has been revoked and cannot enable or use session history sync.',
+  'settings.historySync.reason.targetUnsupported':
+    'The current backup target does not support session history sync; use WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, or Yandex Disk instead. Local folders are for local backups only.',
+  'settings.historySync.status.lastSync': 'Last sync: {time}',
+  'settings.historySync.status.lastAttempt': 'Last attempt: {time}',
+  'settings.historySync.status.pendingSummary':
+    '{outbox} pending uploads · {changes} pending changes · {conflicts} conflicts',
+  'settings.historySync.sync.run': 'Sync history now',
+  'settings.historySync.sync.running': 'Syncing…',
+  'settings.historySync.sync.retry': 'Retry sync',
+  'settings.historySync.sync.success':
+    'Session history sync complete: {pushed} pushed, {pulled} pulled, {applied} applied, {deleted} deleted, {pending} pending, {conflicts} conflicts.',
+  'settings.historySync.sync.failed': 'Session history sync failed. Please try again later.',
+  'settings.historySync.conflicts.title': 'Session history conflicts',
+  'settings.historySync.conflicts.description':
+    'Multiple devices changed the same session history entry. Choose per conflict to keep this device’s version or use the remote one; resolving attempts an immediate sync but never auto-merges.',
+  'settings.historySync.conflicts.empty': 'There are no pending session history conflicts.',
+  'settings.historySync.conflicts.loadFailed': 'Could not load session history conflicts. Please retry.',
+  'settings.historySync.conflicts.local': 'Keep this device',
+  'settings.historySync.conflicts.remote': 'Use remote',
+  'settings.historySync.conflicts.resolveFailed': 'Could not resolve the conflict. Please try again.',
+  'settings.historySync.conflicts.resolveSyncFailed':
+    'The conflict was resolved, but the immediate sync failed. Use “Retry sync” later to push the result to other devices.',
+  'settings.historySync.error.disabled': 'Session history sync is not enabled. Turn it on first.',
+  'settings.historySync.error.e2eNotConfigured':
+    'End-to-end encrypted sync is not configured, so session history cannot be synced.',
+  'settings.historySync.error.e2eDisabled':
+    'End-to-end encrypted sync is disabled, so session history cannot be synced.',
+  'settings.historySync.error.targetUnsupported':
+    'This backup target does not support session history sync; switch to a supported backup target.',
+  'settings.historySync.error.targetChanged':
+    'The backup target has changed. Refresh or re-save the target under “Sync” before syncing session history.',
+  'settings.historySync.error.deviceRevoked':
+    'This device has been revoked and cannot sync session history. Rejoin sync first.',
+  'settings.historySync.error.keyUnavailable':
+    'The encryption key required for session history sync is unavailable on this device. Unlock again or reconfigure sync.',
+  'settings.historySync.error.invalidRecord':
+    'A session history record is invalid and cannot be synced. Check the record and try again.',
+  'settings.historySync.error.fieldTooLarge':
+    'A field in a session history record is too large to sync. Shorten the note or archive content and try again.',
+  'settings.historySync.error.conflictNotFound':
+    'This conflict does not exist or was already resolved. Refresh the conflict list and try again.',
+  'settings.recordingSync.title': 'Recording cloud sync',
+  'settings.recordingSync.description':
+    'End-to-end encrypt and upload finished terminal recordings to the backup target, then download them on other devices. Active recordings are never uploaded. When enabled, pending recordings also upload whenever core sync runs automatically, and you can still sync manually at any time.',
+  'settings.recordingSync.loading': 'Loading recording sync status…',
+  'settings.recordingSync.loadFailed': 'Could not load recording sync status. Please try again.',
+  'settings.recordingSync.retry': 'Try again',
+  'settings.recordingSync.contentIncluded':
+    'What syncs: metadata of finished recordings (host name, address, start/end time, status, note), duration details, and encrypted recording files. Active or paused recordings are excluded.',
+  'settings.recordingSync.contentEncryption':
+    'Recording files and metadata are stored end-to-end encrypted in the same backup target; the server or object storage cannot read them.',
+  'settings.recordingSync.contentRetention':
+    'Turning recording sync off only stops future syncing; local recordings and already uploaded remote recordings are not deleted.',
+  'settings.recordingSync.toggleLabel': 'Enable recording cloud sync',
+  'settings.recordingSync.toggleFailed': 'Could not save the recording sync switch. Please try again.',
+  'settings.recordingSync.reason.e2eNotConfigured':
+    'End-to-end encrypted sync is not configured yet. Set it up under Sync first.',
+  'settings.recordingSync.reason.e2eDisabled': 'End-to-end encrypted sync is disabled. Enable it under Sync first.',
+  'settings.recordingSync.reason.deviceRevoked':
+    'This device has been revoked. Rejoin end-to-end encrypted sync before enabling recording sync.',
+  'settings.recordingSync.reason.targetUnsupported':
+    'The current backup target does not support recording cloud sync. Use WebDAV, S3, OneDrive, Google Drive, AliyunDrive, 123 Cloud Drive, or Yandex Disk instead. Local folders are for local backups only.',
+  'settings.recordingSync.reason.targetMismatch':
+    'The backup target changed and no longer matches the target bound to sync. Restore the original target or reconfigure sync first.',
+  'settings.recordingSync.reason.notReady':
+    'End-to-end encrypted sync is not ready. Check the connection under Sync first.',
+  'settings.recordingSync.statusUploaded': 'Uploaded',
+  'settings.recordingSync.statusRemoteCount': 'Remote recordings',
+  'settings.recordingSync.statusLastSync': 'Last sync',
+  'settings.recordingSync.statusLastAttempt': 'Last attempt',
+  'settings.recordingSync.statusLastError': 'Last error',
+  'settings.recordingSync.syncRun': 'Sync recordings now',
+  'settings.recordingSync.syncRunning': 'Syncing recordings…',
+  'settings.recordingSync.syncRetry': 'Retry recording sync',
+  'settings.recordingSync.syncSuccess':
+    'Recording sync finished: uploaded {uploaded}, skipped {skipped}, failed {failed}, remaining {remaining}; {remoteCount} on remote.',
+  'settings.recordingSync.syncFailed': 'Recording sync failed. Check the backup target and connection, then try again.',
+  'settings.recordingSync.remainingHint':
+    'This batch is done, but {remaining} recordings are still waiting. They will continue on the next automatic sync or when you click sync again.',
+  'settings.recordingSync.remoteTitle': 'Remote recordings',
+  'settings.recordingSync.remoteDescription':
+    'Recordings uploaded to the backup target. Download them locally or delete the remote copy (local recordings are not deleted).',
+  'settings.recordingSync.remoteRefresh': 'Refresh remote list',
+  'settings.recordingSync.remoteLoading': 'Loading remote recordings…',
+  'settings.recordingSync.remoteLoadFailed': 'Could not load remote recordings. Please try again.',
+  'settings.recordingSync.remoteEmpty': 'No recordings have been uploaded to the remote target yet.',
+  'settings.recordingSync.remoteDownload': 'Download',
+  'settings.recordingSync.remoteDelete': 'Delete remote copy',
+  'settings.recordingSync.remoteSyncedAt': 'Synced {time}',
+  'settings.recordingSync.remoteDownloadCreated': 'Downloaded recording “{host}” to this device.',
+  'settings.recordingSync.remoteDownloadExisting':
+    'Recording “{host}” already exists on this device; the existing file was not overwritten.',
+  'settings.recordingSync.remoteDownloadFailed': 'Could not download the recording. Please try again.',
+  'settings.recordingSync.remoteDeleted': 'The remote recording copy was deleted.',
+  'settings.recordingSync.remoteCleanupPending':
+    'The remote copy is marked deleted, but some objects could not be cleaned up yet. Refresh or sync later; do not delete it again.',
+  'settings.recordingSync.deleteTitle': 'Delete remote recording copy?',
+  'settings.recordingSync.deleteDescription':
+    'This removes the cloud copy of “{host}” from the backup target and writes a deletion marker.',
+  'settings.recordingSync.deleteWarning':
+    'This does not delete local recordings or turn off recording cloud sync. The deletion marker prevents other devices from re-uploading this copy.',
+  'settings.recordingSync.deleteCancel': 'Cancel',
+  'settings.recordingSync.deleteConfirm': 'Delete remote copy',
+  'settings.recordingSync.deleteFailed': 'Could not delete the remote recording. Please try again.',
+  'settings.recordingSync.localTitle': 'Finished local recordings',
+  'settings.recordingSync.localDescription':
+    'Only finished recordings are shown (up to the 20 most recent). Click Upload to sync one recording to the backup target.',
+  'settings.recordingSync.localLoading': 'Loading local recordings…',
+  'settings.recordingSync.localLoadFailed': 'Could not load the local recordings list. Please try again.',
+  'settings.recordingSync.localEmpty': 'No finished recordings are available to upload.',
+  'settings.recordingSync.localUpload': 'Upload',
+  'settings.recordingSync.localUploading': 'Uploading…',
+  'settings.recordingSync.localUploadCreated': 'Uploaded recording “{host}” to the remote target.',
+  'settings.recordingSync.localUploadExisting':
+    'Recording “{host}” already exists remotely; only the local mapping was updated.',
+  'settings.recordingSync.localUploadFailed':
+    'Could not upload the recording. Check the backup target and connection, then try again.',
+  'settings.recordingSync.localLimitHint':
+    'Showing the {shown} most recent finished recordings ({total} total). View older recordings in History.',
+  'settings.recordingSync.ariaDownload': 'Download recording {host}',
+  'settings.recordingSync.ariaDelete': 'Delete remote recording {host}',
+  'settings.recordingSync.ariaUpload': 'Upload recording {host}',
+  'settings.sync.conflicts.diff.show': 'View diff',
+  'settings.sync.conflicts.diff.hide': 'Hide diff',
+  'settings.sync.conflicts.diff.toggleAria': 'View or hide field differences for “{label}”',
+  'settings.sync.conflicts.diff.loading': 'Loading field differences…',
+  'settings.sync.conflicts.diff.loadFailed': 'Could not load field differences. Please try again.',
+  'settings.sync.conflicts.diff.stale':
+    'This conflict may already be resolved or no longer exist; the conflict list was refreshed.',
+  'settings.sync.conflicts.diff.currentLabel': 'Current value (local)',
+  'settings.sync.conflicts.diff.candidateLabel': 'Candidate value (remote)',
+  'settings.sync.conflicts.diff.missing': 'Missing (not set)',
+  'settings.sync.conflicts.diff.empty': 'Empty string',
+  'settings.sync.conflicts.diff.deleted': 'Deleted',
+  'settings.sync.conflicts.diff.redactedValue': 'Hidden (sensitive field)',
+  'settings.sync.conflicts.diff.redactedNotice':
+    'Values of some sensitive fields are hidden, including their length and summary.',
+  'settings.sync.conflicts.diff.truncated': 'Truncated',
+  'settings.sync.conflicts.diff.truncatedNotice': 'Some values are too long and are shown truncated.',
+  'settings.sync.conflicts.diff.deletedNotice':
+    'The local current record was deleted; current values are shown as deleted and candidate values come from the conflict copy.',
+  'settings.sync.conflicts.diff.noFields': 'No field differences to display.',
+  'settings.ai.automation.title': 'Automation',
+  'settings.ai.automation.description':
+    'Create and manage timers and terminal output watches. Reminders appear as in-app cards in the foreground or system notifications in the background, with snooze support.',
+  'settings.ai.automation.hint':
+    'Timers can run once, daily, or on weekdays. Create them here or let the AI assistant do it; nothing here runs commands.',
+  'settings.ai.automation.createTitle': 'New timer',
+  'settings.ai.automation.messagePlaceholder': 'Reminder text, e.g. check the deployment logs',
+  'settings.ai.automation.createHint':
+    'When due, a persistent card stays at the bottom right; in the background Qterm tries a system notification first.',
+  'settings.ai.automation.preset1': 'In 1 minute',
+  'settings.ai.automation.preset10': 'In 10 minutes',
+  'settings.ai.automation.presetTomorrow9': 'Tomorrow at 9',
+  'settings.ai.automation.presetDaily9': 'Daily at 9',
+  'settings.ai.automation.presetWeekdays9': 'Weekdays at 9',
+  'settings.ai.automation.messageRequired': 'Enter reminder text first',
+  'settings.ai.automation.created': 'Created; it will remind you at {time}',
+  'settings.ai.automation.createFailed': 'Could not create the timer',
+  'settings.ai.automation.repeatDaily': 'Daily',
+  'settings.ai.automation.repeatWeekdays': 'Weekdays',
+  'settings.ai.automation.refresh': 'Refresh',
+  'settings.ai.automation.loading': 'Loading automation tasks…',
+  'settings.ai.automation.loadFailed': 'Could not load automation tasks',
+  'settings.ai.automation.emptyTitle': 'No automation tasks',
+  'settings.ai.automation.emptyHint':
+    'Timers and terminal output watches created by the AI assistant will appear here.',
+  'settings.ai.automation.timers': 'Timers',
+  'settings.ai.automation.timersEmpty': 'No pending timers.',
+  'settings.ai.automation.watches': 'Terminal output watches',
+  'settings.ai.automation.watchesEmpty': 'No active terminal output watches.',
+  'settings.ai.automation.cancel': 'Cancel',
+  'settings.ai.automation.cancelling': 'Cancelling…',
+  'settings.ai.automation.cancelFailed': 'Could not cancel the automation task',
+  'settings.ai.automation.timerCancelled': 'Timer cancelled',
+  'settings.ai.automation.watchCancelled': 'Terminal output watch cancelled',
+  'settings.ai.automation.dueNow': 'Due now',
+  'settings.ai.automation.secondsLeft': '{count}s left',
+  'settings.ai.automation.minutesLeft': '{count}m left',
+  'settings.ai.automation.hoursLeft': '{count}h left',
+  'settings.ai.automation.sessionLabel': 'Session {id}',
+  'settings.ai.automation.watchHost': '{host}',
+  'settings.ai.automation.localHost': 'Local host',
+  'settings.ai.automation.watchModeOnce': 'Once',
+  'settings.ai.automation.watchModeContinuous': 'Continuous',
+  'settings.ai.automation.cancelTimerAria': 'Cancel timer: {message}',
+  'settings.ai.automation.cancelWatchAria': 'Cancel terminal output watch: {label}',
 }

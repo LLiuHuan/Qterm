@@ -57,10 +57,12 @@ func (s *Store) SetSessionHistoryLimit(ctx context.Context, limit int) error {
 	if err != nil {
 		return err
 	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
 	s.historyMu.Lock()
 	s.historyLimit = limit
 	s.historyMu.Unlock()
-	return s.TrimSessionHistory(ctx, limit)
+	return s.trimSessionHistoryWithLimit(ctx, limit)
 }
 
 func (s *Store) sessionHistoryLimitValue() int {
@@ -73,16 +75,27 @@ func (s *Store) sessionHistoryLimitValue() int {
 }
 
 func (s *Store) SaveSessionHistory(ctx context.Context, item model.SessionHistory) error {
-	if strings.TrimSpace(item.ID) == "" || strings.TrimSpace(item.HostID) == "" || item.StartedAt.IsZero() {
-		return errors.New("session history identifiers are required")
+	if err := ValidateSessionHistoryItem(item); err != nil {
+		return err
 	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin save session history: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	before, err := sessionHistoryByIDQuery(ctx, tx, item.ID)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO session_history(id,host_id,host_name,address,started_at,ended_at,status,error_key,note,archived) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET host_name=excluded.host_name,address=excluded.address,ended_at=excluded.ended_at,status=excluded.status,error_key=excluded.error_key,note=excluded.note,archived=excluded.archived`, item.ID, item.HostID, item.HostName, item.Address, formatTime(item.StartedAt), formatOptionalTime(item.EndedAt), item.Status, item.ErrorKey, item.Note, boolInt(item.Archived)); err != nil {
 		return fmt.Errorf("save session history: %w", err)
+	}
+	if before == nil || !sessionHistoryEqual(*before, item) {
+		if err := appendSessionHistoryChangeTx(ctx, tx, "save", before, &item); err != nil {
+			return err
+		}
 	}
 	if err := trimSessionHistoryTx(ctx, tx, s.sessionHistoryLimitValue()); err != nil {
 		return fmt.Errorf("trim session history: %w", err)
@@ -94,19 +107,32 @@ func (s *Store) SaveSessionHistory(ctx context.Context, item model.SessionHistor
 }
 
 func (s *Store) CloseStaleSessionHistory(ctx context.Context, endedAt time.Time) (int64, error) {
-	result, err := s.db.ExecContext(
-		ctx,
-		`UPDATE session_history SET status='interrupted', ended_at=? WHERE status='connected'`,
-		formatTime(endedAt),
-	)
+	unlock := lockSessionHistorySync()
+	defer unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin close stale session history: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rows, err := sessionHistoryRowsQuery(ctx, tx, `SELECT `+sessionHistoryRowColumns()+` FROM session_history WHERE status='connected'`)
 	if err != nil {
 		return 0, fmt.Errorf("close stale session history: %w", err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("close stale session history: %w", err)
+	for i := range rows {
+		after := rows[i]
+		after.Status = "interrupted"
+		after.EndedAt = endedAt
+		if _, err := tx.ExecContext(ctx, `UPDATE session_history SET status='interrupted', ended_at=? WHERE id=?`, formatTime(endedAt), rows[i].ID); err != nil {
+			return 0, fmt.Errorf("close stale session history: %w", err)
+		}
+		if err := appendSessionHistoryChangeTx(ctx, tx, "reconcile", &rows[i], &after); err != nil {
+			return 0, err
+		}
 	}
-	return affected, nil
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit close stale session history: %w", err)
+	}
+	return int64(len(rows)), nil
 }
 
 func (s *Store) ArchiveSessionHistory(ctx context.Context, id string, archived bool) error {
@@ -114,21 +140,29 @@ func (s *Store) ArchiveSessionHistory(ctx context.Context, id string, archived b
 	if id == "" {
 		return ErrNotFound
 	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin archive session history: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	result, err := tx.ExecContext(ctx, `UPDATE session_history SET archived = ? WHERE id = ?`, boolInt(archived), id)
+	before, err := sessionHistoryByIDQuery(ctx, tx, id)
 	if err != nil {
-		return fmt.Errorf("archive session history: %w", err)
+		return err
 	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("read archived session history count: %w", err)
-	}
-	if count == 0 {
+	if before == nil {
 		return ErrNotFound
+	}
+	if before.Archived != archived {
+		if _, err := tx.ExecContext(ctx, `UPDATE session_history SET archived = ? WHERE id = ?`, boolInt(archived), id); err != nil {
+			return fmt.Errorf("archive session history: %w", err)
+		}
+		after := *before
+		after.Archived = archived
+		if err := appendSessionHistoryChangeTx(ctx, tx, "archive", before, &after); err != nil {
+			return err
+		}
 	}
 	if err := trimSessionHistoryTx(ctx, tx, s.sessionHistoryLimitValue()); err != nil {
 		return fmt.Errorf("trim session history after archive update: %w", err)
@@ -144,6 +178,12 @@ func (s *Store) TrimSessionHistory(ctx context.Context, limit int) error {
 	if err != nil {
 		return err
 	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
+	return s.trimSessionHistoryWithLimit(ctx, limit)
+}
+
+func (s *Store) trimSessionHistoryWithLimit(ctx context.Context, limit int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin trim session history: %w", err)
@@ -166,28 +206,36 @@ func normalizeSessionHistoryLimit(limit int) (int, error) {
 }
 
 func trimSessionHistoryTx(ctx context.Context, tx *sql.Tx, limit int) error {
-	limit, err := normalizeSessionHistoryLimit(limit)
-	if err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx, `DELETE FROM session_history WHERE archived = 0 AND id NOT IN (SELECT id FROM session_history WHERE archived = 0 ORDER BY julianday(started_at) DESC, started_at DESC, id DESC LIMIT ?)`, limit); err != nil {
-		return fmt.Errorf("delete over-limit session history: %w", err)
-	}
-	return nil
+	return trimSessionHistoryTxLogged(ctx, tx, limit)
 }
 
 func (s *Store) DeleteSessionHistory(ctx context.Context, id string) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM session_history WHERE id = ?`, strings.TrimSpace(id))
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ErrNotFound
+	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		return fmt.Errorf("begin delete session history: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	before, err := sessionHistoryByIDQuery(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if before == nil {
+		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM session_history WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete session history: %w", err)
 	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("read deleted session history count: %w", err)
+	if err := appendSessionHistoryChangeTx(ctx, tx, "delete", before, nil); err != nil {
+		return err
 	}
-	if count == 0 {
-		return ErrNotFound
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete session history: %w", err)
 	}
 	return nil
 }
@@ -223,6 +271,8 @@ func (s *Store) SetSessionHistoryArchived(ctx context.Context, ids []string, arc
 	if len(normalized) == 0 {
 		return 0, 0, nil
 	}
+	unlock := lockSessionHistorySync()
+	defer unlock()
 	existing, err := s.sessionHistoryExistingIDs(ctx, normalized)
 	if err != nil {
 		return 0, 0, err
@@ -243,6 +293,11 @@ func (s *Store) SetSessionHistoryArchived(ctx context.Context, ids []string, arc
 	for _, id := range existing {
 		args = append(args, id)
 	}
+	beforeRows, err := sessionHistoryRowsQuery(ctx, tx,
+		`SELECT `+sessionHistoryRowColumns()+` FROM session_history WHERE archived <> ? AND id IN (`+placeholders+`)`, args[1:]...)
+	if err != nil {
+		return 0, 0, fmt.Errorf("load session history before batch archive: %w", err)
+	}
 	result, err := tx.ExecContext(ctx,
 		`UPDATE session_history SET archived = ? WHERE archived <> ? AND id IN (`+placeholders+`)`, args...)
 	if err != nil {
@@ -251,6 +306,13 @@ func (s *Store) SetSessionHistoryArchived(ctx context.Context, ids []string, arc
 	affected, err := result.RowsAffected()
 	if err != nil {
 		return 0, 0, fmt.Errorf("read batch archived session history count: %w", err)
+	}
+	for i := range beforeRows {
+		after := beforeRows[i]
+		after.Archived = archived
+		if err := appendSessionHistoryChangeTx(ctx, tx, "archive", &beforeRows[i], &after); err != nil {
+			return 0, 0, err
+		}
 	}
 	if err := trimSessionHistoryTx(ctx, tx, s.sessionHistoryLimitValue()); err != nil {
 		return 0, 0, fmt.Errorf("trim session history after batch archive: %w", err)
@@ -304,34 +366,28 @@ func normalizeSessionHistoryIDs(ids []string) []string {
 }
 
 func (s *Store) ClearUnarchivedSessionHistory(ctx context.Context) ([]string, error) {
+	unlock := lockSessionHistorySync()
+	defer unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin clear unarchived session history: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM session_history WHERE archived = 0`)
+	rows, err := sessionHistoryRowsQuery(ctx, tx, `SELECT `+sessionHistoryRowColumns()+` FROM session_history WHERE archived = 0`)
 	if err != nil {
 		return nil, fmt.Errorf("list unarchived session history: %w", err)
 	}
-	ids := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("scan unarchived session history id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, fmt.Errorf("iterate unarchived session history: %w", err)
-	}
-
-	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("close unarchived session history rows: %w", err)
+	ids := make([]string, 0, len(rows))
+	for i := range rows {
+		ids = append(ids, rows[i].ID)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM session_history WHERE archived = 0`); err != nil {
 		return nil, fmt.Errorf("clear unarchived session history: %w", err)
+	}
+	for i := range rows {
+		if err := appendSessionHistoryChangeTx(ctx, tx, "clear", &rows[i], nil); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit clear unarchived session history: %w", err)

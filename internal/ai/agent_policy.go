@@ -14,6 +14,11 @@ const (
 	ApprovalAutomatic ApprovalMode = "automatic"
 )
 
+const (
+	AgentMcpPolicyAllow = "allow"
+	AgentMcpPolicyDeny  = "deny"
+)
+
 func ParseApprovalMode(value string) ApprovalMode {
 	switch ApprovalMode(strings.TrimSpace(value)) {
 	case ApprovalStrict:

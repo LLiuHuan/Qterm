@@ -229,6 +229,18 @@ export const appKo: Record<string, string> = {
   'about.dataDirectory.keyFile': '키 파일',
   'about.dataDirectory.keyFileKeychain': '시스템 키체인(별도 파일 없음)',
   'about.dataDirectory.entries': '내용',
+  'about.notificationPermission.title': '시스템 알림',
+  'about.notificationPermission.description':
+    'AI 작업이 승인을 기다리거나 타이머가 도래했을 때 시스템 알림을 보내는 데 사용됩니다.',
+  'about.notificationPermission.authorized': '시스템 알림이 켜져 있습니다.',
+  'about.notificationPermission.unauthorized': '시스템 알림이 꺼져 있어 타이머 알림이 앱 안에만 표시됩니다.',
+  'about.notificationPermission.unavailable': '현재 환경에서는 시스템 알림을 사용할 수 없습니다.',
+  'about.notificationPermission.check': '권한 확인',
+  'about.notificationPermission.request': '알림 권한 켜기',
+  'about.notificationPermission.checking': '확인 중…',
+  'about.notificationPermission.enabledToast': '시스템 알림 권한이 켜졌습니다.',
+  'about.notificationPermission.deniedToast': '시스템 알림이 꺼져 있습니다. 시스템 설정에서 Qterm의 알림을 허용하세요.',
+  'about.notificationPermission.checkFailed': '알림 권한을 확인하지 못했습니다. 다시 시도하세요.',
   'about.debug.title': '디버그 로그',
   'about.debug.description':
     '기본적으로 경고와 오류를 기록합니다. 문제를 살필 때는 로컬에서 디버그 수준으로 바꿔 모든 수준을 기록하세요.',

@@ -32,8 +32,10 @@ const props = withDefaults(
     hosts: HostRecord[]
     activeHostId?: string
     mode?: 'manage' | 'compact'
+
+    flush?: boolean
   }>(),
-  { activeHostId: '', mode: 'manage' },
+  { activeHostId: '', mode: 'manage', flush: false },
 )
 
 const emit = defineEmits<{ 'update:entries': [value: OtpEntry[]]; manage: [] }>()
@@ -365,7 +367,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <div class="flex items-center justify-between gap-2 px-2 pt-2 pb-2">
+    <div class="flex items-center justify-between gap-2" :class="props.flush ? 'pb-2' : 'px-2 pt-2 pb-2'">
       <QtermInput
         v-model="query"
         class="min-w-0 flex-1"
@@ -388,7 +390,7 @@ onBeforeUnmount(() => {
       <input ref="qrFileInput" class="hidden" type="file" accept="image/*" @change="onQrFileChange" />
     </div>
 
-    <div v-if="props.entries.length === 0" class="flex-1 px-2 pb-2">
+    <div v-if="props.entries.length === 0" class="flex-1 pb-2" :class="props.flush ? '' : 'px-2'">
       <QtermEmptyState
         variant="outlined"
         :icon="KeyRound"
@@ -397,13 +399,13 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div v-else-if="visibleEntries.length === 0" class="flex-1 px-2 pb-2">
+    <div v-else-if="visibleEntries.length === 0" class="flex-1 pb-2" :class="props.flush ? '' : 'px-2'">
       <QtermEmptyState variant="outlined" :icon="KeyRound" :description="t('shell.otp.noMatch')" />
     </div>
 
     <ScrollArea v-else type="hover" :scroll-hide-delay="600" class="min-h-0 flex-1">
-      <div class="px-2 pb-2">
-        <div class="flex flex-col rounded-[8px] border border-qt-border p-1">
+      <div class="pb-2" :class="props.flush ? '' : 'px-2'">
+        <div class="flex flex-col rounded-[8px] border border-qt-border p-1" data-otp-list>
           <ContextMenu v-for="entry in visibleEntries" :key="entry.id">
             <ContextMenuTrigger as-child>
               <div
@@ -500,8 +502,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </ScrollArea>
-    <p v-if="actionError" class="m-0 px-2 pb-2 text-[11px] text-qt-danger" role="alert">{{ actionError }}</p>
-    <p v-if="qrImportError" class="m-0 px-2 pb-2 text-[11px] text-qt-danger" role="alert">{{ qrImportError }}</p>
+    <p v-if="actionError" class="m-0 pb-2 text-[11px] text-qt-danger" :class="props.flush ? '' : 'px-2'" role="alert">
+      {{ actionError }}
+    </p>
+    <p v-if="qrImportError" class="m-0 pb-2 text-[11px] text-qt-danger" :class="props.flush ? '' : 'px-2'" role="alert">
+      {{ qrImportError }}
+    </p>
 
     <QtermDialog :open="qrEntry !== null" @update:open="(open) => !open && closeQr()">
       <QtermDialogContent v-if="qrEntry">

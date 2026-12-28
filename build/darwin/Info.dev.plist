@@ -16,7 +16,7 @@
 		<key>CFBundleIconFile</key>
 		<string>icons</string>
 		<key>CFBundleIdentifier</key>
-		<string>com.qterm.desktop</string>
+		<string>com.qterm.desktop.dev</string>
 		<key>CFBundleName</key>
 		<string>Qterm</string>
 		<key>CFBundlePackageType</key>

@@ -7,9 +7,16 @@ export interface AgentAuditEntry {
   stepId: string
   callId?: string
 
+  kind?: string
+
   sessionId: string
 
-  command: string
+  command?: string
+
+  serverId?: string
+  tool?: string
+
+  policy?: string
 
   risk: string
 
@@ -30,6 +37,12 @@ export interface AgentEvent {
   stepId?: string
   state: string
   at: string
+}
+
+export interface AgentMcpToolPolicy {
+  serverId: string
+  tool: string
+  policy: string
 }
 
 export interface AgentMessage {
@@ -248,6 +261,10 @@ export interface StartInput {
 
   rememberedTools?: string[] | null
 
+  mcpToolPolicies?: AgentMcpToolPolicy[] | null
+
+  memories?: string[] | null
+
   ExecutionChannel: string
 
   MaxSteps: number
@@ -300,6 +317,18 @@ export enum StepKind {
   StepKindAskUser = 'ask_user',
 
   StepKindUpdatePlan = 'update_plan',
+
+  StepKindScheduleTimer = 'schedule_timer',
+
+  StepKindListTimers = 'list_timers',
+
+  StepKindCancelTimer = 'cancel_timer',
+
+  StepKindWatchTerminalOutput = 'watch_terminal_output',
+
+  StepKindListTerminalWatches = 'list_terminal_watches',
+
+  StepKindCancelTerminalWatch = 'cancel_terminal_watch',
 }
 
 export enum StepState {

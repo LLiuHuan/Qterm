@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"time"
@@ -20,9 +21,16 @@ type AgentAuditEntry struct {
 	StepID string `json:"stepId"`
 	CallID string `json:"callId,omitempty"`
 
+	Kind string `json:"kind,omitempty"`
+
 	SessionID string `json:"sessionId"`
 
-	Command string `json:"command"`
+	Command string `json:"command,omitempty"`
+
+	ServerID string `json:"serverId,omitempty"`
+	Tool     string `json:"tool,omitempty"`
+
+	Policy string `json:"policy,omitempty"`
 
 	Risk string `json:"risk"`
 
@@ -33,6 +41,52 @@ type AgentAuditEntry struct {
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 	DurationMS int64      `json:"durationMs,omitempty"`
+}
+
+func isAuditableStep(kind StepKind) bool {
+	if kind == StepKindCommand {
+		return true
+	}
+	effect, ok := ToolSideEffectFor(kind)
+	return ok && effect != SideEffectReadOnly
+}
+
+func mcpToolPolicyKey(serverID, tool string) string {
+	return serverID + "\x00" + tool
+}
+
+func mcpCallAuditIdentity(args json.RawMessage) (string, string) {
+	var payload struct {
+		ServerID string `json:"server_id"`
+		Tool     string `json:"tool"`
+	}
+	if len(args) == 0 || json.Unmarshal(args, &payload) != nil {
+		return "", ""
+	}
+	return strings.TrimSpace(payload.ServerID), strings.TrimSpace(payload.Tool)
+}
+
+func newAuditEntryForStep(runID, sessionID string, step AgentStep, now time.Time) (AgentAuditEntry, bool) {
+	if !isAuditableStep(step.Kind) {
+		return AgentAuditEntry{}, false
+	}
+	entry := AgentAuditEntry{
+		RunID:     runID,
+		StepID:    step.ID,
+		CallID:    step.CallID,
+		Kind:      string(step.Kind),
+		SessionID: sessionID,
+		Risk:      step.Risk,
+		State:     string(StepRunning),
+		StartedAt: now,
+	}
+	switch step.Kind {
+	case StepKindCommand:
+		entry.Command = redactAgentCommand(step.Command)
+	case StepKindMcpCall:
+		entry.ServerID, entry.Tool = mcpCallAuditIdentity(step.Args)
+	}
+	return entry, true
 }
 
 var (

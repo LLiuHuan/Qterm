@@ -221,11 +221,13 @@ package_linux() {
     -outputfile "${REPO_ROOT}/build/linux/${APP_NAME}.desktop" -categories "Development" >/dev/null
 
   # RDP helper 只有对平台编过才存在：这里生成"存在则打包"的 nfpm 配置。
+  # DEB 使用独立的包身份及生成配置，RPM 仍使用原配置。
+  node ./build/linux/nfpm/render-config.mjs --deb
   node ./build/linux/nfpm/render-config.mjs
 
   log "生成 deb / rpm linux/${arch}"
   GOARCH="${arch}" wails3 tool package -name "${APP_NAME}" -format deb \
-    -config ./build/linux/nfpm/nfpm.generated.yaml -out "${OUT}" >/dev/null
+    -config ./build/linux/nfpm/nfpm.deb.generated.yaml -out "${OUT}" >/dev/null
   GOARCH="${arch}" wails3 tool package -name "${APP_NAME}" -format rpm \
     -config ./build/linux/nfpm/nfpm.generated.yaml -out "${OUT}" >/dev/null
 

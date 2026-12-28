@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"changeme/internal/backup"
 	"changeme/internal/x11"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -27,6 +28,10 @@ func (s *Service) SetPreference(ctx context.Context, key, value string) error {
 	}
 	if err := s.preferences.Set(ctx, key, value); err != nil {
 		return publicError(err)
+	}
+
+	if backup.IsSyncablePreferenceKey(key) {
+		s.markBackupDirty()
 	}
 	if key == "qterm.settings.v1" {
 

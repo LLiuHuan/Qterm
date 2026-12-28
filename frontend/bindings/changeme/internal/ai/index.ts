@@ -3,6 +3,7 @@ export { AgentPlanStatus, ApprovalMode, ProviderType, RunState, StepKind, StepSt
 export type {
   AgentAuditEntry,
   AgentEvent,
+  AgentMcpToolPolicy,
   AgentMessage,
   AgentPlanItem,
   AgentReasoning,

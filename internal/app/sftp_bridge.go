@@ -53,6 +53,17 @@ func (d *appFileDialogs) ChooseSessionHistoryTextFile(filename string) (string, 
 	}).PromptForSingleSelection()
 }
 
+func (d *appFileDialogs) ChooseAgentAuditFile() (string, error) {
+	return d.manager.SaveFileWithOptions(&wailsapp.SaveFileDialogOptions{
+		Title:                "导出 Agent 审计",
+		Filename:             "qterm-agent-audit.json",
+		ButtonText:           "导出",
+		CanCreateDirectories: true,
+		AllowOtherFileTypes:  true,
+		Filters:              []wailsapp.FileFilter{{DisplayName: "JSON 文件 (*.json)", Pattern: "*.json"}},
+	}).PromptForSingleSelection()
+}
+
 func (d *appFileDialogs) ChooseContainerLogFile(filename string) (string, error) {
 	return d.manager.SaveFileWithOptions(&wailsapp.SaveFileDialogOptions{
 		Title:                "保存容器日志",
