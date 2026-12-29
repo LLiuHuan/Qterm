@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.3.2
+
+Published on GitHub: 2026-12-29 (UTC).
+
+New
+
+- **Terminal output triggers**: match terminal output with regular expressions and send a notification and/or highlight the matched text; each rule can be enabled independently, reordered by dragging, scoped to hosts or groups, with a limit of 32 rules. Settings manages rules in a table; names are required and unique (trailing spaces are trimmed and case/full-width differences are ignored when comparing)
+- **Terminal file links and reveal**: OSC 8 links and local paths (relative paths, bare file names, `:line:column` and common file extensions) are recognized; clicking a path reveals and selects it in the right SFTP panel. Path recognition can be disabled in Settings → Terminal
+- **MCP capabilities**: new long-running terminal task tools (read, send, start, poll, stop, list jobs), controlled SFTP uploads/downloads, persistent terminal and sudo execution tools; default access is read-only, host and tool allowlists are configurable, ask-level writes require confirmation each time, and persistent shell/sudo must be enabled explicitly
+- **Desktop MCP Streamable HTTP service**: disabled by default, listens only on `127.0.0.1`, uses an independent access token that can be reset, supports session creation and cleanup, and reuses MCP access policies, approvals and auditing
+- **Resumable SFTP downloads and SCP fallback**: downloads can be paused, resumed and continued after a restart when paused; servers without an SFTP subsystem can fall back to single-file SCP transfers
+- **Terminal input and display settings**: new switches for the Kitty keyboard enhancement protocol (on by default), Windows input mode (off by default), inline images (off by default) and font ligatures (off by default)
+
+Improved
+
+- **AI assistant interaction**: pending command, question, tool and MCP cards stay above the composer; long options wrap and the approval area scrolls independently; opening or collapsing pending cards preserves the message reading position; mention blocks no longer use a `@` prefix, cursor placement after mentions and selection visibility are fixed, and code comments in dark themes have higher contrast
+- **MCP settings and call audit**: access settings moved to Settings → AI Assistant; access mode, transfer directory, hosts and tools save immediately; host and tool pickers support search, select all, clear and selected-count hints; the endpoint URL is now a read-only field with copy support; audit records are newest-first with clear and paged loading, and show source (HTTP/stdio), authorization decision and result information
+- **Output trigger settings**: redesigned as a table matching keyword highlights, with wrapping on narrow containers; scope is now an icon-and-summary button using the host picker with select all/clear and a complete selected count; all UI terminology uses "trigger" instead of "rule", synchronized across 7 languages
+- **Settings UI**: table and card dividers use a solid theme divider under background images; the local transfer directory field fills the row and aligns with the theme border; import/export is removed from About; the close button's X stays centered while hovered and pressed
+- **Device sync**: reuses the saved backup device name, so the name is no longer entered again when creating a pairing and the pairing-code/QR flow is simplified
+
+Fixed
+
+- **Trigger name validation**: names are required and must be unique; errors show only a red border (still visible on all four sides while focused, in dark background mode and with subpixel rendering) instead of text below the field; blank or duplicate rules do not match at runtime until renamed
+- **MCP and output triggers**: fixed MCP parameter case/duplicate-key authorization bypass, terminal task bypass of the command gate, sudo wrapper validation, audit target redaction and audit result-tag/border semantics; fixed output triggers stopping after the scrollback buffer filled, false path-regex matches and a missing backup/sync allowlist entry; call audit no longer shows a separate success/failure tag, using the row border color instead (the allowed/denied tag still represents the authorization result)
+- **SFTP and terminal**: fixed SFTP resume temporary-file safety, pause/resume races, download cleanup and retry issues; switching tabs and back no longer flashes the previous inline image; fixed terminal file-link, long-path and filtered reveal interactions
+- **Device sync**: fixed rollback of other unsynced assets during concurrent resolution, reference failures after cross-device group deletion/host creation, spurious host-edit conflicts after restoring non-serial assets, and stale UI after assets were applied in the background; conflict resolution now affects only the target record and retains offline cleanup
+- **Auto-update**: downloads now use a per-run random private directory and exclusive temp files, cleaned up on failure; Unix installers re-verify the signature and hash before installation and again after the process exits, so tampered packages cannot overwrite an existing install
+- **Build and security**: unknown fingerprints on multi-hop jump hosts now pause for user confirmation before authentication, and credentials are not sent until the target is confirmed; normalized transparent edges and corner radii of the macOS app icon
+
+Release notes
+
+- This release collects 32 feature and fix commits since v0.3.1 (plus documentation updates), including terminal output triggers, terminal file links with SFTP reveal, enhanced keyboard and font ligatures, MCP long-running tasks/file transfer/persistent terminal and the desktop HTTP service, resumable SFTP downloads and SCP fallback, plus settings and AI interaction fixes
+- Local checks passed: 36 release metadata and packaging script tests, Go build / vet, frontend type-check, website build and release dry run; related frontend regressions pass except the pre-existing missing `sync.error.localChanged` translations in seven languages
+- Known limits: full on-device regression on installers for all six platforms has not been performed; real Wails / WebKit visuals, real SSH/SFTP, external MCP clients and end-to-end multi-device sync verification remain limited — see the repository development log for details
+
+Based on the [official v0.3.2 release notes](https://github.com/LLiuHuan/Qterm/releases/tag/v0.3.2).
+
 ## v0.3.1
 
 Published on GitHub: 2026-12-28 (UTC).
