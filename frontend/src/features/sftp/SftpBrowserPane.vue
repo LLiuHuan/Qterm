@@ -208,6 +208,7 @@ const {
   formatEntryTime,
   isVirtualized,
   resetVirtualScroll,
+  scrollToIndex,
   scrollHost,
   selectedKeySet,
   sortMark,
@@ -721,6 +722,23 @@ function onPaneDrop(event: DragEvent): void {
   nativeDropDirectory.value = ''
   emit('dropOnDirectory')
 }
+
+async function revealEntry(key: string): Promise<boolean> {
+  if (filterQuery.value.trim()) {
+    clearFilter()
+    await nextTick()
+  }
+  const index = displayEntries.value.findIndex((entry) => entry.key === key)
+  if (index < 0) return false
+  if (!scrollToIndex(index)) return false
+  await nextTick()
+  const rows = Array.from(scrollHost.value?.querySelectorAll<HTMLElement>('[data-entry-key]') ?? [])
+  const row = rows.find((item) => item.dataset.entryKey === key)
+  row?.scrollIntoView?.({ block: 'nearest' })
+  return true
+}
+
+defineExpose({ revealEntry })
 </script>
 
 <template>

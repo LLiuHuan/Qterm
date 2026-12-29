@@ -83,6 +83,16 @@ const props = withDefaults(
     confirmMultiLinePaste?: boolean
     cursorBlink?: boolean
 
+    kittyKeyboard?: boolean
+
+    win32InputMode?: boolean
+
+    inlineImages?: boolean
+
+    detectFileLinks?: boolean
+
+    fontLigatures?: boolean
+
     recordCommandHistory?: boolean
     completionEnabled?: boolean
     historyMinLength?: number
@@ -132,6 +142,11 @@ const props = withDefaults(
     scrollback: 5000,
     confirmMultiLinePaste: true,
     cursorBlink: false,
+    kittyKeyboard: false,
+    win32InputMode: false,
+    inlineImages: false,
+    fontLigatures: false,
+    detectFileLinks: true,
     recordCommandHistory: true,
     completionEnabled: true,
     historyMinLength: 1,
@@ -179,6 +194,11 @@ const emit = defineEmits<{
   'update:scrollback': [value: number]
   'update:confirmMultiLinePaste': [value: boolean]
   'update:cursorBlink': [value: boolean]
+  'update:kittyKeyboard': [value: boolean]
+  'update:win32InputMode': [value: boolean]
+  'update:inlineImages': [value: boolean]
+  'update:fontLigatures': [value: boolean]
+  'update:detectFileLinks': [value: boolean]
   'update:recordCommandHistory': [value: boolean]
   'update:completionEnabled': [value: boolean]
   'update:historyMinLength': [value: number]
@@ -527,6 +547,40 @@ const ICON_FILE = '\u{F15B}'
           @update:model-value="emit('update:renderEngine', $event as TerminalRenderEngine)"
         />
       </QtermSettingsRow>
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.inlineImages')"
+        :description="t('terminal.core.inlineImagesHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.inlineImages"
+          :aria-label="t('terminal.core.inlineImages')"
+          @update:model-value="emit('update:inlineImages', $event)"
+        />
+      </QtermSettingsRow>
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.detectFileLinks')"
+        :description="t('terminal.core.detectFileLinksHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.detectFileLinks"
+          :aria-label="t('terminal.core.detectFileLinks')"
+          @update:model-value="emit('update:detectFileLinks', $event)"
+        />
+      </QtermSettingsRow>
+
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.fontLigatures')"
+        :description="t('terminal.core.fontLigaturesHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.fontLigatures"
+          :aria-label="t('terminal.core.fontLigatures')"
+          @update:model-value="emit('update:fontLigatures', $event)"
+        />
+      </QtermSettingsRow>
 
       <QtermSettingsRow :label="t('terminal.core.preview')" :description="t('terminal.core.previewHelp')">
         <QtermButton variant="outline" class="terminal-typography-action text-xs" type="button" @click="emit('reset')">
@@ -854,6 +908,28 @@ const ICON_FILE = '\u{F15B}'
             @update:model-value="(value) => emit('update:wordSeparators', String(value))"
           />
         </div>
+      </QtermSettingsRow>
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.kittyKeyboard')"
+        :description="t('terminal.core.kittyKeyboardHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.kittyKeyboard"
+          :aria-label="t('terminal.core.kittyKeyboard')"
+          @update:model-value="emit('update:kittyKeyboard', $event)"
+        />
+      </QtermSettingsRow>
+      <QtermSettingsRow
+        class="settings-switch-row c-p"
+        :label="t('terminal.core.win32InputMode')"
+        :description="t('terminal.core.win32InputModeHelp')"
+      >
+        <QtermSwitch
+          :model-value="props.win32InputMode"
+          :aria-label="t('terminal.core.win32InputMode')"
+          @update:model-value="emit('update:win32InputMode', $event)"
+        />
       </QtermSettingsRow>
       <QtermSettingsRow
         class="settings-switch-row c-p"

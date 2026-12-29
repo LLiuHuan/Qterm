@@ -58,14 +58,9 @@ func (c *Connection) RunAICommandWithStdin(ctx context.Context, command string, 
 	if c == nil || c.client == nil {
 		return AICommandResult{}, errors.New("SSH connection is not ready")
 	}
-	command = strings.TrimSpace(command)
-	if command == "" || len(command) > 8192 {
-		return AICommandResult{}, errors.New("invalid AI command length")
-	}
-	for _, char := range command {
-		if char < 0x20 || char == 0x7f {
-			return AICommandResult{}, errors.New("AI command contains control characters")
-		}
+	command, err := validateAICommand(command)
+	if err != nil {
+		return AICommandResult{}, err
 	}
 	session, err := openCommandChannel(ctx, c.client)
 	if err != nil {
@@ -104,4 +99,17 @@ func (c *Connection) RunAICommandWithStdin(ctx context.Context, command string, 
 		return output.result(exitErr.ExitStatus()), nil
 	}
 	return AICommandResult{}, runErr
+}
+
+func validateAICommand(command string) (string, error) {
+	command = strings.TrimSpace(command)
+	if command == "" || len(command) > 8192 {
+		return "", errors.New("invalid AI command length")
+	}
+	for _, char := range command {
+		if char < 0x20 || char == 0x7f {
+			return "", errors.New("AI command contains control characters")
+		}
+	}
+	return command, nil
 }

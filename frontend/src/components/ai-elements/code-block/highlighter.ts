@@ -73,6 +73,8 @@ export async function loadHighlighter(language: string) {
         shiki.codeToTokens(text, {
           lang,
           themes: { light: 'github-light', dark: 'github-dark' },
+
+          colorReplacements: { 'github-dark': { '#6a737d': '#a7b1bd' } },
           defaultColor: false,
           grammarState: state,
         }).tokens

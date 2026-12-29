@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"path/filepath"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"changeme/internal/e2esync"
 	"changeme/internal/fonts"
 	"changeme/internal/host"
+	"changeme/internal/mcpaccess"
 	"changeme/internal/memorymaintenance"
 	"changeme/internal/otp"
 	"changeme/internal/preferences"
@@ -125,8 +127,14 @@ type Service struct {
 	cliServer *cliapi.Server
 
 	cliHandshake string
-	fonts        *fonts.Service
-	sessions     *session.Service
+
+	mcpAccess *mcpaccess.Service
+
+	mcpJobs *terminalJobManager
+
+	mcpHTTP  *mcpHTTPManager
+	fonts    *fonts.Service
+	sessions *session.Service
 
 	remoteDesktops *remotedesktop.Manager
 
@@ -281,6 +289,10 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	}
 	s.preferences = preferenceStore
 
+	s.mcpAccess = mcpaccess.NewService(preferenceStore)
+	s.mcpAccess.SetLockedCheck(func() bool { return s.appLocked.Load() })
+	s.mcpJobs = newTerminalJobManager(s.sessions)
+
 	s.updates = newUpdateService(s.portable)
 
 	s.setupAgentAudit()
@@ -399,6 +411,10 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	if s.tmux != nil {
 		s.tmux.SetCommandRunner(tmuxCommandRunner{sessions: s.sessions})
 	}
+
+	if s.dataRoot != "" {
+		s.sftp.SetResumeStorePath(filepath.Join(s.dataRoot, "sftp-download-resume.json"))
+	}
 	if err := s.sftp.StartWithConcurrency(manager, sftpConcurrency); err != nil {
 		_ = s.sessions.Close()
 		_ = s.credentials.Close()
@@ -446,7 +462,7 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	s.backups = backups
 	backups.Start()
 
-	syncs, err := e2esync.NewManager(s.security.Root(), s.security.DataKey, &appSyncProvider{service: s}, backups, e2esync.WithAutoSyncHook(s.runAutoAuxiliarySync))
+	syncs, err := e2esync.NewManager(s.security.Root(), s.security.DataKey, &appSyncProvider{service: s, onAssetChanges: emitSyncAssetChanges}, backups, e2esync.WithAutoSyncHook(s.runAutoAuxiliarySync), e2esync.WithSyncResultHook(emitSyncResult))
 	if err != nil {
 		backups.Close()
 		s.backups = nil
@@ -469,6 +485,11 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	if err := s.startCLIServer(ctx); err != nil {
 		logCLIError(err)
 	}
+
+	s.mcpHTTP = newMCPHTTPManager(preferenceStore, s.cliHandshakePath())
+	if err := s.mcpHTTP.StartIfEnabled(ctx); err != nil {
+		slog.Warn("mcp http server unavailable", "error", err.Error())
+	}
 	s.started = true
 
 	s.applySSHAlgorithmCompatibilityFromPreferences(ctx)
@@ -488,7 +509,17 @@ func (s *Service) ServiceShutdown() error {
 	}
 	var firstErr error
 
+	if s.mcpHTTP != nil {
+		s.mcpHTTP.Close()
+		s.mcpHTTP = nil
+	}
+
 	s.stopCLIServer()
+
+	if s.mcpJobs != nil {
+		s.mcpJobs.Close()
+		s.mcpJobs = nil
+	}
 
 	if s.syncs != nil {
 		_ = s.syncs.Close()

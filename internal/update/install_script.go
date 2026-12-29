@@ -1,8 +1,6 @@
 package update
 
 import (
-	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -27,12 +25,17 @@ set -u
 pid="$1"
 bundle="$2"
 archive="$3"
+expected="$4"
 archive_dir=$(dirname "$archive")
-archive_root=$(dirname "$archive_dir")
 app=$(basename "$bundle")
 while kill -0 "$pid" 2>/dev/null; do
   sleep 0.2
 done
+# 退出后再次校验，不信任下载校验与实际解压之间的文件状态。
+if ! actual=$(/usr/bin/shasum -a 256 < "$archive") || [ "${actual%% *}" != "$expected" ]; then
+  open "$bundle" 2>/dev/null || true
+  exit 1
+fi
 parent=$(dirname "$bundle")
 backup="$bundle.old"
 rm -rf "$backup"
@@ -45,8 +48,8 @@ if unzip -q -o "$archive" "$app/*" -d "$parent" >/dev/null 2>&1; then
   xattr -dr com.apple.quarantine "$bundle" >/dev/null 2>&1 || true
   open "$bundle" 2>/dev/null || true
   rm -rf "$backup"
-  # 只回收暂存目录（…/qterm-update/<tag>）：避免自定义路径时误删上一层目录。
-  if [ -n "$archive_dir" ] && [ "$(basename "$archive_root")" = "qterm-update" ]; then rm -rf "$archive_dir"; fi
+  # 只回收本轮独占的随机暂存目录。
+  case "$(basename "$archive_dir")" in qterm-update-*) rm -rf "$archive_dir";; esac
 else
   rm -rf "$bundle"
   mv "$backup" "$bundle"
@@ -62,11 +65,16 @@ set -u
 pid="$1"
 target="$2"
 archive="$3"
+expected="$4"
 archive_dir=$(dirname "$archive")
-archive_root=$(dirname "$archive_dir")
 while kill -0 "$pid" 2>/dev/null; do
   sleep 0.2
 done
+# 退出后再次校验，不信任下载校验与实际解压之间的文件状态。
+if ! actual=$(sha256sum < "$archive") || [ "${actual%% *}" != "$expected" ]; then
+  exec "$target" >/dev/null 2>&1 || true
+  exit 1
+fi
 workdir=$(dirname "$archive")
 extract="$workdir/extract"
 rm -rf "$extract"
@@ -91,22 +99,21 @@ fi
 rm -rf "$extract"
 # 用 setsid 脱离当前会话，父进程退出后仍能留在用户桌面会话里。
 setsid "$target" >/dev/null 2>&1 &
-# 只回收暂存目录（…/qterm-update/<tag>）：避免自定义路径时误删上一层目录。
-if [ -n "$archive_dir" ] && [ "$(basename "$archive_root")" = "qterm-update" ]; then rm -rf "$archive_dir"; fi
+# 只回收本轮独占的随机暂存目录。
+case "$(basename "$archive_dir")" in qterm-update-*) rm -rf "$archive_dir";; esac
 `
 }
 
-func (s *Service) helperScriptDir() string {
-	return filepath.Join(s.tempRoot, "qterm-update-helper")
-}
-
-func writeHelperScript(dir, name, body string) (string, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("create helper directory: %w", err)
+func (s *Service) verifiedUnixUpdateHash(archive string) (string, error) {
+	s.mu.Lock()
+	expected := s.stagedSHA256
+	s.mu.Unlock()
+	if !isSHA256Hex(expected) {
+		return "", installFailed("checksum")
 	}
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
-		return "", fmt.Errorf("write helper script: %w", err)
+	actual, err := fileSHA256(archive)
+	if err != nil || !strings.EqualFold(actual, expected) {
+		return "", checksumMismatch()
 	}
-	return path, nil
+	return strings.ToLower(expected), nil
 }

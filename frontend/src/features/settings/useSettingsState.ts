@@ -21,6 +21,7 @@ import {
   type QtermSettings,
   type ThemeMode,
 } from './settingsStore'
+import { cloneTerminalOutputTriggerRules, type TerminalOutputTriggerRule } from './terminalOutputTriggers'
 import {
   DEFAULT_SHORTCUTS,
   FIXED_SHORTCUT_ACTIONS,
@@ -232,6 +233,10 @@ export function useSettingsState() {
     settings.keywordHighlightRules = rules.map((rule) => ({ ...rule }))
   }
 
+  function setTerminalOutputTriggers(rules: TerminalOutputTriggerRule[]): void {
+    settings.terminalOutputTriggers = cloneTerminalOutputTriggerRules(rules)
+  }
+
   function resetTerminalTypography(): void {
     settings.terminalFontSize = DEFAULT_SETTINGS.terminalFontSize
     settings.terminalFontWeight = DEFAULT_SETTINGS.terminalFontWeight
@@ -334,6 +339,7 @@ export function useSettingsState() {
     setTerminalThemeBackgroundScope,
     setKeywordHighlightEnabled,
     setKeywordHighlightRules,
+    setTerminalOutputTriggers,
     resetTerminalTypography,
     setShortcut,
     resetShortcut,

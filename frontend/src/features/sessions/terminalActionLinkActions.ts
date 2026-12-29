@@ -2,10 +2,22 @@ import { toast } from '../../services/toast'
 import { translate } from '../../locales'
 import { writeClipboardText } from '../../services/clipboard'
 import { openExternalUrl } from '../../services/externalLink'
-import type { TerminalActionLink } from './terminalActionLinks'
+import { terminalFileLinkTarget, type TerminalActionLink } from './terminalActionLinks'
 
 export type TerminalActionLinkActionId =
-  'openUrl' | 'copyUrl' | 'copyHostPort' | 'copySshCommand' | 'openInBrowser' | 'copyIpv4' | 'copyArchive'
+  | 'openUrl'
+  | 'copyUrl'
+  | 'copyHostPort'
+  | 'copySshCommand'
+  | 'openInBrowser'
+  | 'copyIpv4'
+  | 'copyArchive'
+  | 'openFile'
+  | 'copyFilePath'
+
+export interface TerminalActionLinkActionContext {
+  openFile?: (link: TerminalActionLink) => void | Promise<void>
+}
 
 export interface TerminalActionLinkAction {
   id: TerminalActionLinkActionId
@@ -21,6 +33,11 @@ async function copyWithToast(text: string, successKey: string): Promise<void> {
   } catch {
     toast.error(translate('shell.terminal.copyFailed'))
   }
+}
+
+export async function copyTerminalFilePath(linkText: string): Promise<void> {
+  const target = terminalFileLinkTarget(linkText)
+  await copyWithToast(target?.path ?? linkText, 'shell.terminal.actionLinkCopyFilePath')
 }
 
 export function splitTerminalHostPort(text: string): { host: string; port: string } | null {
@@ -46,7 +63,10 @@ function browserUrlFor(text: string, port?: string): string {
   return port ? `http://${text}:${port}` : `http://${text}`
 }
 
-export function terminalActionLinkActions(link: TerminalActionLink): TerminalActionLinkAction[] {
+export function terminalActionLinkActions(
+  link: TerminalActionLink,
+  context: TerminalActionLinkActionContext = {},
+): TerminalActionLinkAction[] {
   switch (link.kind) {
     case 'url':
       return [
@@ -100,6 +120,32 @@ export function terminalActionLinkActions(link: TerminalActionLink): TerminalAct
         },
       ]
     case 'archive':
+      return [
+        {
+          id: 'copyArchive',
+          labelKey: 'shell.terminal.actionLinkMenuCopyArchive',
+          run: () => copyWithToast(link.text, 'shell.terminal.actionLinkCopyArchive'),
+        },
+      ]
+    case 'file':
+      return [
+        {
+          id: 'openFile',
+          labelKey: 'shell.terminal.actionLinkMenuOpenFile',
+          run: async () => {
+            if (context.openFile) {
+              await context.openFile(link)
+            } else {
+              await copyTerminalFilePath(link.text)
+            }
+          },
+        },
+        {
+          id: 'copyFilePath',
+          labelKey: 'shell.terminal.actionLinkMenuCopyFilePath',
+          run: () => copyTerminalFilePath(link.text),
+        },
+      ]
     default:
       return [
         {
@@ -118,13 +164,25 @@ export function hasTerminalActionLinkMenu(link: TerminalActionLink): boolean {
 export async function runTerminalActionLinkAction(
   link: TerminalActionLink,
   actionId: TerminalActionLinkActionId,
+  context: TerminalActionLinkActionContext = {},
 ): Promise<void> {
-  const action = terminalActionLinkActions(link).find((candidate) => candidate.id === actionId)
+  const action = terminalActionLinkActions(link, context).find((candidate) => candidate.id === actionId)
   if (!action) return
   await action.run()
 }
 
-export async function activateTerminalActionLink(link: TerminalActionLink): Promise<void> {
+export async function activateTerminalActionLink(
+  link: TerminalActionLink,
+  context: TerminalActionLinkActionContext = {},
+): Promise<void> {
+  if (link.kind === 'file') {
+    if (context.openFile) {
+      await context.openFile(link)
+    } else {
+      await copyTerminalFilePath(link.text)
+    }
+    return
+  }
   if (link.kind === 'url') {
     await openExternalUrl(link.text)
     return

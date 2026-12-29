@@ -13,6 +13,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': new URL('./src', import.meta.url).pathname,
+
+      'node:diagnostics_channel': new URL('./src/shims/diagnosticsChannel.ts', import.meta.url).pathname,
     },
   },
   plugins: [wailsTypeScriptBindings(), vue(), tailwindcss(), wails('./bindings')],

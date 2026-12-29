@@ -7,7 +7,7 @@ import {
   QtermInput,
   RefreshIconButton,
 } from '../../components/common'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Undo2, LocateFixed, Eye, EyeOff, FolderPlus, FolderUp, Trash2, Upload } from '@lucide/vue'
 import { toast } from '../../services/toast'
 import {
@@ -41,6 +41,7 @@ import SftpBrowserPane, { type SftpBrowserEntry, type SftpBrowserSegment } from 
 import SftpFileInfoDialog from './SftpFileInfoDialog.vue'
 import { emptyPrincipalIndex, toPrincipalIndex, type RemotePrincipalIndex } from './remotePrincipals'
 import { writeClipboardText } from '../../services/clipboard'
+import type { SftpRevealRequest } from './sftpReveal'
 
 const props = withDefaults(
   defineProps<{
@@ -60,6 +61,8 @@ const props = withDefaults(
     sudoUser?: string
 
     hideModifiedColumn?: boolean
+
+    revealRequest?: SftpRevealRequest | null
   }>(),
   {
     showTransferPanel: true,
@@ -70,8 +73,13 @@ const props = withDefaults(
     defaultDirectory: '',
     sudoUser: '',
     hideModifiedColumn: false,
+    revealRequest: null,
   },
 )
+
+const emit = defineEmits<{
+  revealHandled: [requestId: number]
+}>()
 
 function resolveShowHidden(override: 'inherit' | 'enabled' | 'disabled' | undefined, globalValue: boolean): boolean {
   if (override === 'enabled') return true
@@ -98,6 +106,7 @@ const pathSegments = computed(() => {
   ]
 })
 const selectedEntries = ref<RemoteFileEntry[]>([])
+const browserPaneRef = ref<InstanceType<typeof SftpBrowserPane> | null>(null)
 const browserEntries = computed<SftpBrowserEntry[]>(() =>
   visibleEntries.value.map((entry) => ({
     key: entry.path,
@@ -518,6 +527,55 @@ async function loadDirectory(value: string): Promise<void> {
   }
 }
 
+async function revealRequestedPath(request: SftpRevealRequest): Promise<void> {
+  const isCurrent = (): boolean => props.revealRequest?.id === request.id && props.sessionId === request.sessionId
+  try {
+    if (props.sessionId !== request.sessionId || !props.available) return
+    const requested = normalizePathDraft(request.path)
+    if (!requested) return
+    if (requested === '/') {
+      await loadDirectory('/')
+      return
+    }
+    const separator = requested.lastIndexOf('/')
+    const parent = separator > 0 ? requested.slice(0, separator) : '/'
+    await loadDirectory(parent)
+    if (!isCurrent() || directory.value !== parent) return
+    const entry = entries.value.find((item) => item.path === requested)
+    if (!entry) {
+      toast.warning(t('sftp.ui.revealFileNotFound', { path: requested }))
+      return
+    }
+    if (entryIsDirectory(entry)) {
+      await loadDirectory(entry.path)
+      return
+    }
+
+    if (entry.name.startsWith('.') && !showHidden.value) {
+      showHidden.value = true
+      await nextTick()
+    }
+    selectedEntries.value = [entry]
+    await nextTick()
+    if (!isCurrent()) return
+    const revealed = await browserPaneRef.value?.revealEntry(entry.path)
+    if (isCurrent() && !revealed) {
+      toast.warning(t('sftp.ui.revealFileNotFound', { path: requested }))
+    }
+  } finally {
+    if (isCurrent()) emit('revealHandled', request.id)
+  }
+}
+
+watch(
+  () => props.revealRequest?.id,
+  () => {
+    const request = props.revealRequest
+    if (request) void revealRequestedPath(request)
+  },
+  { immediate: true },
+)
+
 function entryIsDirectory(entry: RemoteFileEntry): boolean {
   return entry.type === 'directory' || (entry.type === 'symlink' && entry.targetType === 'directory')
 }
@@ -862,6 +920,7 @@ function openBrowserEntry(entry: SftpBrowserEntry): void {
 <template>
   <div class="sftp-panel-shell">
     <SftpBrowserPane
+      ref="browserPaneRef"
       :segments="browserSegments"
       :entries="browserEntries"
       :loading="loading"

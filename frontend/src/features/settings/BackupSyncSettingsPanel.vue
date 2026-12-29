@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { DatabaseBackup, HardDrive, RefreshCw } from '@lucide/vue'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/common/control-primitives'
+import { ScrollArea, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/common/control-primitives'
 import { useI18n } from '@/locales'
 import BackupSettingsPanel from './BackupSettingsPanel.vue'
 import SyncSettingsPanel from './SyncSettingsPanel.vue'
@@ -36,16 +36,18 @@ function refreshSyncAfterReset(): void {
 }
 
 watch(activeTab, () => {
-  const viewport = panel.value?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')
+  const viewport = panel.value?.querySelector<HTMLElement>(
+    '[data-backup-sync-scroll] > [data-slot="scroll-area-viewport"]',
+  )
   if (viewport) viewport.scrollTop = 0
 })
 </script>
 
 <template>
-  <div ref="panel" class="@container min-w-0" data-settings-backup-sync>
-    <Tabs :model-value="activeTab" class="min-w-0 flex-col gap-4" @update:model-value="selectTab">
+  <div ref="panel" class="@container h-full min-h-0 min-w-0" data-settings-backup-sync>
+    <Tabs :model-value="activeTab" class="h-full min-h-0 min-w-0 flex-col gap-4" @update:model-value="selectTab">
       <TabsList
-        class="sticky top-0 z-10 grid h-auto! w-full grid-cols-3 items-stretch gap-1 rounded-xl border border-qt-border bg-qt-panel p-1"
+        class="grid h-auto! w-full flex-none grid-cols-3 items-stretch gap-1 rounded-xl border border-qt-border bg-qt-panel p-1"
         :aria-label="t('settings.category.backup')"
       >
         <TabsTrigger
@@ -59,17 +61,19 @@ watch(activeTab, () => {
         </TabsTrigger>
       </TabsList>
 
-      <BackupSettingsPanel
-        v-show="activeTab !== 'sync'"
-        :section="activeTab"
-        @storage-loaded="loadStorage"
-        @storage-saved="saveStorage"
-        @show-section="selectTab"
-        @sync-reset="refreshSyncAfterReset"
-      />
-      <TabsContent value="sync" force-mount class="mt-0 min-w-0 data-[state=inactive]:hidden">
-        <SyncSettingsPanel :default-device-name="defaultDeviceName" :storage-revision="storageRevision" />
-      </TabsContent>
+      <ScrollArea data-backup-sync-scroll type="hover" :scroll-hide-delay="600" class="min-h-0 min-w-0 flex-1">
+        <BackupSettingsPanel
+          v-show="activeTab !== 'sync'"
+          :section="activeTab"
+          @storage-loaded="loadStorage"
+          @storage-saved="saveStorage"
+          @show-section="selectTab"
+          @sync-reset="refreshSyncAfterReset"
+        />
+        <TabsContent value="sync" force-mount class="mt-0 min-w-0 data-[state=inactive]:hidden">
+          <SyncSettingsPanel :default-device-name="defaultDeviceName" :storage-revision="storageRevision" />
+        </TabsContent>
+      </ScrollArea>
     </Tabs>
   </div>
 </template>

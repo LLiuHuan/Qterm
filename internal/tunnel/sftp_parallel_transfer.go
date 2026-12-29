@@ -73,7 +73,7 @@ func (f *FileSystem) uploadReplacingParallel(
 			return
 		}
 
-		if resume != nil && errors.Is(ctx.Err(), context.Canceled) {
+		if resume != nil && SFTPPauseIntent(ctx) {
 			return
 		}
 		_ = f.client.Remove(temporaryPath)
@@ -180,7 +180,7 @@ func (f *FileSystem) uploadCreateOnlyParallel(
 			return
 		}
 
-		if resume != nil && errors.Is(ctx.Err(), context.Canceled) {
+		if resume != nil && SFTPPauseIntent(ctx) {
 			return
 		}
 		_ = f.client.Remove(temporaryPath)
@@ -258,6 +258,7 @@ func (f *FileSystem) parallelDownload(
 	seed *subsystem,
 	releaseSeed func(bool),
 	desiredConnections int,
+	resume *SFTPResumeManifest,
 ) error {
 	return runParallelChunks(
 		ctx,
@@ -268,7 +269,7 @@ func (f *FileSystem) parallelDownload(
 		seed,
 		releaseSeed,
 		desiredConnections,
-		nil,
+		resume,
 		func(system *FileSystem) (parallelChunkWorker, error) {
 			remote, openErr := system.sftpClient().Open(remotePath)
 			if openErr != nil {

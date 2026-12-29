@@ -28,6 +28,10 @@ type StateProvider interface {
 	ApplyState(ctx context.Context, state StateSnapshot, includeCredentials bool, scope []string) error
 }
 
+type conditionalStateProvider interface {
+	ApplyStateIfUnchanged(context.Context, StateSnapshot, bool, []string, func(StateSnapshot) (bool, error)) error
+}
+
 type TargetProvider interface {
 	OpenSyncTarget(ctx context.Context) (backup.Store, backup.TargetConfig, error)
 }
@@ -66,6 +70,12 @@ func WithAutoSyncHook(hook func(context.Context)) Option {
 	}
 }
 
+func WithSyncResultHook(hook func(SyncResult, error)) Option {
+	return func(m *Manager) {
+		m.syncResultHook = hook
+	}
+}
+
 type Manager struct {
 	root      string
 	dataKey   func(context.Context) ([]byte, error)
@@ -75,7 +85,8 @@ type Manager struct {
 	poll      time.Duration
 	autoEvery time.Duration
 
-	autoSyncHook func(context.Context)
+	autoSyncHook   func(context.Context)
+	syncResultHook func(SyncResult, error)
 
 	opMu sync.Mutex
 
@@ -236,6 +247,28 @@ func stopAutoTimer(timer *time.Timer) {
 		select {
 		case <-timer.C:
 		default:
+		}
+	}
+}
+
+func (m *Manager) waitForOperation(ctx context.Context) error {
+	if m.opMu.TryLock() {
+		return nil
+	}
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	timeout := time.NewTimer(15 * time.Second)
+	defer timeout.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timeout.C:
+			return ErrBusy
+		case <-tick.C:
+			if m.opMu.TryLock() {
+				return nil
+			}
 		}
 	}
 }

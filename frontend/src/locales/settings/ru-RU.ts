@@ -1043,6 +1043,21 @@ export const settingsCoreRu: Record<string, string> = {
     'Используется WebGL, а при его недоступности в текущем окружении происходит автоматический переход на DOM.',
   'terminal.core.renderEngineWebGL': 'WebGL',
   'terminal.core.renderEngineDom': 'DOM',
+  'terminal.core.kittyKeyboard': 'Протокол клавиатуры Kitty',
+  'terminal.core.kittyKeyboardHelp':
+    'Сообщает программам в терминале, что доступно расширение протокола клавиатуры Kitty: такие TUI, как Neovim, получат более полную информацию о клавишах. У некоторых программ может измениться обработка клавиш.',
+  'terminal.core.win32InputMode': 'Режим ввода Windows',
+  'terminal.core.win32InputModeHelp':
+    'Включает win32-input-mode xterm, передавая локальным оболочкам Windows полные события клавиш с состояниями модификаторов. Влияет только на локальные оболочки Windows.',
+  'terminal.core.inlineImages': 'Встроенные изображения в терминале',
+  'terminal.core.inlineImagesHelp':
+    'Позволяет программам показывать изображения прямо в терминале (Sixel, iTerm2 и часть протокола изображений Kitty). Немного увеличивает потребление памяти.',
+  'terminal.core.detectFileLinks': 'Определять пути к файлам',
+  'terminal.core.detectFileLinksHelp':
+    'Превращает абсолютные пути к файлам, ссылки file:// и vscode://file/ в выводе терминала в кликабельные ссылки. В SSH-сессиях щелчок открывает и выделяет файл на правой панели SFTP.',
+  'terminal.core.fontLigatures': 'Лигатуры шрифта',
+  'terminal.core.fontLigaturesHelp':
+    'Отрисовывает распространённые последовательности вроде -> и => как лигатуры выбранного шрифта. Только отображение; ввод не изменяется.',
   'terminal.core.font': 'Шрифт',
   'terminal.core.fontSelectAria': 'Шрифт терминала',
   'terminal.core.fontSearchPlaceholder': 'Поиск шрифта',
@@ -1914,10 +1929,7 @@ export const settingsBaseRu: Record<string, string> = {
     'Другое устройство уже синхронизируется? Введите созданный им одноразовый код сопряжения, чтобы это устройство присоединилось к той же группе.',
   'settings.sync.invite.title': 'Пригласить новое устройство',
   'settings.sync.invite.description':
-    'Введите имя нового устройства, чтобы создать код сопряжения, который будет показан только здесь и только один раз.',
-  'settings.sync.invite.nameLabel': 'Имя нового устройства',
-  'settings.sync.invite.namePlaceholder': 'Например, iPhone или офисный компьютер',
-  'settings.sync.invite.nameHint': 'До 64 байт; управляющие символы не допускаются.',
+    'Код сопряжения отображается только один раз. При подключении новое устройство использует собственное сохранённое имя.',
   'settings.sync.invite.generate': 'Создать код сопряжения',
   'settings.sync.invite.generating': 'Создание…',
   'settings.sync.invite.codeLabel': 'Одноразовый код сопряжения',
@@ -1967,7 +1979,7 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.sync.revoke.success': 'Устройство отозвано, ключ синхронизации заменён.',
   'settings.sync.conflicts.title': 'Необработанные конфликты синхронизации',
   'settings.sync.conflicts.description':
-    'Если несколько устройств изменили одну и ту же запись, Qterm сохраняет копию конфликта для вашего выбора; текущая запись не перезаписывается и не объединяется автоматически до вашего решения.',
+    'Когда устройства одновременно изменяют одну запись, Qterm сохраняет конфликтующую копию. Сравните различия и выберите текущую версию или копию; решение будет синхронизировано с другими устройствами.',
   'settings.sync.conflicts.empty':
     'Нет копий конфликтов для обработки; возможно, они уже разрешены или объединены другим устройством.',
   'settings.sync.conflicts.untitled': 'Запись без названия',
@@ -1977,7 +1989,9 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.sync.conflicts.keepAria': 'Оставить копию конфликта для {label}',
   'settings.sync.conflicts.discardAria': 'Отклонить копию конфликта для {label}',
   'settings.sync.conflicts.kept': 'Копия сохранена и отправлена.',
-  'settings.sync.conflicts.discarded': 'Копия отклонена.',
+  'settings.sync.conflicts.discarded': 'Текущая версия сохранена, решение синхронизировано.',
+  'settings.sync.conflicts.discardSyncFailed':
+    'Текущая версия сохранена, но синхронизация решения не удалась. Повторите попытку позже.',
   'settings.sync.conflicts.failed': 'Не удалось обработать конфликт. Обновите и повторите попытку.',
   'settings.sync.conflicts.keepSyncFailed':
     'Копия сохранена, но отправить её не удалось; повторите синхронизацию позже.',
@@ -1986,6 +2000,8 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.sync.error.applyFailed':
     'Не удалось применить часть синхронизированных изменений к локальным данным. Повторите попытку.',
   'settings.sync.error.busy': 'Выполняется другая операция синхронизации; дождитесь её завершения и повторите попытку.',
+  'settings.sync.error.localChanged':
+    'Локальные данные изменились во время синхронизации. Изменения сохранены. Повторите синхронизацию перед разрешением конфликта.',
   'settings.sync.error.conflictNotFound':
     'Эта копия конфликта больше не существует; обновите список и повторите попытку.',
   'settings.sync.error.deviceNotFound':
@@ -2753,4 +2769,50 @@ export const settingsBaseRu: Record<string, string> = {
   'settings.ai.automation.watchModeContinuous': 'Постоянно',
   'settings.ai.automation.cancelTimerAria': 'Отменить таймер: {message}',
   'settings.ai.automation.cancelWatchAria': 'Отменить наблюдение за выводом терминала: {label}',
+  'settings.category.triggers': 'Триггеры вывода',
+  'settings.category.triggers.description': 'Сопоставлять вывод терминала с регулярным выражением и уведомлять',
+  'settings.outputTriggers.title': 'Триггеры ({count})',
+  'settings.outputTriggers.description':
+    'Сопоставляйте вывод терминала с регулярными выражениями: при совпадении отправляется уведомление и подсвечивается найденный текст.',
+  'settings.outputTriggers.add': 'Добавить триггер',
+  'settings.outputTriggers.limitReached': 'Можно добавить не более {count} триггеров',
+  'settings.outputTriggers.empty':
+    'Триггеров вывода пока нет. Добавьте триггер, чтобы получать уведомления при совпадении вывода терминала.',
+  'settings.outputTriggers.unnamed': 'Триггер без названия',
+  'settings.outputTriggers.notificationTitle': 'Триггер вывода: {name}',
+  'settings.outputTriggers.rule.namePlaceholder': 'Название триггера',
+  'settings.outputTriggers.rule.nameRequired': 'Введите название триггера',
+  'settings.outputTriggers.rule.nameDuplicate': 'Название триггера уже используется',
+  'settings.outputTriggers.rule.nameAria': 'Название триггера: триггер {index}',
+  'settings.outputTriggers.rule.pattern': 'Регулярное выражение',
+  'settings.outputTriggers.rule.patternPlaceholder': 'например: сборка не удалась|BUILD FAILED',
+  'settings.outputTriggers.rule.patternInvalid': 'Недопустимое регулярное выражение',
+  'settings.outputTriggers.rule.patternAria': 'Шаблон: триггер {index}',
+  'settings.outputTriggers.rule.enabledAria': 'Включить триггер: триггер {index}',
+  'settings.outputTriggers.rule.caseSensitive': 'Учитывать регистр',
+  'settings.outputTriggers.rule.notify': 'Уведомление на рабочем столе',
+  'settings.outputTriggers.rule.highlight': 'Подсвечивать найденный текст',
+  'settings.outputTriggers.rule.actionsEmpty': 'Выберите хотя бы одно действие',
+  'settings.outputTriggers.rule.scopeAria': 'Выбрать область: триггер {index}',
+  'settings.outputTriggers.rule.delete': 'Удалить триггер: триггер {index}',
+  'settings.outputTriggers.rule.drag': 'Перетащите для сортировки: триггер {index}',
+  'settings.outputTriggers.scope.all': 'Все хосты',
+  'settings.outputTriggers.scope.selectAll': 'Выбрать все',
+  'settings.outputTriggers.scope.selectedCount': 'Выбрано: {count}',
+  'settings.outputTriggers.scope.selected': 'Выбрано хостов: {hosts}, групп: {groups}',
+  'settings.outputTriggers.scope.dialogTitle': 'Выбор области',
+  'settings.outputTriggers.scope.dialogDescription':
+    'Если не выбрано ни одного хоста или группы, триггер действует для всех терминалов, включая локальные.',
+  'settings.outputTriggers.scope.hosts': 'Хосты',
+  'settings.outputTriggers.scope.groups': 'Группы',
+  'settings.outputTriggers.scope.emptyHosts': 'Хостов пока нет',
+  'settings.outputTriggers.scope.emptyGroups': 'Групп пока нет',
+  'settings.outputTriggers.scope.loading': 'Загрузка…',
+  'settings.outputTriggers.scope.clear': 'Очистить выбор',
+  'settings.outputTriggers.scope.cancel': 'Отмена',
+  'settings.outputTriggers.scope.confirm': 'Готово',
+  'settings.outputTriggers.rule.actionsLabel': 'При совпадении',
+  'settings.outputTriggers.rule.scopeLabel': 'Область действия',
+  'settings.outputTriggers.rule.scopeButton': 'Выбрать',
+  'settings.outputTriggers.scope.noMatch': 'Нет подходящих хостов или групп',
 }

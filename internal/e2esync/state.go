@@ -31,6 +31,7 @@ type stateStore struct {
 type deviceRow struct {
 	DeviceID    string
 	Name        string
+	DisplayName string
 	SigningKey  string
 	WrappingKey string
 	ApprovedBy  string
@@ -203,7 +204,7 @@ func lastHLC(ctx context.Context, q dbtx) (uint64, error) {
 }
 
 func (s *stateStore) loadDevices(ctx context.Context, q dbtx) (map[string]deviceRow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT device_id, name, signing_key, wrapping_key, approved_by, created_at, revoked, revoked_at, revoked_by FROM devices`)
+	rows, err := q.QueryContext(ctx, `SELECT d.device_id, d.name, d.signing_key, d.wrapping_key, d.approved_by, d.created_at, d.revoked, d.revoked_at, d.revoked_by, COALESCE(m.value, '') FROM devices d LEFT JOIN meta m ON m.key = 'device_display_name:' || d.device_id`)
 	if err != nil {
 		return nil, fmt.Errorf("list sync devices: %w", err)
 	}
@@ -212,8 +213,11 @@ func (s *stateStore) loadDevices(ctx context.Context, q dbtx) (map[string]device
 	for rows.Next() {
 		var row deviceRow
 		var revoked int
-		if err := rows.Scan(&row.DeviceID, &row.Name, &row.SigningKey, &row.WrappingKey, &row.ApprovedBy, &row.CreatedAt, &revoked, &row.RevokedAt, &row.RevokedBy); err != nil {
+		if err := rows.Scan(&row.DeviceID, &row.Name, &row.SigningKey, &row.WrappingKey, &row.ApprovedBy, &row.CreatedAt, &revoked, &row.RevokedAt, &row.RevokedBy, &row.DisplayName); err != nil {
 			return nil, fmt.Errorf("scan sync device: %w", err)
+		}
+		if row.DisplayName != "" && !validDeviceName(row.DisplayName) {
+			return nil, ErrIntegrity
 		}
 		row.Revoked = revoked != 0
 		result[row.DeviceID] = row
@@ -249,10 +253,17 @@ func (r deviceRow) record() deviceRecord {
 	}
 }
 
+func (r deviceRow) effectiveName() string {
+	if r.DisplayName != "" {
+		return r.DisplayName
+	}
+	return r.Name
+}
+
 func (r deviceRow) info() DeviceInfo {
 	return DeviceInfo{
 		DeviceID:   r.DeviceID,
-		Name:       r.Name,
+		Name:       r.effectiveName(),
 		Revoked:    r.Revoked,
 		ApprovedBy: r.ApprovedBy,
 		CreatedAt:  r.CreatedAt,
@@ -266,14 +277,29 @@ func saveDeviceRows(ctx context.Context, q dbtx, rows []deviceRow, insertOnly bo
 		if err := assertRowIsKnownDevice(row); err != nil {
 			return err
 		}
+		if row.DisplayName != "" && !validDeviceName(row.DisplayName) {
+			return ErrIntegrity
+		}
 		if insertOnly {
 			if _, err := q.ExecContext(ctx, `INSERT INTO devices(device_id, name, signing_key, wrapping_key, approved_by, created_at, revoked, revoked_at, revoked_by) VALUES(?,?,?,?,?,?,?,?,?)`, row.DeviceID, row.Name, row.SigningKey, row.WrappingKey, row.ApprovedBy, row.CreatedAt, boolInt(row.Revoked), row.RevokedAt, row.RevokedBy); err != nil {
 				return fmt.Errorf("insert sync device: %w", err)
 			}
-			continue
-		}
-		if _, err := q.ExecContext(ctx, `UPDATE devices SET revoked = ?, revoked_at = ?, revoked_by = ? WHERE device_id = ?`, boolInt(row.Revoked), row.RevokedAt, row.RevokedBy, row.DeviceID); err != nil {
+		} else if _, err := q.ExecContext(ctx, `UPDATE devices SET revoked = ?, revoked_at = ?, revoked_by = ? WHERE device_id = ?`, boolInt(row.Revoked), row.RevokedAt, row.RevokedBy, row.DeviceID); err != nil {
 			return fmt.Errorf("update sync device: %w", err)
+		}
+		if row.DisplayName != "" {
+
+			key := "device_display_name:" + row.DeviceID
+			if _, err := q.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`, key, row.DisplayName); err != nil {
+				return fmt.Errorf("pin sync device display name: %w", err)
+			}
+			var pinned string
+			if err := q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, key).Scan(&pinned); err != nil {
+				return fmt.Errorf("read pinned sync device display name: %w", err)
+			}
+			if pinned != row.DisplayName {
+				return ErrIntegrity
+			}
 		}
 	}
 	return nil

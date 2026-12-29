@@ -126,6 +126,16 @@ export function useSftpBrowserList(options: UseSftpBrowserListOptions) {
     updateScrollMetrics()
   }
 
+  function scrollToIndex(index: number): boolean {
+    if (!scrollViewport || index < 0 || index >= displayEntries.value.length) return false
+    const viewportHeight = scrollViewport.clientHeight
+    const maxScrollTop = Math.max(0, scrollViewport.scrollHeight - viewportHeight)
+    const centered = index * VIRTUAL_ROW_HEIGHT - Math.max(0, (viewportHeight - VIRTUAL_ROW_HEIGHT) / 2)
+    scrollViewport.scrollTop = Math.min(maxScrollTop, Math.max(0, centered))
+    updateScrollMetrics()
+    return true
+  }
+
   function disposeScrollViewport(): void {
     viewportResizeObserver?.disconnect()
     viewportResizeObserver = undefined
@@ -167,6 +177,7 @@ export function useSftpBrowserList(options: UseSftpBrowserListOptions) {
     formatEntryTime,
     isVirtualized,
     resetVirtualScroll,
+    scrollToIndex,
     scrollHost,
     selectedKeySet,
     sortAscending,

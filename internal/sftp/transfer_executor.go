@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"changeme/internal/model"
+	tunnelpkg "changeme/internal/tunnel"
 )
 
 type sessionTransferFileSystemSource interface {
@@ -24,6 +25,10 @@ type sessionTransferFileSystemSizer interface {
 		string,
 		int64,
 	) (sessionapp.SessionTransferFileSystem, error)
+}
+
+type sessionSCPTransferSource interface {
+	OpenSCPTransfer(context.Context, string) (sessionapp.SessionTransferFileSystem, error)
 }
 
 type remoteStreamableFileSystem interface {
@@ -39,8 +44,9 @@ type TransferConnectionReporter interface {
 }
 
 type SessionSFTPTransferExecutor struct {
-	sessions sessionTransferFileSystemSource
-	reporter TransferConnectionReporter
+	sessions         sessionTransferFileSystemSource
+	reporter         TransferConnectionReporter
+	sessionDirectory transferSessionDirectory
 }
 
 var _ SFTPTransferExecutor = (*SessionSFTPTransferExecutor)(nil)
@@ -54,6 +60,13 @@ func (e *SessionSFTPTransferExecutor) SetConnectionReporter(reporter TransferCon
 		return
 	}
 	e.reporter = reporter
+}
+
+func (e *SessionSFTPTransferExecutor) transferSessionDisconnected(ctx context.Context, sessionID string) bool {
+	if e == nil || e.sessionDirectory == nil || sessionID == "" {
+		return false
+	}
+	return !e.sessionDirectory.SessionConnected(ctx, sessionID)
 }
 
 func (e *SessionSFTPTransferExecutor) Execute(
@@ -71,6 +84,9 @@ func (e *SessionSFTPTransferExecutor) Execute(
 	}
 	if ctx == nil {
 		return errors.New("SFTP transfer context is nil")
+	}
+	if request.PauseIntent != nil {
+		ctx = tunnelpkg.WithSFTPPauseIntent(ctx, request.PauseIntent)
 	}
 	if e == nil || e.sessions == nil {
 		return ErrSFTPTransferExecutorNotReady
@@ -193,6 +209,19 @@ func (e *SessionSFTPTransferExecutor) Execute(
 	defer func() { _ = fileSystem.Close() }()
 
 	parallel, parallelOK := fileSystem.(sessionapp.ParallelCapableFileSystem)
+
+	if request.ResumeKey != "" && request.ReportResumable != nil {
+		resumable := false
+		if parallelOK {
+			switch request.Direction {
+			case model.SFTPTransferUpload:
+				_, resumable = fileSystem.(sessionapp.ResumableUploadFileSystem)
+			case model.SFTPTransferDownload:
+				_, resumable = fileSystem.(sessionapp.ResumableDownloadFileSystem)
+			}
+		}
+		request.ReportResumable(resumable)
+	}
 	if !parallelOK {
 		return e.finishArchiveUpload(ctx, request, finishTransferDirection(ctx, fileSystem, request, overwrite, progress))
 	}
@@ -259,7 +288,7 @@ func (e *SessionSFTPTransferExecutor) Execute(
 					request.ResumeKey,
 				)
 
-				if !errors.Is(ctx.Err(), context.Canceled) {
+				if transferErr == nil || !tunnelpkg.SFTPPauseIntent(ctx) {
 					resumable.DropResumeState(request.ResumeKey)
 				}
 				break
@@ -275,6 +304,34 @@ func (e *SessionSFTPTransferExecutor) Execute(
 			progress,
 		)
 	case model.SFTPTransferDownload:
+
+		if request.ResumeKey != "" {
+			if resumable, ok := fileSystem.(sessionapp.ResumableDownloadFileSystem); ok {
+				transferErr = resumable.DownloadFileParallelResumable(
+					ctx,
+					request.RemotePath,
+					request.LocalPath,
+					request.Total,
+					overwrite,
+					progress,
+					request.ResumeKey,
+				)
+				keepForResume := transferErr != nil &&
+					(tunnelpkg.SFTPPauseIntent(ctx) ||
+						e.transferSessionDisconnected(ctx, request.SessionID))
+				if !keepForResume {
+					if temporaryPath := resumable.DropDownloadResumeState(request.ResumeKey); temporaryPath != "" {
+						if removeErr := os.Remove(temporaryPath); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+							slog.Warn("remove local download temporary file failed",
+								"event", "sftp.transfer.temporary_cleanup_failed",
+								"path", temporaryPath,
+								"err", removeErr)
+						}
+					}
+				}
+				break
+			}
+		}
 		transferErr = parallel.DownloadFileParallel(
 			ctx,
 			request.RemotePath,
@@ -293,7 +350,7 @@ func (e *SessionSFTPTransferExecutor) Execute(
 		return e.finishArchiveUpload(ctx, request, nil)
 	}
 
-	pausing := request.ResumeKey != "" && errors.Is(ctx.Err(), context.Canceled)
+	pausing := request.ResumeKey != "" && tunnelpkg.SFTPPauseIntent(ctx)
 	if !pausing {
 		if temporary := parallel.TemporaryUploadPath(transferErr); temporary != "" {
 			e.removeRemoteTemporary(request.SessionID, temporary)
@@ -303,7 +360,17 @@ func (e *SessionSFTPTransferExecutor) Execute(
 }
 
 func (e *SessionSFTPTransferExecutor) CleanupResume(ctx context.Context, sessionID, resumeKey string) error {
-	if e == nil || e.sessions == nil || resumeKey == "" {
+	if e == nil || resumeKey == "" {
+		return ErrSFTPTransferExecutorNotReady
+	}
+
+	if temporaryPath := tunnelpkg.DropDownloadResumeState(resumeKey); temporaryPath != "" {
+		if err := os.Remove(temporaryPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove local download temporary file: %w", err)
+		}
+		return nil
+	}
+	if e.sessions == nil {
 		return ErrSFTPTransferExecutorNotReady
 	}
 	fileSystem, err := e.sessions.TransferFileSystem(ctx, sessionID)
@@ -405,6 +472,26 @@ func (e *SessionSFTPTransferExecutor) openTransferFileSystem(
 			"desired", desired,
 			"blocked_reason", reason,
 			"size_bytes", request.Total)
+	}
+	if err != nil &&
+		errors.Is(err, tunnelpkg.ErrSFTPSubsystemUnavailable) &&
+		request.SourceSessionID == "" &&
+		request.Archive == nil &&
+		request.ArchiveDownload == nil {
+		if opener, ok := e.sessions.(sessionSCPTransferSource); ok {
+			fileSystem, scpErr := opener.OpenSCPTransfer(ctx, request.SessionID)
+			if scpErr == nil && fileSystem != nil {
+				slog.Info("sftp transfer falling back to SCP",
+					"event", "sftp.scp_fallback",
+					"direction", string(request.Direction),
+					"size_bytes", request.Total)
+				return fileSystem, nil
+			}
+			if scpErr == nil {
+				scpErr = sessionapp.ErrSessionFileSystemUnsupported
+			}
+			return nil, fmt.Errorf("%w; open SCP fallback: %w", err, scpErr)
+		}
 	}
 	return fileSystem, err
 }

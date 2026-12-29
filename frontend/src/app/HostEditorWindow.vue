@@ -79,7 +79,15 @@ async function loadProxies(): Promise<void> {
 }
 
 const disposeAssetChange = connectAssetChanged((change) => {
+  if (change.action === 'invalidate' && (change.kind === 'host' || change.kind === 'group')) {
+    void loadHosts().catch(() => {})
+    return
+  }
   if (change.kind !== 'proxy') return
+  if (change.action === 'invalidate') {
+    void loadProxies()
+    return
+  }
   if ((change.action === 'create' || change.action === 'update') && change.record) {
     proxies.value = upsertProxy(proxies.value, change.record as ProxyRecord)
     return

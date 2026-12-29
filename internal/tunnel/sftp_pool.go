@@ -3,6 +3,7 @@ package tunnel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -868,6 +869,31 @@ func (p *PooledFileSystem) DropResumeState(resumeKey string) string {
 	return p.borrowed.fileSystem.DropResumeState(resumeKey)
 }
 
+func (p *PooledFileSystem) DownloadFileParallelResumable(
+	ctx context.Context,
+	remotePath string,
+	localPath string,
+	expectedSize int64,
+	overwrite bool,
+	progress func(int64) error,
+	resumeKey string,
+) error {
+	if p == nil || p.borrowed == nil || p.borrowed.fileSystem == nil {
+		return ErrFileSystemNotReady
+	}
+	return p.borrowed.fileSystem.downloadFileParallelWithSeedResume(
+		ctx, remotePath, localPath, expectedSize, overwrite, progress,
+		p.borrowed, p.markParallelSeedBroken, p.desiredConnections, resumeKey,
+	)
+}
+
+func (p *PooledFileSystem) DropDownloadResumeState(resumeKey string) string {
+	if p == nil || p.borrowed == nil || p.borrowed.fileSystem == nil {
+		return ""
+	}
+	return p.borrowed.fileSystem.DropDownloadResumeState(resumeKey)
+}
+
 func (p *PooledFileSystem) DownloadFileParallel(
 	ctx context.Context,
 	remotePath string,
@@ -1069,7 +1095,7 @@ func openSFTPSubsystem(ctx context.Context, connection *ssh.Client) (*FileSystem
 	}
 	session.Stderr = io.Discard
 	if err := session.RequestSubsystem("sftp"); err != nil {
-		return nil, fileSystemOpenError(ctx, "request SFTP subsystem", err)
+		return nil, fileSystemOpenError(ctx, "request SFTP subsystem", fmt.Errorf("%w: %w", ErrSFTPSubsystemUnavailable, err))
 	}
 	client, err := newSFTPClient(stdout, stdin)
 	if contextErr := ctx.Err(); contextErr != nil {

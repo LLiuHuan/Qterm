@@ -666,3 +666,56 @@ func canonicalRecordJSON(raw []byte) ([]byte, error) {
 	}
 	return canonical, nil
 }
+
+func equalSyncRecordData(collection string, a, b []byte) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
+	if collection != collectionHost {
+		return false
+	}
+	var left, right map[string]json.RawMessage
+	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil || left == nil || right == nil {
+		return false
+	}
+	var leftProtocol, rightProtocol string
+	if json.Unmarshal(left["protocol"], &leftProtocol) != nil || json.Unmarshal(right["protocol"], &rightProtocol) != nil ||
+		leftProtocol != rightProtocol || leftProtocol == model.ProtocolSerial {
+		return false
+	}
+	for _, field := range []string{"serialBaud", "serialDataBits", "serialParity", "serialStopBits"} {
+		delete(left, field)
+		delete(right, field)
+	}
+	return equalSyncJSONFields(left, right)
+}
+
+func equalSyncJSONFields(left, right map[string]json.RawMessage) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for key, value := range left {
+		if other, ok := right[key]; !ok || !bytes.Equal(value, other) {
+			return false
+		}
+	}
+	return true
+}
+
+func equalSyncConflictContent(collection, id string, a, b []byte) bool {
+	if equalSyncRecordData(collection, a, b) {
+		return true
+	}
+	if collection != collectionGroup || id != "default" {
+		return false
+	}
+	var left, right map[string]json.RawMessage
+	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil || left == nil || right == nil {
+		return false
+	}
+	for _, field := range []string{"createdAt", "updatedAt"} {
+		delete(left, field)
+		delete(right, field)
+	}
+	return equalSyncJSONFields(left, right)
+}

@@ -314,17 +314,20 @@ func (s *Store) openHostPayload(id string, payload []byte, host *model.Host) err
 	if host.DirectoryFollow == "" {
 		host.DirectoryFollow = "inherit"
 	}
-	if decoded.SerialBaud > 0 {
-		host.SerialBaud = decoded.SerialBaud
-	}
-	if decoded.SerialDataBits > 0 {
-		host.SerialDataBits = decoded.SerialDataBits
-	}
-	if decoded.SerialParity != "" {
-		host.SerialParity = decoded.SerialParity
-	}
-	if decoded.SerialStopBits != "" {
-		host.SerialStopBits = decoded.SerialStopBits
+
+	if host.Protocol == model.ProtocolSerial {
+		if decoded.SerialBaud > 0 {
+			host.SerialBaud = decoded.SerialBaud
+		}
+		if decoded.SerialDataBits > 0 {
+			host.SerialDataBits = decoded.SerialDataBits
+		}
+		if decoded.SerialParity != "" {
+			host.SerialParity = decoded.SerialParity
+		}
+		if decoded.SerialStopBits != "" {
+			host.SerialStopBits = decoded.SerialStopBits
+		}
 	}
 	host.PasswordConfigured = decoded.Password != ""
 	host.ProxyPasswordConfigured = decoded.ProxyPassword != ""

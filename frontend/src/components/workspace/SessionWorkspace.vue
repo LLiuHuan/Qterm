@@ -62,6 +62,7 @@ import { useTerminalControl } from '../../features/terminal-control/composables/
 import type { TerminalControlSession } from '../../features/terminal-control/types'
 import { useI18n } from '@/locales'
 import { autoReconnectWaitSeconds } from '../../composables/useSessionState'
+import type { TerminalFileLinkTarget } from '../../features/sessions/terminalActionLinks'
 
 export interface RdpWorkspaceTab {
   id: string
@@ -141,6 +142,11 @@ const props = defineProps<{
   terminalMacOptionIsMeta?: boolean
   terminalCursorBlink: boolean
   terminalCursorStyle: 'block' | 'underline' | 'bar'
+  terminalKittyKeyboard?: boolean
+  terminalWin32InputMode?: boolean
+  terminalInlineImages?: boolean
+  terminalDetectFileLinks?: boolean
+  terminalFontLigatures?: boolean
   terminalRightClickBehavior?: 'none' | 'paste' | 'menu'
   terminalModifierRightClickBehavior?: 'none' | 'paste' | 'menu'
   terminalDisconnectBehavior?: 'reconnect' | 'close'
@@ -155,6 +161,7 @@ const props = defineProps<{
   tabDoubleClickBehavior?: import('../../features/settings/settingsStore').TabDoubleClickBehavior
   keywordHighlightEnabled?: boolean
   keywordHighlightRules?: import('../../features/settings/settingsStore').KeywordHighlightRule[]
+  terminalOutputTriggers?: import('../../features/settings/terminalOutputTriggers').TerminalOutputTriggerRule[]
   credentialPromptRules?: import('../../features/sessions/credentialAutofill').CredentialPromptRule[]
   credentials?: import('../../features/sessions/credentialAutofill').PromptCredential[]
   typeCredential?: (sessionId: string, credentialId: string) => Promise<void>
@@ -227,6 +234,8 @@ const emit = defineEmits<{
   openDesktopWindow: [tabId: string]
   selectRdp: [tabId: string]
   openSftp: [sessionId: string]
+
+  revealFile: [sessionId: string, target: TerminalFileLinkTarget]
   aiAnalyze: [sessionId: string, kind: 'selection' | 'recent', text: string]
 
   saveAsSnippet: [content: string]
@@ -1749,6 +1758,11 @@ function finishSplitResize(): void {
             :mac-option-is-meta="props.terminalMacOptionIsMeta === true"
             :cursor-blink="props.terminalCursorBlink"
             :cursor-style="props.terminalCursorStyle"
+            :kitty-keyboard="props.terminalKittyKeyboard === true"
+            :win32-input-mode="props.terminalWin32InputMode === true"
+            :inline-images="props.terminalInlineImages === true"
+            :detect-file-links="props.terminalDetectFileLinks !== false"
+            :font-ligatures="props.terminalFontLigatures === true"
             :right-click-behavior="props.terminalRightClickBehavior"
             :modifier-right-click-behavior="props.terminalModifierRightClickBehavior"
             :disconnect-behavior="props.terminalDisconnectBehavior"
@@ -1762,6 +1776,8 @@ function finishSplitResize(): void {
             :render-engine="props.terminalRenderEngine"
             :keyword-highlight-enabled="props.keywordHighlightEnabled"
             :keyword-highlight-rules="props.keywordHighlightRules"
+            :terminal-output-triggers="props.terminalOutputTriggers"
+            :host-group-id="session.host?.groupId ?? ''"
             :credential-prompt-rules="props.credentialPromptRules"
             :credentials="props.credentials"
             :type-credential="props.typeCredential"
@@ -1776,6 +1792,7 @@ function finishSplitResize(): void {
             @terminal-sync="handleSyncAction"
             @open-batch-send="openBatchSend"
             @open-sftp="emit('openSftp', session.id)"
+            @reveal-file="emit('revealFile', session.id, $event)"
             @ai-analyze="
               (sessionId: string, kind: 'selection' | 'recent', text: string) =>
                 emit('aiAnalyze', sessionId, kind, text)

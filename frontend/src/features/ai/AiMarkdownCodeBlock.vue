@@ -67,7 +67,10 @@ async function copyCode(): Promise<void> {
 </script>
 
 <template>
-  <CodeBlock class="not-typeset my-4 min-w-0 max-w-full" data-ai-markdown-code>
+  <CodeBlock
+    class="not-typeset my-4 min-w-0 max-w-full in-[.has-page-background.is-dark]:bg-background!"
+    data-ai-markdown-code
+  >
     <CodeBlockHeader class="px-3 py-1.5">
       <CodeBlockTitle class="font-mono text-xs font-medium uppercase tracking-[0.08em]">
         {{ title || 'text' }}

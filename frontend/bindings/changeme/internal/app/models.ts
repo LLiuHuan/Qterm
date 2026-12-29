@@ -6,6 +6,9 @@ import * as ai$0 from '../ai/models.js'
 import * as hostimport$0 from '../hostimport/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as mcpaccess$0 from '../mcpaccess/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as model$0 from '../model/models.js'
 
 export interface AIBackgroundCommandResult {
@@ -151,6 +154,42 @@ export interface LegacyDataSnapshot {
   mode: string
 
   redirected: boolean
+}
+
+export interface MCPAccessHostOption {
+  id: string
+  name: string
+  address: string
+  protocol: string
+
+  icon: string
+}
+
+export interface MCPAccessState {
+  settings: mcpaccess$0.Settings
+  audit: mcpaccess$0.AuditEntry[] | null
+  hosts: MCPAccessHostOption[] | null
+  tools: MCPAccessToolOption[] | null
+  pending: mcpaccess$0.PendingApproval[] | null
+}
+
+export interface MCPAccessToolOption {
+  name: string
+  readOnly: boolean
+}
+
+export interface MCPHTTPSettings {
+  enabled: boolean
+  port: number
+}
+
+export interface MCPHTTPState {
+  enabled: boolean
+  running: boolean
+  port: number
+  endpoint: string
+  token: string
+  error?: string
 }
 
 export interface OpenSerialSessionInput {

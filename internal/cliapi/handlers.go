@@ -87,6 +87,83 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleSftpWrite(w, r)
+	case path == "/v1/sftp/upload":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleSftpUpload(w, r)
+	case path == "/v1/sftp/download":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleSftpDownload(w, r)
+	case path == "/v1/terminal/output":
+		if method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleTerminalOutput(w, r)
+	case path == "/v1/terminal/input":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleTerminalInput(w, r)
+	case path == "/v1/terminal/start":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleTerminalStart(w, r)
+	case path == "/v1/terminal/jobs":
+		if method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleTerminalJobs(w, r)
+	case strings.HasPrefix(path, "/v1/terminal/jobs/"):
+		if s.deps.Terminal == nil {
+			terminalUnavailable(w)
+			return
+		}
+		jobID, stop, ok := terminalJobRoute(path)
+		if !ok {
+			writeError(w, http.StatusNotFound, CodeRouteNotFound, "unknown route")
+			return
+		}
+		if stop {
+			if method != http.MethodPost {
+				methodNotAllowed(w)
+				return
+			}
+			s.handleTerminalJobStop(w, r, jobID)
+			return
+		}
+		if method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleTerminalJobPoll(w, r, jobID)
+	case path == "/v1/mcp/access":
+		if method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleMCPPolicy(w, r)
+	case path == "/v1/mcp/authorize":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleMCPAuthorize(w, r)
+	case path == "/v1/mcp/audit/complete":
+		if method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+		s.handleMCPAuditComplete(w, r)
 	default:
 		writeError(w, http.StatusNotFound, CodeRouteNotFound, "unknown route")
 	}

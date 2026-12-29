@@ -224,7 +224,7 @@ onMounted(() => {
         data-ai-agent-audit-empty
       />
       <ScrollArea v-else type="hover" :scroll-hide-delay="600" class="h-72">
-        <div class="flex flex-col gap-2 pe-px" data-ai-agent-audit-rows>
+        <div class="flex flex-col gap-2 pe-px pb-2" data-ai-agent-audit-rows>
           <div
             v-for="entry in entries"
             :key="entryKey(entry)"

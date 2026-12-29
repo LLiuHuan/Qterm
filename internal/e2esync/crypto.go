@@ -22,13 +22,14 @@ import (
 )
 
 const (
-	deviceRecordFormat     = "qterm-sync-device/v1"
-	revocationRecordFormat = "qterm-sync-revoke/v1"
-	keyWrapFormat          = "qterm-sync-key/v1"
-	inviteFormat           = "qterm-sync-invite/v1"
-	invitePayloadFormat    = "qterm-sync-invite-payload/v1"
-	opFormat               = "qterm-sync-op/v1"
-	recordEnvelopeVersion  = "qterm-sync-record/v1"
+	deviceRecordFormat      = "qterm-sync-device/v1"
+	deviceDisplayNameFormat = "qterm-sync-device-display-name/v1"
+	revocationRecordFormat  = "qterm-sync-revoke/v1"
+	keyWrapFormat           = "qterm-sync-key/v1"
+	inviteFormat            = "qterm-sync-invite/v1"
+	invitePayloadFormat     = "qterm-sync-invite-payload/v1"
+	opFormat                = "qterm-sync-op/v1"
+	recordEnvelopeVersion   = "qterm-sync-record/v1"
 
 	inviteCodePrefix = "QTSYNC-"
 	inviteSecretSize = 16
@@ -54,6 +55,9 @@ type deviceRecord struct {
 	CreatedAt   string `json:"createdAt"`
 	ApprovedBy  string `json:"approvedBy"`
 	Signature   string `json:"signature"`
+
+	DisplayName          string `json:"displayName,omitempty"`
+	DisplayNameSignature string `json:"displayNameSignature,omitempty"`
 }
 
 type revocationRecord struct {
@@ -211,6 +215,62 @@ func newDeviceRecord(identity deviceIdentity, name string, createdAt time.Time, 
 	return rec, nil
 }
 
+func sameDeviceApproval(left, right deviceRecord) bool {
+	left.DisplayName, left.DisplayNameSignature = "", ""
+	right.DisplayName, right.DisplayNameSignature = "", ""
+	return left == right
+}
+
+func (rec deviceRecord) effectiveName() string {
+	if rec.DisplayName != "" {
+		return rec.DisplayName
+	}
+	return rec.Name
+}
+
+func canonicalDisplayNameFields(rec deviceRecord) string {
+
+	return strings.Join([]string{deviceDisplayNameFormat, rec.DeviceID, rec.Signature, rec.DisplayName}, "\x1f")
+}
+
+func withDeviceDisplayName(rec deviceRecord, identity deviceIdentity, name string) (deviceRecord, error) {
+	if identity.DeviceID != rec.DeviceID || validateIdentity(identity) != nil {
+		return deviceRecord{}, ErrIntegrity
+	}
+	signing, _ := identity.publicKeys()
+	if base64Encode(signing) != rec.SigningKey {
+		return deviceRecord{}, ErrIntegrity
+	}
+	if name == "" {
+		return rec, nil
+	}
+	if !validDeviceName(name) {
+		return deviceRecord{}, ErrInvalidInput
+	}
+	rec.DisplayName = name
+	rec.DisplayNameSignature = base64Encode(ed25519.Sign(ed25519.PrivateKey(identity.SigningKey), []byte(canonicalDisplayNameFields(rec))))
+	return rec, nil
+}
+
+func verifyDeviceDisplayName(rec deviceRecord) error {
+	if rec.DisplayName == "" && rec.DisplayNameSignature == "" {
+		return nil
+	}
+	if !validDeviceName(rec.DisplayName) || rec.DisplayNameSignature == "" {
+		return ErrIntegrity
+	}
+	pub, err := signingPublicKey(rec.SigningKey)
+	if err != nil {
+		return ErrIntegrity
+	}
+	sig, err := base64.StdEncoding.DecodeString(rec.DisplayNameSignature)
+	if err != nil || len(sig) != ed25519.SignatureSize ||
+		!ed25519.Verify(pub, []byte(canonicalDisplayNameFields(rec)), sig) {
+		return ErrIntegrity
+	}
+	return nil
+}
+
 func validateDeviceRecordShape(rec deviceRecord) error {
 	if rec.Format != deviceRecordFormat || !isValidDeviceID(rec.DeviceID) || !validDeviceName(rec.Name) || !isValidDeviceID(rec.ApprovedBy) {
 		return ErrIntegrity
@@ -246,7 +306,7 @@ func verifyDeviceRecord(rec deviceRecord, approverSigningPublic string) error {
 	if !ed25519.Verify(pubEncoded, []byte(canonicalDeviceFields(rec)), sig) {
 		return ErrIntegrity
 	}
-	return nil
+	return verifyDeviceDisplayName(rec)
 }
 
 func canonicalRevocationFields(rec revocationRecord) string {

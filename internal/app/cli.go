@@ -9,6 +9,7 @@ import (
 
 	"changeme/internal/cliapi"
 	"changeme/internal/host"
+	"changeme/internal/mcpaccess"
 	"changeme/internal/model"
 	"changeme/internal/remoteedit"
 	"changeme/internal/session"
@@ -89,6 +90,14 @@ func (s *Service) startCLIServer(ctx context.Context) error {
 	if s.sessions == nil || s.sftp == nil || s.remoteEdits == nil || s.hosts == nil {
 		return nil
 	}
+
+	if s.mcpAccess == nil && s.preferences != nil {
+		s.mcpAccess = mcpaccess.NewService(s.preferences)
+		s.mcpAccess.SetLockedCheck(func() bool { return s.appLocked.Load() })
+	}
+	if s.mcpJobs == nil {
+		s.mcpJobs = newTerminalJobManager(s.sessions)
+	}
 	server, err := cliapi.NewServer(cliapi.Deps{
 		Hosts:    cliHosts{hosts: s.hosts},
 		Sessions: cliSessions{sessions: s.sessions},
@@ -104,6 +113,9 @@ func (s *Service) startCLIServer(ctx context.Context) error {
 		Locked: func() bool { return s.appLocked.Load() },
 
 		CommandGate: s.cliCommandGate,
+		Terminal:    s.mcpJobs,
+		MCPAccess:   s.mcpAccess,
+		Transfer:    mcpFileTransfer{service: s},
 	})
 	if err != nil {
 		return err

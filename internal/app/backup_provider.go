@@ -43,6 +43,15 @@ func (p *appBackupProvider) captureBackupLocked(ctx context.Context, includeCred
 	if p == nil || p.service == nil {
 		return assetdata.Snapshot{}, nil, errors.New("backup provider is not ready")
 	}
+	p.service.assetMu.RLock()
+	defer p.service.assetMu.RUnlock()
+	return p.captureBackupWithAssetLock(ctx, includeCredentials)
+}
+
+func (p *appBackupProvider) captureBackupWithAssetLock(ctx context.Context, includeCredentials bool) (assetdata.Snapshot, map[string]string, error) {
+	if p == nil || p.service == nil {
+		return assetdata.Snapshot{}, nil, errors.New("backup provider is not ready")
+	}
 	s := p.service
 	if s.hosts == nil || s.credentials == nil || s.preferences == nil {
 		return assetdata.Snapshot{}, nil, errors.New("backup data sources are not ready")
@@ -50,10 +59,6 @@ func (p *appBackupProvider) captureBackupLocked(ctx context.Context, includeCred
 	if err := ctx.Err(); err != nil {
 		return assetdata.Snapshot{}, nil, err
 	}
-
-	s.assetMu.RLock()
-	defer s.assetMu.RUnlock()
-
 	assets, err := s.hosts.ExportAssets(ctx)
 	if err != nil {
 		assets.Clear()
@@ -249,6 +254,15 @@ func (p *appBackupProvider) restoreBackupLocked(ctx context.Context, assets asse
 	if p == nil || p.service == nil {
 		return errors.New("backup provider is not ready")
 	}
+	p.service.assetMu.Lock()
+	defer p.service.assetMu.Unlock()
+	return p.restoreBackupWithAssetLock(ctx, assets, prefs, includeCredentials)
+}
+
+func (p *appBackupProvider) restoreBackupWithAssetLock(ctx context.Context, assets assetdata.Snapshot, prefs map[string]string, includeCredentials bool) error {
+	if p == nil || p.service == nil {
+		return errors.New("backup provider is not ready")
+	}
 	s := p.service
 	if s.hosts == nil || s.credentials == nil || s.preferences == nil {
 		return errors.New("backup data sources are not ready")
@@ -269,8 +283,6 @@ func (p *appBackupProvider) restoreBackupLocked(ctx context.Context, assets asse
 		return err
 	}
 
-	s.assetMu.Lock()
-	defer s.assetMu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

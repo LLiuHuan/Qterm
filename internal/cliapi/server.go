@@ -51,6 +51,12 @@ type Deps struct {
 	Exec     Exec
 	Files    Files
 
+	Terminal TerminalManager
+
+	MCPAccess MCPAccess
+
+	Transfer TransferManager
+
 	Version string
 
 	PID int

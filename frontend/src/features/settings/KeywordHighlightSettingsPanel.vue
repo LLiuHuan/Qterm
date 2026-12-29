@@ -492,13 +492,13 @@ const previewRules = computed(() => props.rules)
 
 .keyword-highlight-rule-head {
   min-height: 38px;
-  border-bottom: 1px solid var(--qt-border);
+  border-bottom: 1px solid var(--qt-theme-divider, var(--qt-border));
   color: var(--qt-muted);
 }
 
 .keyword-highlight-rule-row {
   min-height: 52px;
-  border-bottom: 1px solid color-mix(in srgb, var(--qt-border) 70%, transparent);
+  border-bottom: 1px solid var(--qt-theme-divider, var(--qt-border));
   transition:
     background-color 120ms ease,
     opacity 120ms ease;

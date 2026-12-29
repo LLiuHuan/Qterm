@@ -95,7 +95,16 @@ func (s *Service) JoinSync(ctx context.Context, code string) (e2esync.Status, er
 	if err := s.syncUnavailable(); err != nil {
 		return e2esync.Status{}, syncPublicError(err)
 	}
-	status, err := s.syncs.JoinSync(ctx, code)
+
+	var deviceName string
+	if s.backups != nil {
+		backupStatus, err := s.backups.Status(ctx)
+		if err != nil {
+			return e2esync.Status{}, publicError(err)
+		}
+		deviceName = backupStatus.DeviceName
+	}
+	status, err := s.syncs.JoinSyncWithDeviceName(ctx, code, deviceName)
 	if err != nil {
 		return e2esync.Status{}, syncPublicError(err)
 	}

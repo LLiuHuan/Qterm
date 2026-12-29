@@ -40,16 +40,18 @@ const maxTransferErrorRunes = 300
 const SFTPTransferStagePacking = "packing"
 
 type SFTPTransfer struct {
-	ID          string                `json:"id"`
-	SessionID   string                `json:"sessionId"`
-	Direction   SFTPTransferDirection `json:"direction"`
-	LocalName   string                `json:"localName"`
-	RemotePath  string                `json:"remotePath"`
-	State       SFTPTransferState     `json:"state"`
-	Transferred int64                 `json:"transferred"`
-	Total       int64                 `json:"total"`
-	CreatedAt   time.Time             `json:"createdAt"`
-	UpdatedAt   time.Time             `json:"updatedAt"`
+	ID        string                `json:"id"`
+	SessionID string                `json:"sessionId"`
+	Direction SFTPTransferDirection `json:"direction"`
+
+	Resumable   bool              `json:"resumable"`
+	LocalName   string            `json:"localName"`
+	RemotePath  string            `json:"remotePath"`
+	State       SFTPTransferState `json:"state"`
+	Transferred int64             `json:"transferred"`
+	Total       int64             `json:"total"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
 
 	RateBytesPerSecond int64 `json:"rateBytesPerSecond"`
 

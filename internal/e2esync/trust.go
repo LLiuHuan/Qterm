@@ -105,6 +105,8 @@ func (m *Manager) refreshTrustAndKeys(ctx context.Context, ss *stateStore, remot
 	}
 	sort.Strings(remoteIDs)
 
+	updates := make(map[string]deviceRow)
+
 	for id, row := range rows {
 		rec := remoteRecords[id]
 		if rec.DeviceID != id || rec.Name != row.Name || rec.SigningKey != row.SigningKey ||
@@ -121,6 +123,15 @@ func (m *Manager) refreshTrustAndKeys(ctx context.Context, ss *stateStore, remot
 		}
 		if err := verifyDeviceRecord(rec, approverKey); err != nil {
 			return false, err
+		}
+
+		if row.DisplayName != "" && row.DisplayName != rec.DisplayName {
+			return false, ErrIntegrity
+		}
+		if row.DisplayName == "" && rec.DisplayName != "" {
+			row.DisplayName = rec.DisplayName
+			rows[id] = row
+			updates[id] = row
 		}
 	}
 
@@ -166,6 +177,7 @@ func (m *Manager) refreshTrustAndKeys(ctx context.Context, ss *stateStore, remot
 			row := deviceRow{
 				DeviceID:    rec.DeviceID,
 				Name:        rec.Name,
+				DisplayName: rec.DisplayName,
 				SigningKey:  rec.SigningKey,
 				WrappingKey: rec.WrappingKey,
 				ApprovedBy:  rec.ApprovedBy,
@@ -180,7 +192,6 @@ func (m *Manager) refreshTrustAndKeys(ctx context.Context, ss *stateStore, remot
 		}
 	}
 
-	updates := make(map[string]deviceRow)
 	revokeIDs := make([]string, 0, len(listing.Index.revocations))
 	for id := range listing.Index.revocations {
 		revokeIDs = append(revokeIDs, id)

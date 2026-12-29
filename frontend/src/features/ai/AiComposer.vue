@@ -171,12 +171,12 @@ function createMentionChip(segment: SkillMentionTokenSegment): HTMLSpanElement {
   if (segment.type === 'skill') {
     chip.dataset.aiComposerSkill = segment.name
     chip.dataset.aiComposerMentionLabel = segment.name
-    chip.textContent = `@${segment.name}`
+    chip.textContent = segment.name
     return chip
   }
   chip.dataset.aiComposerMentionId = segment.id
   chip.dataset.aiComposerMentionLabel = segment.label
-  chip.textContent = `@${segment.label || segment.id}`
+  chip.textContent = segment.label || segment.id
   return chip
 }
 
@@ -314,15 +314,29 @@ function currentCaretOffset(): number | null {
 }
 
 function richRangeAtOffset(element: HTMLElement, requested: number): Range | null {
-  const target = Math.max(0, Math.min(requested, serializeRich().length))
+  const total = serializeRich().length
+  const target = Math.max(0, Math.min(requested, total))
   let consumed = 0
 
   const walk = (parent: Node): RichCaretPoint | null => {
-    if (consumed === target) return { node: parent, offset: 0 }
-    let local = ''
     const children = Array.from(parent.childNodes)
+
+    const boundaryPoint = (index: number): RichCaretPoint => {
+      const next = children[index]
+      if (next && next.nodeType === Node.TEXT_NODE && (next.textContent ?? '').length > 0) {
+        return { node: next, offset: 0 }
+      }
+      const previous = children[index - 1]
+      if (previous && previous.nodeType === Node.TEXT_NODE && (previous.textContent ?? '').length > 0) {
+        return { node: previous, offset: (previous.textContent ?? '').length }
+      }
+      return { node: parent, offset: index }
+    }
+
+    if (consumed === target) return boundaryPoint(0)
+    let local = ''
     for (let index = 0; index < children.length; index += 1) {
-      if (consumed === target) return { node: parent, offset: index }
+      if (consumed === target) return boundaryPoint(index)
       const child = children[index]
       if (child.nodeType === Node.TEXT_NODE) {
         const text = child.textContent ?? ''
@@ -335,7 +349,7 @@ function richRangeAtOffset(element: HTMLElement, requested: number): Range | nul
       const mentionToken = mentionTokenForChip(child)
       if (mentionToken !== null) {
         if (target <= consumed + mentionToken.length) {
-          return { node: parent, offset: target === consumed ? index : index + 1 }
+          return boundaryPoint(target === consumed ? index : index + 1)
         }
         consumed += mentionToken.length
         local += mentionToken
@@ -356,11 +370,23 @@ function richRangeAtOffset(element: HTMLElement, requested: number): Range | nul
       if (inside) return inside
       local += serializeRichChildren(child)
     }
-    return consumed === target ? { node: parent, offset: children.length } : null
+    return consumed === target ? boundaryPoint(children.length) : null
   }
 
-  const point = walk(element)
+  let point = walk(element)
   if (!point) return null
+
+  if (
+    target === total &&
+    point.node === element &&
+    point.offset === element.childNodes.length &&
+    element.childNodes.length > 0 &&
+    element.lastChild?.nodeType !== Node.TEXT_NODE
+  ) {
+    const anchor = document.createTextNode(' ')
+    element.appendChild(anchor)
+    point = { node: anchor, offset: anchor.textContent?.length ?? 0 }
+  }
   const range = document.createRange()
   range.setStart(point.node, point.offset)
   range.collapse(true)
@@ -437,7 +463,7 @@ function insertPlainText(text: string): void {
   const node = document.createTextNode(text)
   range.insertNode(node)
   const after = document.createRange()
-  after.setStartAfter(node)
+  after.setStart(node, node.textContent?.length ?? 0)
   after.collapse(true)
   const selection = window.getSelection()
   if (selection) {
@@ -463,7 +489,7 @@ function insertSkillMention(skill: AIPromptSkill): void {
   fragment.appendChild(space)
   range.insertNode(fragment)
   const after = document.createRange()
-  after.setStartAfter(space)
+  after.setStart(space, space.textContent?.length ?? 0)
   after.collapse(true)
   const selection = window.getSelection()
   if (selection) {
@@ -479,16 +505,10 @@ function insertSkillMention(skill: AIPromptSkill): void {
 function focusInput(): void {
   const element = richInputEl.value
   if (!element) return
-  element.focus()
-  const range = document.createRange()
-  range.selectNodeContents(element)
-  range.collapse(false)
-  const selection = window.getSelection()
-  if (selection) {
-    selection.removeAllRanges()
-    selection.addRange(range)
-  }
-  savedRange = range.cloneRange()
+  const range = richRangeAtOffset(element, serializeRich().length)
+  const applied = focusRichRange(range)
+  if (!applied) return
+  savedRange = applied.cloneRange()
   emitCaretOffset()
 }
 
@@ -946,8 +966,9 @@ function onKeydown(event: KeyboardEvent): void {
   max-width: 100%;
   align-items: center;
   border-radius: 4px;
-  padding: 0 4px;
-  margin: 0 1px;
+
+  padding: 0 2px;
+  margin: 0;
   background: color-mix(in srgb, var(--qt-accent) 16%, transparent);
   color: var(--qt-accent);
   font-weight: 500;

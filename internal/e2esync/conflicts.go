@@ -110,7 +110,7 @@ func (m *Manager) ListConflicts(ctx context.Context) ([]ConflictInfo, error) {
 		}
 		name := ""
 		if row, ok := devices[origin]; ok {
-			name = row.Name
+			name = row.effectiveName()
 		}
 		items = append(items, ConflictInfo{
 			ID:         id,
@@ -139,8 +139,8 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 	if m == nil || providersMissing(m.provider, m.targets) {
 		return ErrInvalidInput
 	}
-	if !m.opMu.TryLock() {
-		return ErrBusy
+	if err := m.waitForOperation(ctx); err != nil {
+		return err
 	}
 	defer m.opMu.Unlock()
 	ss, exists, err := m.openStateIfExists(ctx)
@@ -184,15 +184,28 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 	}
 
 	if !keep {
-		result, err := ss.db.ExecContext(ctx, `DELETE FROM conflicts WHERE id = ?`, conflictID)
+		var conflictVersion string
+		var primaryVersion sql.NullString
+		err := ss.db.QueryRowContext(ctx, `SELECT c.vv, r.vv FROM conflicts c
+			LEFT JOIN records r ON r.record_key = c.record_key WHERE c.id = ?`, conflictID).
+			Scan(&conflictVersion, &primaryVersion)
 		if err != nil {
-			return fmt.Errorf("discard sync conflict: %w", err)
+			return err
 		}
-		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return ErrConflictNotFound
+		if primaryVersion.Valid {
+			cv, err := unmarshalVV(conflictVersion)
+			if err != nil {
+				return err
+			}
+			pv, err := unmarshalVV(primaryVersion.String)
+			if err != nil {
+				return err
+			}
+			if vvDominates(pv, cv) {
+				_, err := ss.db.ExecContext(ctx, `DELETE FROM conflicts WHERE id = ?`, conflictID)
+				return err
+			}
 		}
-		return nil
 	}
 
 	remote, _, err := m.enrolledRemote(ctx, cfg)
@@ -288,6 +301,24 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 	if hasPrimary && primary != nil && vvDominates(primary.VV, conflict.VV) {
 		return ErrConflictNotFound
 	}
+	captured, err := m.captureCanonical(ctx, cfg.IncludeCredentials, cfg.Scope)
+	if err != nil {
+		return err
+	}
+	localRecord, localPresent := captured[conflict.RecordKey]
+	deleted := false
+	if keep {
+
+		if localPresent != (hasPrimary && !primary.Deleted) ||
+			(localPresent && !equalSyncRecordData(conflict.Collection, localRecord.Data, primary.Data)) {
+			m.NotifyChange()
+			return ErrLocalChanged
+		}
+	} else {
+
+		data = localRecord.Data
+		deleted = !localPresent
+	}
 	baseSeen := map[string]uint64{}
 	if hasPrimary {
 		baseSeen = vvUnion(primary.SeenVV, primary.VV)
@@ -308,7 +339,7 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 		Record:  recordHash(conflict.Collection, conflict.RecordID),
 		HLC:     hlc,
 		Version: vv,
-		Deleted: false,
+		Deleted: deleted,
 	}, epochKey, opPlaintext{Version: 1, Collection: conflict.Collection, RecordID: conflict.RecordID, Data: data})
 	if err != nil {
 		return err
@@ -325,7 +356,7 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 		Collection: conflict.Collection,
 		RecordID:   conflict.RecordID,
 		Data:       data,
-		Deleted:    false,
+		Deleted:    deleted,
 		HLC:        hlc,
 		VV:         vv,
 		SeenVV:     cloneVV(vv),
@@ -333,16 +364,15 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 		OpSeq:      seq,
 	}
 	rows[conflict.RecordKey] = resolved
-	finalRecords := make(map[string]syncRecord, len(rows))
-	for key, row := range rows {
-		if row.Deleted {
-			continue
-		}
-		finalRecords[key] = syncRecord{Collection: row.Collection, RecordID: row.RecordID, Data: row.Data}
+
+	finalRecords := make(map[string]syncRecord, len(captured)+1)
+	for key, record := range captured {
+		finalRecords[key] = record
 	}
-	captured, err := m.captureCanonical(ctx, cfg.IncludeCredentials, cfg.Scope)
-	if err != nil {
-		return err
+	if resolved.Deleted {
+		delete(finalRecords, resolved.Key)
+	} else {
+		finalRecords[resolved.Key] = syncRecord{Collection: resolved.Collection, RecordID: resolved.RecordID, Data: resolved.Data}
 	}
 	finalScoped := filterSyncRecords(finalRecords, selection)
 	if !equalRecordMaps(captured, finalScoped) {
@@ -350,16 +380,19 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrApplyFailed, err)
 		}
-		if err := m.provider.ApplyState(ctx, state, cfg.IncludeCredentials, cfg.Scope); err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if err := m.applyIfUnchanged(ctx, state, cfg.IncludeCredentials, cfg.Scope, captured); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrLocalChanged) {
 				return err
 			}
 			return fmt.Errorf("%w: %v", ErrApplyFailed, err)
 		}
 	}
-	sealed, err := sealLocal(localKey, localRecordAAD(resolved.Key), resolved.Data)
-	if err != nil {
-		return err
+	var sealed []byte
+	if !resolved.Deleted {
+		sealed, err = sealLocal(localKey, localRecordAAD(resolved.Key), resolved.Data)
+		if err != nil {
+			return err
+		}
 	}
 	vvJSON, err := marshalVV(resolved.VV)
 	if err != nil {
@@ -371,7 +404,7 @@ func (m *Manager) ResolveConflict(ctx context.Context, conflictID string, keep b
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO records(record_key, collection, record_id, payload, deleted, hlc, vv, seen_vv, origin, op_seq, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(record_key) DO UPDATE SET collection=excluded.collection, record_id=excluded.record_id, payload=excluded.payload, deleted=excluded.deleted, hlc=excluded.hlc, vv=excluded.vv, seen_vv=excluded.seen_vv, origin=excluded.origin, op_seq=excluded.op_seq, updated_at=excluded.updated_at`,
-		resolved.Key, resolved.Collection, resolved.RecordID, sealed, 0, resolved.HLC, vvJSON, seenJSON, resolved.Origin, resolved.OpSeq, now.Format(time.RFC3339Nano)); err != nil {
+		resolved.Key, resolved.Collection, resolved.RecordID, sealed, boolInt(resolved.Deleted), resolved.HLC, vvJSON, seenJSON, resolved.Origin, resolved.OpSeq, now.Format(time.RFC3339Nano)); err != nil {
 		return fmt.Errorf("persist conflict resolution: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM conflicts WHERE record_key = ?`, conflict.RecordKey); err != nil {

@@ -37,6 +37,9 @@ import * as historysync$0 from '../historysync/models.js'
 import * as hostimport$0 from '../hostimport/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as mcpaccess$0 from '../mcpaccess/models.js'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as model$0 from '../model/models.js'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -265,6 +268,14 @@ export function ApplyCLIToolSettings(settings: clitool$0.Settings): $Cancellable
   return $Call.ByID(2485964399, settings)
 }
 
+export function ApplyMCPAccessSettings(settings: mcpaccess$0.Settings): $CancellablePromise<$models.MCPAccessState> {
+  return $Call.ByID(3438918057, settings)
+}
+
+export function ApplyMCPHTTPSettings(settings: $models.MCPHTTPSettings): $CancellablePromise<$models.MCPHTTPState> {
+  return $Call.ByID(592345839, settings)
+}
+
 export function ApplySFTPSettings(settings: sftp$0.Settings): $CancellablePromise<void> {
   return $Call.ByID(4027991754, settings)
 }
@@ -331,6 +342,10 @@ export function ClearCommandHistory(hostID: string): $CancellablePromise<number>
 
 export function ClearDebugLog(): $CancellablePromise<void> {
   return $Call.ByID(2289130260)
+}
+
+export function ClearMCPAccessAudit(): $CancellablePromise<$models.MCPAccessState> {
+  return $Call.ByID(3718518202)
 }
 
 export function ClearUnarchivedSessionHistory(): $CancellablePromise<model$0.SessionHistoryClearResult> {
@@ -469,6 +484,10 @@ export function DebugLogMode(): $CancellablePromise<string> {
 
 export function DebugLogStatus(): $CancellablePromise<$models.DebugLogStatus> {
   return $Call.ByID(2178687535)
+}
+
+export function DecideMCPApproval(approvalID: string, approve: boolean): $CancellablePromise<$models.MCPAccessState> {
+  return $Call.ByID(2382929389, approvalID, approve)
 }
 
 export function DeleteAICommandRule(ruleID: string): $CancellablePromise<model$0.AICommandRule[] | null> {
@@ -1107,6 +1126,14 @@ export function LogClientFailure(message: string, detail: string): $CancellableP
   return $Call.ByID(3275496419, message, detail)
 }
 
+export function MCPAccessState(): $CancellablePromise<$models.MCPAccessState> {
+  return $Call.ByID(3886027393)
+}
+
+export function MCPHTTPState(): $CancellablePromise<$models.MCPHTTPState> {
+  return $Call.ByID(3540927799)
+}
+
 export function MoveGroup(id: string, parentID: string): $CancellablePromise<void> {
   return $Call.ByID(635579154, id, parentID)
 }
@@ -1596,6 +1623,10 @@ export function ResetCredentialVault(
 
 export function ResetLocalSync(): $CancellablePromise<e2esync$0.Status> {
   return $Call.ByID(932653751)
+}
+
+export function ResetMCPHTTPToken(): $CancellablePromise<$models.MCPHTTPState> {
+  return $Call.ByID(2668467668)
 }
 
 export function ResolveHistorySyncConflict(

@@ -50,6 +50,7 @@ import type {
 import { appendSafeDetail, decodeAppError } from '../../services/errors'
 import { decodeSyncInviteQrImage } from '../../services/syncQr'
 import { toast } from '../../services/toast'
+import { connectSyncResult } from '../../services/syncEvents'
 import qrcode from '@/vendor/qrcode-generator'
 import HistorySyncSection from './HistorySyncSection.vue'
 import RecordingSyncSection from './RecordingSyncSection.vue'
@@ -80,6 +81,7 @@ const ERROR_KEY_MAP: Record<string, string> = {
   'sync.error.alreadyConfigured': 'settings.sync.error.alreadyConfigured',
   'sync.error.applyFailed': 'settings.sync.error.applyFailed',
   'sync.error.busy': 'settings.sync.error.busy',
+  'sync.error.localChanged': 'settings.sync.error.localChanged',
   'sync.error.conflictNotFound': 'settings.sync.error.conflictNotFound',
   'sync.error.deviceNotFound': 'settings.sync.error.deviceNotFound',
   'sync.error.deviceRevoked': 'settings.sync.error.deviceRevoked',
@@ -152,31 +154,6 @@ function formatTimestamp(value: string | null | undefined): string {
   }
 }
 
-function utf8ByteLength(value: string): number {
-  let bytes = 0
-  for (const char of value) {
-    const codePoint = char.codePointAt(0) ?? 0
-    bytes += codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4
-  }
-  return bytes
-}
-
-function hasControlChar(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
-  }
-  return false
-}
-
-function validateDeviceName(raw: string): string {
-  const name = raw.trim()
-  if (!name) return 'settings.sync.config.deviceNameRequired'
-  if (utf8ByteLength(name) > 64) return 'settings.sync.config.deviceNameTooLong'
-  if (hasControlChar(name)) return 'settings.sync.config.deviceNameInvalid'
-  return ''
-}
-
 const status = ref<Status | null>(null)
 const conflicts = ref<ConflictInfo[]>([])
 
@@ -213,7 +190,6 @@ const conflictError = ref('')
 
 const inviteDialogOpen = ref(false)
 const inviteBusy = ref(false)
-const inviteName = ref('')
 const inviteError = ref('')
 const inviteCode = ref('')
 const inviteExpiresAt = ref('')
@@ -931,10 +907,11 @@ function scheduleInviteExpiry(expiresAt: string): void {
 
 function openInviteDialog(): void {
   if (!canInvite.value || busy.value) return
-  inviteName.value = ''
   inviteError.value = ''
   clearInviteCode()
   inviteDialogOpen.value = true
+
+  void generateInvite()
 }
 
 function closeInviteDialog(): void {
@@ -944,12 +921,6 @@ function closeInviteDialog(): void {
 
 async function generateInvite(): Promise<void> {
   if (inviteBusy.value) return
-  const nameErrorKey = validateDeviceName(inviteName.value)
-  if (nameErrorKey) {
-    inviteError.value = t(nameErrorKey)
-    return
-  }
-  const name = inviteName.value.trim()
 
   clearInviteCode()
   inviteBusy.value = true
@@ -957,7 +928,7 @@ async function generateInvite(): Promise<void> {
   inviteCopyError.value = ''
   inviteCopied.value = false
   try {
-    const invite = await CreateSyncInvite(name)
+    const invite = await CreateSyncInvite('')
     if (!alive) return
     inviteCode.value = invite.code
     inviteExpiresAt.value = invite.expiresAt
@@ -1079,20 +1050,17 @@ async function resolveConflict(conflict: ConflictInfo, keep: boolean): Promise<v
       await refreshAfterAction()
       return
     }
-    if (keep) {
-      try {
-        await SyncNow()
-        if (alive) toast.success(t('settings.sync.conflicts.kept'))
-      } catch (cause) {
-        if (alive) {
-          const fallback = t('settings.sync.conflicts.keepSyncFailed')
-          const reason = syncErrorText(cause, 'settings.sync.conflicts.keepSyncFailed')
-          conflictError.value = reason === fallback ? fallback : `${fallback} ${reason}`
-          toast.error(syncErrorSummary(cause, 'settings.sync.conflicts.keepSyncFailed'))
-        }
+    try {
+      await SyncNow()
+      if (alive) toast.success(t(keep ? 'settings.sync.conflicts.kept' : 'settings.sync.conflicts.discarded'))
+    } catch (cause) {
+      if (alive) {
+        const failureKey = keep ? 'settings.sync.conflicts.keepSyncFailed' : 'settings.sync.conflicts.discardSyncFailed'
+        const fallback = t(failureKey)
+        const reason = syncErrorText(cause, failureKey)
+        conflictError.value = reason === fallback ? fallback : `${fallback} ${reason}`
+        toast.error(syncErrorSummary(cause, failureKey))
       }
-    } else if (alive) {
-      toast.success(t('settings.sync.conflicts.discarded'))
     }
     await refreshAfterAction()
   } finally {
@@ -1101,6 +1069,26 @@ async function resolveConflict(conflict: ConflictInfo, keep: boolean): Promise<v
 }
 
 let alive = true
+let disposeSyncResult: (() => void) | undefined
+let refreshingInBackground = false
+
+async function refreshBackgroundResult(): Promise<void> {
+  if (!alive || loading.value || busy.value || refreshingInBackground) return
+  refreshingInBackground = true
+  try {
+    const next = await GetSyncStatus()
+    if (!alive || busy.value) return
+    applyStatus(next, false)
+    const list = await ListSyncConflicts()
+    if (!alive || busy.value) return
+    const ids = (list ?? []).map((conflict) => conflict.id).join(',')
+    if (ids !== conflicts.value.map((conflict) => conflict.id).join(',')) clearConflictDiffState()
+    conflicts.value = list ?? []
+  } catch {
+  } finally {
+    refreshingInBackground = false
+  }
+}
 
 watch([() => props.storageRevision, busy, loading], async ([revision, acting, loadingStatus]) => {
   if (acting || loadingStatus || revision === checkedStorageRevision) return
@@ -1130,7 +1118,6 @@ watch(effectiveIncludeCredentials, () => {
 
 watch(inviteDialogOpen, (open) => {
   if (open) return
-  inviteName.value = ''
   inviteError.value = ''
   clearInviteCode()
 })
@@ -1149,10 +1136,12 @@ watch(resetDialogOpen, (open) => {
 onMounted(() => {
   alive = true
   void initialLoad()
+  disposeSyncResult = connectSyncResult(() => void refreshBackgroundResult())
 })
 
 onBeforeUnmount(() => {
   alive = false
+  disposeSyncResult?.()
   joinQrEpoch++
   joinQrBusy.value = false
 
@@ -1166,7 +1155,6 @@ onBeforeUnmount(() => {
   pendingSave.value = null
   inviteCode.value = ''
   inviteExpiresAt.value = ''
-  inviteName.value = ''
   inviteError.value = ''
   inviteCopyError.value = ''
   inviteCopied.value = false
@@ -2117,26 +2105,6 @@ onBeforeUnmount(() => {
         />
 
         <form id="sync-invite-form" class="dialog-body" novalidate @submit.prevent="generateInvite">
-          <div class="form-field min-w-0 grid gap-[6px] text-qt-muted">
-            <Label for="sync-invite-name">{{ t('settings.sync.invite.nameLabel') }}</Label>
-            <QtermInput
-              id="sync-invite-name"
-              v-model="inviteName"
-              :disabled="inviteBusy || Boolean(inviteCode)"
-              :placeholder="t('settings.sync.invite.namePlaceholder')"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :aria-invalid="Boolean(inviteError)"
-              :class="inviteError ? 'border-qt-danger' : undefined"
-              data-sync-invite-name
-            />
-            <p class="m-0 text-xs leading-5 text-qt-muted">
-              {{ t('settings.sync.invite.nameHint') }}
-            </p>
-          </div>
-
           <QtermFormMessage v-if="inviteError" variant="error" role="alert" data-sync-invite-error>
             {{ inviteError }}
           </QtermFormMessage>

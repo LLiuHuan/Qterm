@@ -123,7 +123,7 @@ func (m *Manager) WithHistoryBridge(ctx context.Context, fn func(context.Context
 		Store:       store,
 		Target:      target,
 		DeviceID:    identity.DeviceID,
-		DeviceName:  selfRow.Name,
+		DeviceName:  selfRow.effectiveName(),
 		EpochID:     epochID,
 		EpochKey:    append([]byte(nil), epochKey...),
 		LocalKey:    append([]byte(nil), localKey...),
@@ -135,7 +135,7 @@ func (m *Manager) WithHistoryBridge(ctx context.Context, fn func(context.Context
 		bridge.Keyring[id] = append([]byte(nil), key...)
 	}
 	for id, row := range rows {
-		bridge.DeviceNames[id] = row.Name
+		bridge.DeviceNames[id] = row.effectiveName()
 	}
 	defer clear(bridge.EpochKey)
 	defer clear(bridge.LocalKey)

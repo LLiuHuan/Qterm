@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { FitAddon } from '@xterm/addon-fit'
+import type { LigaturesAddon as LigaturesAddonInstance } from '@xterm/addon-ligatures'
+import { ImageAddon } from '@xterm/addon-image'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import {
   Send,
   BookmarkPlus,
   Copy,
+  ExternalLink,
+  FileArchive,
   ClipboardCheck,
   ClipboardPaste,
   Network,
@@ -25,6 +29,7 @@ import {
   Play,
   FolderOpen,
   Globe,
+  Terminal as TerminalIcon,
   History as HistoryIcon,
   KeyRound,
   Loader2,
@@ -88,9 +93,16 @@ import {
 import { QtermInput } from '../../components/common/form-controls'
 import { readClipboardText, writeClipboardText } from '../../services/clipboard'
 import { localizeErrorDetail, localizedErrorKey } from '../../services/errors'
-import { toXtermActionLinksFromBuffer, type TerminalActionLink } from './terminalActionLinks'
+import {
+  resolveTerminalFileLinkTarget,
+  terminalFileLinkTarget,
+  toXtermActionLinksFromBuffer,
+  type TerminalActionLink,
+  type TerminalFileLinkTarget,
+} from './terminalActionLinks'
 import {
   activateTerminalActionLink,
+  copyTerminalFilePath,
   hasTerminalActionLinkMenu,
   runTerminalActionLinkAction,
   terminalActionLinkActions,
@@ -99,7 +111,7 @@ import {
 } from './terminalActionLinkActions'
 import TerminalActionLinkMenu from './TerminalActionLinkMenu.vue'
 import { registerOsc52Clipboard } from './terminalOsc52'
-import type { ILink } from '@xterm/xterm'
+import type { ILink, ILinkHandler } from '@xterm/xterm'
 import { openExternalUrl, webSearchUrl } from '../../services/externalLink'
 import { webSearchEngines, webSearchEngineLabel } from '../settings/webSearchSettings'
 import { webSearchEngineIcon } from '../settings/webSearchIcons'
@@ -143,6 +155,7 @@ import {
   openTerminalWithDomFontMetrics,
 } from './terminalDomFontMetrics'
 import { useTerminalKeywordHighlights } from './useTerminalKeywordHighlights'
+import { useTerminalOutputTriggers } from './useTerminalOutputTriggers'
 import { useTerminalPaneCommandBus, type TerminalPaneCommand } from './terminalPaneCommandBus'
 import TerminalGutter from './TerminalGutter.vue'
 import {
@@ -190,6 +203,7 @@ import { createTerminalCompletionInputTracker } from './terminalCompletionInput'
 import { isCommandCompletionCandidate } from './terminalCompletionPolicy'
 import type { CommandHistory } from '../../../bindings/changeme/internal/model/models'
 import type { KeywordHighlightRule, TerminalRenderEngine } from '../settings/settingsStore'
+import type { TerminalOutputTriggerRule } from '../settings/terminalOutputTriggers'
 import { useI18n } from '@/locales'
 import type { SyncGroupView } from '../terminal-control/types'
 import { subscribeTerminalInputSource } from './terminalInputSource'
@@ -271,6 +285,16 @@ const props = withDefaults(
     macOptionIsMeta?: boolean
     cursorBlink?: boolean
     cursorStyle?: 'block' | 'underline' | 'bar'
+
+    kittyKeyboard?: boolean
+
+    win32InputMode?: boolean
+
+    inlineImages?: boolean
+
+    detectFileLinks?: boolean
+
+    fontLigatures?: boolean
     rightClickBehavior?: 'none' | 'paste' | 'menu'
 
     modifierRightClickBehavior?: 'none' | 'paste' | 'menu'
@@ -296,6 +320,9 @@ const props = withDefaults(
     renderEngine?: TerminalRenderEngine
     keywordHighlightEnabled?: boolean
     keywordHighlightRules?: KeywordHighlightRule[]
+    terminalOutputTriggers?: TerminalOutputTriggerRule[]
+
+    hostGroupId?: string
 
     credentialPromptRules?: CredentialPromptRule[]
     credentials?: PromptCredential[]
@@ -331,6 +358,11 @@ const props = withDefaults(
     macOptionIsMeta: false,
     cursorBlink: false,
     cursorStyle: 'block',
+    kittyKeyboard: false,
+    win32InputMode: false,
+    inlineImages: false,
+    fontLigatures: false,
+    detectFileLinks: true,
     rightClickBehavior: 'menu',
     modifierRightClickBehavior: 'none',
     disconnectBehavior: 'close',
@@ -346,6 +378,8 @@ const props = withDefaults(
 
     keywordHighlightEnabled: true,
     keywordHighlightRules: () => [],
+    terminalOutputTriggers: () => [],
+    hostGroupId: '',
     credentialPromptRules: () => [],
     credentials: () => [],
     typeCredential: undefined,
@@ -369,6 +403,8 @@ const emit = defineEmits<{
   terminalSync: [action: 'create' | 'join' | 'manage' | 'pause' | 'resume' | 'leave' | 'stop', sessionId: string]
   openBatchSend: [sessionId: string]
   openSftp: []
+
+  revealFile: [target: TerminalFileLinkTarget]
   openSettings: []
 
   saveAsSnippet: [content: string]
@@ -433,9 +469,13 @@ const zmodemActive = ref(false)
 
 const trzszActive = ref(false)
 let terminal: Terminal | null = null
+let actionLinkProvider: { dispose(): void } | null = null
 
 let fitAddon: FitAddon | null = null
 let webglAddon: WebglAddon | null = null
+let imageAddon: ImageAddon | null = null
+let fontLigaturesAddon: LigaturesAddonInstance | null = null
+let fontLigaturesLoadId = 0
 const webglContextOwner = {}
 
 let webglAddonDpr = 0
@@ -1154,6 +1194,13 @@ const keywordHighlights = useTerminalKeywordHighlights({
   lowLatency: () => terminalLowLatencyEnabled.value,
 })
 
+const terminalOutputTriggers = useTerminalOutputTriggers({
+  terminal: () => terminal,
+  rules: () => props.terminalOutputTriggers,
+  hostId: () => props.hostId,
+  hostGroupId: () => props.hostGroupId,
+})
+
 const isVisible = computed(() => props.visible ?? props.active)
 
 let focusOnFirstOutputDone = false
@@ -1442,6 +1489,8 @@ function onMenuOpen(open: boolean): void {
   } else {
     selectedText.value = ''
     rightClickSelection.value = ''
+
+    contextMenuActionLink.value = null
   }
 }
 
@@ -2140,8 +2189,33 @@ const actionLinkMenu = ref<ActionLinkMenuState | null>(null)
 
 let hoveredActionLink: TerminalActionLink | null = null
 
+let hoveredOsc8Link: TerminalActionLink | null = null
+
+interface ContextMenuActionLinkState {
+  link: TerminalActionLink
+  actions: TerminalActionLinkAction[]
+}
+
+const contextMenuActionLink = ref<ContextMenuActionLinkState | null>(null)
+
+const actionLinkMenuIcons: Record<TerminalActionLinkActionId, Component> = {
+  openUrl: ExternalLink,
+  copyUrl: Copy,
+  copyHostPort: Copy,
+  copySshCommand: TerminalIcon,
+  openInBrowser: Globe,
+  copyIpv4: Copy,
+  copyArchive: FileArchive,
+  openFile: FolderOpen,
+  copyFilePath: Copy,
+}
+
+function actionLinkMenuIcon(actionId: TerminalActionLinkActionId): Component {
+  return actionLinkMenuIcons[actionId] ?? Copy
+}
+
 function openActionLinkMenu(link: TerminalActionLink, event: MouseEvent): void {
-  const actions = terminalActionLinkActions(link)
+  const actions = terminalActionLinkActions(link, { openFile: handleTerminalFileLink })
   if (actions.length <= 1) return
   actionLinkMenu.value = { link, x: event.clientX, y: event.clientY, actions }
 }
@@ -2155,10 +2229,60 @@ async function handleActionLinkMenuSelect(actionId: TerminalActionLinkActionId):
   actionLinkMenu.value = null
   if (!state) return
   try {
-    await runTerminalActionLinkAction(state.link, actionId)
+    await runTerminalActionLinkAction(state.link, actionId, { openFile: handleTerminalFileLink })
   } catch (cause) {
     console.warn('[qterm] 终端动作链接执行失败', cause)
   }
+}
+
+async function handleContextMenuActionLinkSelect(actionId: TerminalActionLinkActionId): Promise<void> {
+  const state = contextMenuActionLink.value
+  contextMenuActionLink.value = null
+  if (!state) return
+  try {
+    await runTerminalActionLinkAction(state.link, actionId, { openFile: handleTerminalFileLink })
+  } catch (cause) {
+    console.warn('[qterm] 终端动作链接执行失败', cause)
+  }
+}
+
+function handleTerminalFileLink(link: TerminalActionLink): Promise<void> | void {
+  if (props.detectFileLinks === false) return
+  const target = terminalFileLinkTarget(link.text)
+  if (!target) return
+  if (props.kind === 'ssh' && props.sessionId) {
+    const resolved = resolveTerminalFileLinkTarget(target, currentDirectory.value)
+    if (resolved) {
+      emit('revealFile', resolved)
+      return
+    }
+  }
+  return copyTerminalFilePath(link.text)
+}
+
+function actionLinkFromOsc8(text: string): TerminalActionLink | null {
+  if (/^https?:\/\//i.test(text)) {
+    return { kind: 'url', text, start: 0, end: text.length }
+  }
+  if (props.detectFileLinks !== false && terminalFileLinkTarget(text)) {
+    return { kind: 'file', text, start: 0, end: text.length }
+  }
+  return null
+}
+
+const osc8LinkHandler: ILinkHandler = {
+  allowNonHttpProtocols: true,
+  activate(event, text) {
+    const link = actionLinkFromOsc8(text)
+    if (!link) return
+    handleActionLinkActivate(link, event)
+  },
+  hover(_event, text) {
+    hoveredOsc8Link = actionLinkFromOsc8(text)
+  },
+  leave() {
+    hoveredOsc8Link = null
+  },
 }
 
 function handleActionLinkActivate(link: TerminalActionLink, event?: MouseEvent): void {
@@ -2168,23 +2292,20 @@ function handleActionLinkActivate(link: TerminalActionLink, event?: MouseEvent):
     openActionLinkMenu(link, event)
     return
   }
-  void activateTerminalActionLink(link).catch((cause) => {
+  void activateTerminalActionLink(link, { openFile: handleTerminalFileLink }).catch((cause) => {
     console.warn('[qterm] 终端动作链接执行失败', cause)
   })
 }
 
 function handleContextMenu(event: MouseEvent): void {
   const behavior = menuBehaviorFor(event)
-
-  const hoveredLink = hoveredActionLink
+  const hoveredLink = hoveredOsc8Link ?? hoveredActionLink
   if (behavior === 'menu') {
-    if (hoveredLink && hasTerminalActionLinkMenu(hoveredLink)) {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      openActionLinkMenu(hoveredLink, event)
-    }
+    const actions = hoveredLink ? terminalActionLinkActions(hoveredLink, { openFile: handleTerminalFileLink }) : []
+    contextMenuActionLink.value = hoveredLink && actions.length > 0 ? { link: hoveredLink, actions } : null
     return
   }
+  contextMenuActionLink.value = null
   event.preventDefault()
   event.stopImmediatePropagation()
   if (behavior === 'paste') void pasteClipboard()
@@ -2923,6 +3044,83 @@ function disposeWebglAddon(addon: WebglAddon | null = webglAddon): void {
   } catch {}
 }
 
+function disposeInlineImagesAddon(): void {
+  if (!imageAddon) return
+  const addon = imageAddon
+  imageAddon = null
+  try {
+    addon.dispose()
+  } catch {}
+}
+
+function syncInlineImagesAddon(): void {
+  if (!terminal) return
+  if (props.inlineImages === true) {
+    if (imageAddon) return
+    try {
+      const addon = new ImageAddon()
+      terminal.loadAddon(addon)
+      imageAddon = addon
+    } catch (cause) {
+      console.warn('[qterm] 终端内联图片附件初始化失败，已跳过', cause)
+      return
+    }
+    repaintTerminal()
+    return
+  }
+  if (imageAddon) {
+    disposeInlineImagesAddon()
+    repaintTerminal()
+  }
+}
+
+function disposeFontLigaturesAddon(): void {
+  fontLigaturesLoadId += 1
+  if (!fontLigaturesAddon) return
+  const addon = fontLigaturesAddon
+  fontLigaturesAddon = null
+  try {
+    addon.dispose()
+  } catch {}
+}
+
+const FONT_LIGATURES_DISABLED_STYLE = '"calt" 0, "liga" 0, "clig" 0, "dlig" 0'
+
+function applyFontLigaturesDisabledStyle(): void {
+  const element = terminal?.element
+  if (!element) return
+  element.style.fontFeatureSettings = FONT_LIGATURES_DISABLED_STYLE
+}
+
+async function syncFontLigaturesAddon(): Promise<void> {
+  const request = ++fontLigaturesLoadId
+  if (!terminal) return
+  if (props.fontLigatures !== true) {
+    if (fontLigaturesAddon) disposeFontLigaturesAddon()
+
+    applyFontLigaturesDisabledStyle()
+    refreshTerminalAfterFontLigaturesChange()
+    return
+  }
+  if (fontLigaturesAddon) return
+  try {
+    const { LigaturesAddon: Addon } = await import('@xterm/addon-ligatures')
+    if (request !== fontLigaturesLoadId || !terminal || props.fontLigatures !== true) return
+    const addon = new Addon()
+    terminal.loadAddon(addon)
+    fontLigaturesAddon = addon
+    refreshTerminalAfterFontLigaturesChange()
+  } catch (cause) {
+    console.warn('[qterm] 终端字体连字附件初始化失败，已跳过', cause)
+  }
+}
+
+function refreshTerminalAfterFontLigaturesChange(): void {
+  if (!terminal) return
+  if (webglAddon) applyRenderEngine()
+  repaintTerminal()
+}
+
 function ensureWebglBackingFresh(): void {
   if (!webglAddon) return
   if (window.devicePixelRatio === webglAddonDpr) return
@@ -3625,6 +3823,23 @@ function webglCanvasBackingIsInvalid(): boolean {
   })
 }
 
+function isInlineImageLayer(canvas: HTMLCanvasElement): boolean {
+  return canvas.classList.contains('xterm-image-layer-top') || canvas.classList.contains('xterm-image-layer-bottom')
+}
+
+function clearInlineImageLayers(): void {
+  const host = terminalElement.value
+  if (!host) return
+  const layers = host.querySelectorAll<HTMLCanvasElement>(
+    '.xterm-screen > canvas.xterm-image-layer-top, .xterm-screen > canvas.xterm-image-layer-bottom',
+  )
+  for (const layer of Array.from(layers)) {
+    try {
+      layer.getContext('2d')?.clearRect(0, 0, layer.width, layer.height)
+    } catch {}
+  }
+}
+
 function captureTerminalFrameSnapshot(): boolean {
   const host = terminalElement.value
   const screen = host?.querySelector<HTMLElement>('.xterm-screen')
@@ -3633,8 +3848,9 @@ function captureTerminalFrameSnapshot(): boolean {
     frameSnapshotDiagnostics = terminalFrameSnapshot ? 'frame=reused' : 'frame=missing-screen'
     return terminalFrameSnapshot !== null
   }
+
   const layers = Array.from(screen.querySelectorAll<HTMLCanvasElement>(':scope > canvas')).filter(
-    (canvas) => canvas.width > 0 && canvas.height > 0,
+    (canvas) => canvas.width > 0 && canvas.height > 0 && !isInlineImageLayer(canvas),
   )
   if (layers.length === 0) {
     frameSnapshotDiagnostics = 'frame=missing-layers'
@@ -3876,6 +4092,45 @@ function handleVisibilityResume(): void {
   refreshAfterWindowResume()
 }
 
+function registerActionLinkProvider(): void {
+  actionLinkProvider?.dispose()
+  actionLinkProvider = null
+  if (!terminal) return
+
+  try {
+    actionLinkProvider = terminal.registerLinkProvider({
+      provideLinks(bufferLineNumber, callback) {
+        try {
+          const activeBuffer = terminal?.buffer.active
+          const links: ILink[] = activeBuffer
+            ? toXtermActionLinksFromBuffer(
+                activeBuffer,
+                bufferLineNumber,
+                terminal?.cols ?? 0,
+                (actionLink, event) => {
+                  handleActionLinkActivate(actionLink, event)
+                },
+                (actionLink) => {
+                  hoveredActionLink = actionLink
+                },
+                () => {
+                  hoveredActionLink = null
+                },
+              )
+            : []
+          const visibleLinks =
+            props.detectFileLinks === false ? links.filter((link) => terminalFileLinkTarget(link.text) === null) : links
+          callback(visibleLinks.length ? visibleLinks : undefined)
+        } catch {
+          callback(undefined)
+        }
+      },
+    })
+  } catch (cause) {
+    console.warn('[qterm] 终端链接注册失败，已跳过', cause)
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('qterm:recordings-changed', recordingChangedHandler)
 
@@ -3910,38 +4165,16 @@ onMounted(async () => {
     macOptionClickForcesSelection: true,
     scrollback: props.scrollback,
     theme: terminalTheme(props.dark),
+
+    linkHandler: osc8LinkHandler,
+
+    vtExtensions: {
+      kittyKeyboard: props.kittyKeyboard === true,
+      win32InputMode: props.win32InputMode === true,
+    },
   })
 
-  try {
-    terminal.registerLinkProvider({
-      provideLinks(bufferLineNumber, callback) {
-        try {
-          const activeBuffer = terminal?.buffer.active
-          const links: ILink[] = activeBuffer
-            ? toXtermActionLinksFromBuffer(
-                activeBuffer,
-                bufferLineNumber,
-                terminal?.cols ?? 0,
-                (actionLink, event) => {
-                  handleActionLinkActivate(actionLink, event)
-                },
-                (actionLink) => {
-                  hoveredActionLink = actionLink
-                },
-                () => {
-                  hoveredActionLink = null
-                },
-              )
-            : []
-          callback(links.length ? links : undefined)
-        } catch {
-          callback(undefined)
-        }
-      },
-    })
-  } catch (cause) {
-    console.warn('[qterm] 终端链接注册失败，已跳过', cause)
-  }
+  registerActionLinkProvider()
   fitAddon = new FitAddon()
 
   bindTerminalOutputCapture(props.sessionId)
@@ -3962,12 +4195,16 @@ onMounted(async () => {
     fontFamily: buildTerminalFontFamily(props.fontFamily),
     fontSize: props.fontSize,
   })
+
+  syncInlineImagesAddon()
+  void syncFontLigaturesAddon()
   exposeFontDiagnostics(terminal, 'open', {
     fontLoadDiagnostics,
     fontCanvasDiagnostics,
     frameSnapshotDiagnostics,
   })
   keywordHighlights.subscribe(terminal)
+  terminalOutputTriggers.subscribe(terminal)
   gutter.attach(terminal)
   commandGutter.attach(terminal)
   lineTimestamps.attach(terminal)
@@ -4118,6 +4355,7 @@ watch(
       visibleLayoutRecoveryPending = true
 
       const rendererNeedsRestore = holdsWebglLease.value && !webglAddon
+      clearInlineImageLayers()
       preserveVisibleFrameDuringRecovery = rendererNeedsRestore && showTerminalFrameSnapshot()
       layoutPresentationReady.value = true
       presentationPending.value = rendererNeedsRestore
@@ -4128,6 +4366,7 @@ watch(
 
       captureTerminalFrameSnapshot()
       unmountTerminalFrameSnapshot()
+      clearInlineImageLayers()
       updateWebglContext(webglContextOwner, webglContextState())
     }
     void nextTick(() => {
@@ -4294,6 +4533,36 @@ watch(
 )
 
 watch(
+  () => [props.kittyKeyboard, props.win32InputMode] as const,
+  ([kittyKeyboard, win32InputMode]) => {
+    if (!terminal) return
+    terminal.options.vtExtensions = {
+      ...(terminal.options.vtExtensions ?? {}),
+      kittyKeyboard: kittyKeyboard === true,
+      win32InputMode: win32InputMode === true,
+    }
+  },
+)
+
+watch(
+  () => props.inlineImages,
+  () => syncInlineImagesAddon(),
+)
+
+watch(
+  () => props.fontLigatures,
+  () => void syncFontLigaturesAddon(),
+)
+
+watch(
+  () => props.detectFileLinks,
+  () => {
+    registerActionLinkProvider()
+    if (terminal) terminal.refresh(0, terminal.rows - 1)
+  },
+)
+
+watch(
   () => props.wordSeparators,
   (value) => {
     if (terminal && typeof value === 'string') terminal.options.wordSeparator = value
@@ -4396,6 +4665,7 @@ watch(
 
     if (previousSessionId) forgetTerminalBridge(previousSessionId)
     bindTerminalOutputCapture(sessionId)
+    terminalOutputTriggers.reset()
     if (sessionId) registerTerminalBridge(sessionId)
   },
   { flush: 'sync' },
@@ -4467,6 +4737,7 @@ onBeforeUnmount(() => {
   osc52Subscription?.dispose()
   selectionSubscription?.dispose()
   keywordHighlights.dispose()
+  terminalOutputTriggers.dispose()
   gutter.detach()
   commandGutter.detach()
   lineTimestamps.detach()
@@ -4481,11 +4752,16 @@ onBeforeUnmount(() => {
   searchResultSubscription = null
   searchAddon = null
   searchOpen.value = false
+  disposeInlineImagesAddon()
+  disposeFontLigaturesAddon()
   fitAddon?.dispose()
+  actionLinkProvider?.dispose()
+  actionLinkProvider = null
   terminal?.dispose()
   resizeObserver = null
   webglAddon = null
   fitAddon = null
+  imageAddon = null
   terminal = null
   channel = null
   dataSubscription = null
@@ -4865,6 +5141,18 @@ onBeforeUnmount(() => {
       @close-auto-focus.prevent="focusAfterMenu"
       @interact-outside="preserveOutsideFocus"
     >
+      <template v-if="contextMenuActionLink">
+        <ContextMenuItem
+          v-for="action in contextMenuActionLink.actions"
+          :key="action.id"
+          :data-action-link-menu-item="action.id"
+          @select="handleContextMenuActionLinkSelect(action.id)"
+        >
+          <component :is="actionLinkMenuIcon(action.id)" :size="14" aria-hidden="true" />
+          {{ t(action.labelKey) }}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+      </template>
       <ContextMenuItem :disabled="!selectedText || clipboardBusy" @select="copySelection"
         ><Copy :size="14" />{{ t('shell.terminal.copy') }}
 

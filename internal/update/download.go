@@ -21,8 +21,9 @@ const (
 )
 
 func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, string, error) {
-	dir := filepath.Join(s.tempRoot, "qterm-update", sanitizeSegment(release.Tag))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+
+	dir, err := os.MkdirTemp(s.tempRoot, "qterm-update-"+sanitizeSegment(release.Tag)+"-")
+	if err != nil {
 		slog.Warn("update staging directory create failed",
 			"event", "update.download.mkdir_failed",
 			"dir", dir,
@@ -30,10 +31,14 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 		)
 		return "", "", downloadFailed("mkdir")
 	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(dir)
+		}
+	}()
 	target := filepath.Join(dir, release.Asset.Name)
 	partial := target + ".part"
-
-	_ = os.Remove(partial)
 
 	sums, err := s.fetchChecksums(ctx)
 	if err != nil {
@@ -78,7 +83,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 	body := newStallGuard(response.Body, downloadStallTimeout)
 	defer func() { _ = body.Close() }()
 
-	file, err := os.OpenFile(partial, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	file, err := os.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", "", downloadFailed("open")
 	}
@@ -156,6 +161,7 @@ func (s *Service) downloadAsset(ctx context.Context, release *Release) (string, 
 		)
 		return "", "", downloadFailed("rename")
 	}
+	keep = true
 	return target, expected, nil
 }
 

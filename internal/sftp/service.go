@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -41,6 +42,8 @@ type Service struct {
 	hasConnectionReport bool
 
 	commandRunner CommandRunner
+
+	resumeStorePath string
 }
 
 func NewService() *Service {
@@ -67,7 +70,17 @@ func (s *Service) StartWithConcurrency(manager *sessionapp.SessionManager, concu
 	executor := NewSessionSFTPTransferExecutor(manager)
 
 	executor.SetConnectionReporter(s)
-	s.transfers = NewSFTPTransferManager(executor, concurrency)
+	directory := sessionManagerTransferDirectory{manager: manager}
+	executor.sessionDirectory = directory
+	transfers := NewSFTPTransferManager(executor, concurrency)
+	transfers.SetSessionDirectory(directory)
+	if storePath := strings.TrimSpace(s.resumeStorePath); storePath != "" {
+		transfers.SetResumeStore(newSFTPTransferResumeStore(storePath))
+		if err := transfers.LoadPersistedDownloads(); err != nil {
+			slog.Warn("load persisted sftp downloads failed", "err", err)
+		}
+	}
+	s.transfers = transfers
 	settings := DefaultSettings()
 	settings.MaxTransfers = concurrency
 	s.settings = settings
@@ -115,6 +128,15 @@ func (s *Service) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return transfers.Shutdown(ctx)
+}
+
+func (s *Service) SetResumeStorePath(path string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.resumeStorePath = strings.TrimSpace(path)
+	s.mu.Unlock()
 }
 
 func (s *Service) SetDialogs(dialogs FileDialogs) {
@@ -579,4 +601,43 @@ func RemotePathError(err error, fallbackKey string) error {
 	default:
 		return errno.New(errno.CodeConnFailed, fallbackKey, "")
 	}
+}
+
+type sessionManagerTransferDirectory struct {
+	manager *sessionapp.SessionManager
+}
+
+func (d sessionManagerTransferDirectory) HostIDForSession(ctx context.Context, sessionID string) string {
+	if d.manager == nil || sessionID == "" {
+		return ""
+	}
+	snapshot, err := d.manager.Get(ctx, sessionID)
+	if err != nil {
+		return ""
+	}
+	return snapshot.HostID
+}
+
+func (d sessionManagerTransferDirectory) SessionIDForHost(ctx context.Context, hostID string) string {
+	if d.manager == nil || hostID == "" {
+		return ""
+	}
+	sessions, err := d.manager.List(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, snapshot := range sessions {
+		if snapshot.HostID == hostID && snapshot.State == model.SessionStateConnected {
+			return snapshot.ID
+		}
+	}
+	return ""
+}
+
+func (d sessionManagerTransferDirectory) SessionConnected(ctx context.Context, sessionID string) bool {
+	if d.manager == nil || sessionID == "" {
+		return false
+	}
+	snapshot, err := d.manager.Get(ctx, sessionID)
+	return err == nil && snapshot.State == model.SessionStateConnected
 }

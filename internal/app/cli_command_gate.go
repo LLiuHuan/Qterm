@@ -4,6 +4,7 @@ import (
 	"changeme/internal/ai"
 	"changeme/internal/clitool"
 	"changeme/internal/errno"
+	"changeme/internal/mcpserver"
 )
 
 func (s *Service) cliCommandGate(command string) error {
@@ -21,17 +22,26 @@ func (s *Service) cliCommandGate(command string) error {
 	s.commandRules.mu.RLock()
 	compiled := s.commandRules.compiled
 	s.commandRules.mu.RUnlock()
-	if match := ai.MatchCommandRules(command, compiled); match.Matched {
 
-		return errno.New(errno.CodePermissionDenied, "settings.cli.execDenied", ai.DescribeCommandRuleDenial(match))
+	checks := []string{command}
+	if inner, ok := mcpserver.UnwrapMCPSudoCommand(command); ok {
+		checks = append(checks, inner)
+	}
+	for _, candidate := range checks {
+		if match := ai.MatchCommandRules(candidate, compiled); match.Matched {
+
+			return errno.New(errno.CodePermissionDenied, "settings.cli.execDenied", ai.DescribeCommandRuleDenial(match))
+		}
 	}
 	if settings.ExecGuard != clitool.ExecGuardStrict {
 		return nil
 	}
 
-	risk, reason := ai.AssessCommandRisk(command)
-	if risk != ai.RiskReadOnly {
-		return errno.New(errno.CodePermissionDenied, "settings.cli.execNeedsApproval", reason)
+	for _, candidate := range checks {
+		risk, reason := ai.AssessCommandRisk(candidate)
+		if risk != ai.RiskReadOnly {
+			return errno.New(errno.CodePermissionDenied, "settings.cli.execNeedsApproval", reason)
+		}
 	}
 	return nil
 }

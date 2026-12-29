@@ -1063,6 +1063,21 @@ export const settingsCoreFr: Record<string, string> = {
     'Privilégie WebGL et revient automatiquement au DOM lorsque l’environnement actuel ne le permet pas.',
   'terminal.core.renderEngineWebGL': 'WebGL',
   'terminal.core.renderEngineDom': 'DOM',
+  'terminal.core.kittyKeyboard': 'Protocole clavier Kitty',
+  'terminal.core.kittyKeyboardHelp':
+    'Annoncer aux programmes du terminal que le protocole clavier étendu Kitty est disponible, pour que les TUI comme Neovim reçoivent des événements clavier plus complets. Certains programmes peuvent modifier leur gestion des touches.',
+  'terminal.core.win32InputMode': 'Mode de saisie Windows',
+  'terminal.core.win32InputModeHelp':
+    'Activer le mode win32-input-mode de xterm pour transmettre aux shells locaux Windows les événements clavier complets avec l’état des touches de modification. N’affecte que les shells locaux sous Windows.',
+  'terminal.core.inlineImages': 'Images intégrées au terminal',
+  'terminal.core.inlineImagesHelp':
+    'Permettre aux programmes d’afficher des images directement dans le terminal (Sixel, iTerm2 et une partie du protocole d’images Kitty). Utilise un peu plus de mémoire.',
+  'terminal.core.detectFileLinks': 'Détecter les chemins de fichiers',
+  'terminal.core.detectFileLinksHelp':
+    'Transforme les chemins absolus, file:// et vscode://file/ de la sortie du terminal en liens cliquables. Dans les sessions SSH, un clic ouvre et sélectionne le fichier dans le panneau SFTP de droite.',
+  'terminal.core.fontLigatures': 'Ligatures de police',
+  'terminal.core.fontLigaturesHelp':
+    'Dessine les séquences courantes comme -> et => sous forme de ligatures avec la police choisie. Affichage uniquement ; la saisie n’est pas modifiée.',
   'terminal.core.font': 'Police',
   'terminal.core.fontSelectAria': 'Police du terminal',
   'terminal.core.fontSearchPlaceholder': 'Rechercher une police',
@@ -1940,10 +1955,7 @@ export const settingsBaseFr: Record<string, string> = {
     'Un autre appareil se synchronise déjà ? Saisissez le code d’appairage à usage unique qu’il a généré pour que cet appareil rejoigne le même groupe.',
   'settings.sync.invite.title': 'Inviter un nouvel appareil',
   'settings.sync.invite.description':
-    'Saisissez le nom du nouvel appareil pour générer un code d’appairage affiché ici une seule fois.',
-  'settings.sync.invite.nameLabel': 'Nom du nouvel appareil',
-  'settings.sync.invite.namePlaceholder': 'Par ex. iPhone ou ordinateur du bureau',
-  'settings.sync.invite.nameHint': 'Jusqu’à 64 octets ; les caractères de contrôle ne sont pas autorisés.',
+    'Le code d’appairage est affiché une seule fois. Le nouvel appareil utilise son propre nom enregistré à la connexion.',
   'settings.sync.invite.generate': 'Générer le code d’appairage',
   'settings.sync.invite.generating': 'Génération…',
   'settings.sync.invite.codeLabel': 'Code d’appairage à usage unique',
@@ -1992,7 +2004,7 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.sync.revoke.success': 'Appareil révoqué et clé de synchronisation renouvelée.',
   'settings.sync.conflicts.title': 'Conflits de synchronisation en attente',
   'settings.sync.conflicts.description':
-    'Lorsque plusieurs appareils modifient le même enregistrement, Qterm conserve une copie en conflit en attendant votre choix ; l’enregistrement actuel n’est ni écrasé ni fusionné automatiquement avant votre décision.',
+    'Lorsque plusieurs appareils modifient simultanément le même enregistrement, Qterm conserve une copie en conflit. Comparez les différences et choisissez la version actuelle ou la copie ; la résolution est synchronisée sur vos autres appareils.',
   'settings.sync.conflicts.empty':
     'Aucune copie de conflit à traiter ; elles ont peut-être été résolues ou fusionnées par un autre appareil.',
   'settings.sync.conflicts.untitled': 'Enregistrement sans titre',
@@ -2002,7 +2014,9 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.sync.conflicts.keepAria': 'Conserver la copie de conflit de {label}',
   'settings.sync.conflicts.discardAria': 'Ignorer la copie de conflit de {label}',
   'settings.sync.conflicts.kept': 'Copie conservée et envoyée.',
-  'settings.sync.conflicts.discarded': 'Copie ignorée.',
+  'settings.sync.conflicts.discarded': 'Version actuelle conservée et résolution synchronisée.',
+  'settings.sync.conflicts.discardSyncFailed':
+    'Version actuelle conservée, mais la synchronisation de la résolution a échoué. Réessayez plus tard.',
   'settings.sync.conflicts.failed': 'Impossible de traiter ce conflit. Actualisez et réessayez.',
   'settings.sync.conflicts.keepSyncFailed':
     'Copie conservée, mais l’envoi a échoué ; réessayez la synchronisation plus tard.',
@@ -2012,6 +2026,8 @@ export const settingsBaseFr: Record<string, string> = {
     'Certaines modifications synchronisées n’ont pas pu être appliquées aux données locales. Réessayez.',
   'settings.sync.error.busy':
     'Une autre opération de synchronisation est en cours ; attendez qu’elle se termine et réessayez.',
+  'settings.sync.error.localChanged':
+    'Les données locales ont changé pendant la synchronisation. Vos modifications sont conservées. Synchronisez à nouveau avant de résoudre le conflit.',
   'settings.sync.error.conflictNotFound': 'Cette copie de conflit n’existe plus ; actualisez la liste et réessayez.',
   'settings.sync.error.deviceNotFound':
     'Appareil introuvable ; il a peut-être été supprimé ou révoqué. Actualisez et réessayez.',
@@ -2786,4 +2802,51 @@ export const settingsBaseFr: Record<string, string> = {
   'settings.ai.automation.watchModeContinuous': 'Continu',
   'settings.ai.automation.cancelTimerAria': 'Annuler le rappel : {message}',
   'settings.ai.automation.cancelWatchAria': 'Annuler la surveillance de sortie du terminal : {label}',
+  'settings.category.triggers': 'Déclencheurs de sortie',
+  'settings.category.triggers.description':
+    'Faire correspondre la sortie du terminal à une expression régulière et alerter',
+  'settings.outputTriggers.title': 'Déclencheurs ({count})',
+  'settings.outputTriggers.description':
+    'Comparez la sortie du terminal à une expression régulière ; en cas de correspondance, envoyez une notification et surlignez le texte correspondant.',
+  'settings.outputTriggers.add': 'Ajouter un déclencheur',
+  'settings.outputTriggers.limitReached': 'Vous pouvez ajouter jusqu’à {count} déclencheurs',
+  'settings.outputTriggers.empty':
+    'Aucun déclencheur de sortie. Ajoutez un déclencheur pour être alerté lorsque la sortie du terminal correspond.',
+  'settings.outputTriggers.unnamed': 'Déclencheur sans nom',
+  'settings.outputTriggers.notificationTitle': 'Déclencheur de sortie : {name}',
+  'settings.outputTriggers.rule.namePlaceholder': 'Nom du déclencheur',
+  'settings.outputTriggers.rule.nameRequired': 'Saisissez un nom de déclencheur',
+  'settings.outputTriggers.rule.nameDuplicate': 'Ce nom de déclencheur est déjà utilisé',
+  'settings.outputTriggers.rule.nameAria': 'Nom du déclencheur : déclencheur {index}',
+  'settings.outputTriggers.rule.pattern': 'Expression régulière',
+  'settings.outputTriggers.rule.patternPlaceholder': 'ex. : échec de la compilation|BUILD FAILED',
+  'settings.outputTriggers.rule.patternInvalid': 'Expression régulière non valide',
+  'settings.outputTriggers.rule.patternAria': 'Motif : déclencheur {index}',
+  'settings.outputTriggers.rule.enabledAria': 'Activer le déclencheur : déclencheur {index}',
+  'settings.outputTriggers.rule.caseSensitive': 'Respecter la casse',
+  'settings.outputTriggers.rule.notify': 'Notification de bureau',
+  'settings.outputTriggers.rule.highlight': 'Surligner le texte correspondant',
+  'settings.outputTriggers.rule.actionsEmpty': 'Choisissez au moins une action',
+  'settings.outputTriggers.rule.scopeAria': 'Choisir la portée : déclencheur {index}',
+  'settings.outputTriggers.rule.delete': 'Supprimer le déclencheur : déclencheur {index}',
+  'settings.outputTriggers.rule.drag': 'Glisser pour réorganiser : déclencheur {index}',
+  'settings.outputTriggers.scope.all': 'Tous les hôtes',
+  'settings.outputTriggers.scope.selectAll': 'Tout sélectionner',
+  'settings.outputTriggers.scope.selectedCount': '{count} sélectionnés',
+  'settings.outputTriggers.scope.selected': '{hosts} hôtes et {groups} groupes sélectionnés',
+  'settings.outputTriggers.scope.dialogTitle': 'Choisir la portée',
+  'settings.outputTriggers.scope.dialogDescription':
+    'Si aucun hôte ni groupe n’est sélectionné, le déclencheur s’applique à tous les terminaux, y compris les terminaux locaux.',
+  'settings.outputTriggers.scope.hosts': 'Hôtes',
+  'settings.outputTriggers.scope.groups': 'Groupes',
+  'settings.outputTriggers.scope.emptyHosts': 'Aucun hôte',
+  'settings.outputTriggers.scope.emptyGroups': 'Aucun groupe',
+  'settings.outputTriggers.scope.loading': 'Chargement…',
+  'settings.outputTriggers.scope.clear': 'Effacer la sélection',
+  'settings.outputTriggers.scope.cancel': 'Annuler',
+  'settings.outputTriggers.scope.confirm': 'Valider',
+  'settings.outputTriggers.rule.actionsLabel': 'En cas de correspondance',
+  'settings.outputTriggers.rule.scopeLabel': 'Portée',
+  'settings.outputTriggers.rule.scopeButton': 'Choisir',
+  'settings.outputTriggers.scope.noMatch': 'Aucun hôte ni groupe correspondant',
 }

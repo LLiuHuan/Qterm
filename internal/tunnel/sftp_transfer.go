@@ -195,6 +195,51 @@ func (f *FileSystem) DownloadFileParallel(
 	return f.downloadFileParallelWithSeed(ctx, remotePath, localPath, expectedSize, overwrite, progress, nil, nil, f.parallelDesiredConnections())
 }
 
+func (f *FileSystem) DownloadFileParallelResumable(
+	ctx context.Context,
+	remotePath string,
+	localPath string,
+	expectedSize int64,
+	overwrite bool,
+	progress func(int64) error,
+	resumeKey string,
+) error {
+	return f.downloadFileParallelWithSeedResume(
+		ctx, remotePath, localPath, expectedSize, overwrite, progress,
+		nil, nil, f.parallelDesiredConnections(), resumeKey,
+	)
+}
+
+func (f *FileSystem) downloadFileParallelWithSeedResume(
+	ctx context.Context,
+	remotePath string,
+	localPath string,
+	expectedSize int64,
+	overwrite bool,
+	progress func(int64) error,
+	seed *subsystem,
+	releaseSeed func(bool),
+	desiredConnections int,
+	resumeKey string,
+) error {
+	plan, ok := planSFTPParallelTransfer(expectedSize)
+	if !ok {
+		return f.downloadFile(ctx, remotePath, localPath, expectedSize, overwrite, progress)
+	}
+	if !f.parallelReady() {
+		return errors.New("resume is only supported for parallel downloads")
+	}
+	manifest := ResumeDownloadManifestFor(resumeKey, localPath, expectedSize)
+	return f.downloadWith(
+		ctx, remotePath, localPath, expectedSize, overwrite, progress,
+		plan, seed, releaseSeed, desiredConnections, manifest,
+	)
+}
+
+func (f *FileSystem) DropDownloadResumeState(resumeKey string) string {
+	return DropResumeManifest(resumeKey)
+}
+
 func (f *FileSystem) downloadFileParallelWithSeed(
 	ctx context.Context,
 	remotePath string,
@@ -208,7 +253,7 @@ func (f *FileSystem) downloadFileParallelWithSeed(
 ) error {
 	if plan, ok := planSFTPParallelTransfer(expectedSize); ok && f.parallelReady() {
 
-		return f.downloadWith(ctx, remotePath, localPath, expectedSize, overwrite, progress, plan, seed, releaseSeed, desiredConnections)
+		return f.downloadWith(ctx, remotePath, localPath, expectedSize, overwrite, progress, plan, seed, releaseSeed, desiredConnections, nil)
 	}
 	return f.downloadFile(ctx, remotePath, localPath, expectedSize, overwrite, progress)
 }
@@ -262,7 +307,7 @@ func (f *FileSystem) downloadFile(
 	overwrite bool,
 	progress func(int64) error,
 ) error {
-	return f.downloadWith(ctx, remotePath, localPath, expectedSize, overwrite, progress, sftpParallelPlan{}, nil, nil, 1)
+	return f.downloadWith(ctx, remotePath, localPath, expectedSize, overwrite, progress, sftpParallelPlan{}, nil, nil, 1, nil)
 }
 
 func (f *FileSystem) downloadFileReplacingParallel(
@@ -273,7 +318,7 @@ func (f *FileSystem) downloadFileReplacingParallel(
 	plan sftpParallelPlan,
 	progress func(int64) error,
 ) error {
-	return f.downloadWith(ctx, remotePath, localPath, expectedSize, true, progress, plan, nil, nil, f.parallelDesiredConnections())
+	return f.downloadWith(ctx, remotePath, localPath, expectedSize, true, progress, plan, nil, nil, f.parallelDesiredConnections(), nil)
 }
 
 func (f *FileSystem) downloadWith(
@@ -287,6 +332,7 @@ func (f *FileSystem) downloadWith(
 	seed *subsystem,
 	releaseSeed func(bool),
 	desiredConnections int,
+	resume *SFTPResumeManifest,
 ) error {
 	if err := transferReady(ctx, f, expectedSize, progress); err != nil {
 		return err
@@ -311,15 +357,45 @@ func (f *FileSystem) downloadWith(
 		}
 	}
 
-	temporary, err := os.CreateTemp(filepath.Dir(localPath), ".qterm-download-*.part")
-	if err != nil {
-		return fmt.Errorf("create local download temporary file: %w", err)
+	var temporary *os.File
+	var temporaryPath string
+	if resume != nil {
+		if resume.Size != expectedSize || !resume.EnsurePlan(plan.chunkSize) {
+			resume.Reset(expectedSize, plan.chunkSize, "")
+		}
+		fingerprint, err := resumeReaderFingerprint(remote, expectedSize, info.ModTime())
+		if err != nil {
+			return fmt.Errorf("fingerprint remote download source: %w", err)
+		}
+		if resume.Fingerprint == "" {
+			resume.Fingerprint = fingerprint
+		} else if resume.Fingerprint != fingerprint {
+
+			resume.Reset(expectedSize, plan.chunkSize, fingerprint)
+		}
+
+		temporary, err = openResumeDownloadTemp(resume, localPath, expectedSize, plan.chunkSize, fingerprint)
+		if err != nil {
+			return fmt.Errorf("open local download temporary file: %w", err)
+		}
+	} else {
+		temporary, err = os.CreateTemp(filepath.Dir(localPath), ".qterm-download-*.part")
+		if err != nil {
+			return fmt.Errorf("create local download temporary file: %w", err)
+		}
 	}
-	temporaryPath := temporary.Name()
+	temporaryPath = temporary.Name()
+	if resume != nil {
+		if err := temporary.Truncate(resume.MaxWrittenOffset()); err != nil {
+			_ = temporary.Close()
+			return fmt.Errorf("prepare local download temporary file: %w", err)
+		}
+	}
 	committed := false
 	defer func() {
 		_ = temporary.Close()
-		if !committed {
+
+		if !committed && resume == nil {
 			_ = os.Remove(temporaryPath)
 		}
 	}()
@@ -332,7 +408,7 @@ func (f *FileSystem) downloadWith(
 	var copyErr error
 	if plan.width > 0 {
 
-		transferred, copyErr = expectedSize, f.parallelDownload(ctx, remotePath, expectedSize, plan, temporary, progress, seed, releaseSeed, desiredConnections)
+		transferred, copyErr = expectedSize, f.parallelDownload(ctx, remotePath, expectedSize, plan, temporary, progress, seed, releaseSeed, desiredConnections, resume)
 	} else {
 		transferred, copyErr = copyTransfer(ctx, temporary, remote, progress)
 	}
@@ -446,23 +522,37 @@ func (f *FileSystem) openUploadTemporary(
 	remotePath string,
 	resume *SFTPResumeManifest,
 ) (temporaryPath string, target io.WriteCloser, restarted bool, err error) {
-	if resume == nil || resume.TempPath == "" {
+	if resume == nil || resume.tempPath() == "" {
 		path, writer, createErr := f.createRemoteTemporary(remotePath)
 		return path, writer, false, createErr
 	}
-	if verifyErr := verifyResumeTempFile(f, resume.TempPath, resume.MaxWrittenOffset()); verifyErr == nil {
-		writer, openErr := f.client.OpenFile(resume.TempPath, os.O_WRONLY)
-		if openErr != nil {
-			return "", nil, false, fmt.Errorf("open resume remote upload temporary file: %w", openErr)
+	oldPath := resume.tempPath()
+	if verifyErr := verifyResumeTempFile(f, oldPath, resume.MaxWrittenOffset()); verifyErr == nil {
+		writer, openErr := f.client.OpenFile(oldPath, os.O_WRONLY)
+		if openErr == nil {
+			info, statErr := writer.Stat()
+			if statErr == nil && info.Mode().IsRegular() {
+				return oldPath, writer, false, nil
+			}
+			_ = writer.Close()
 		}
-		return resume.TempPath, writer, false, nil
 	}
 
-	writer, createErr := f.client.OpenFile(resume.TempPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
-	if createErr != nil {
-		return "", nil, false, fmt.Errorf("create resume remote upload temporary file: %w", createErr)
+	if info, statErr := f.client.Lstat(oldPath); statErr == nil && info.Mode().IsRegular() {
+		_ = f.client.Remove(oldPath)
 	}
-	return resume.TempPath, writer, true, nil
+	for attempt := 0; attempt < 4; attempt++ {
+		newPath := resumeTemporaryPath(remotePath, resumeRandomSuffix(""))
+		writer, createErr := f.client.OpenFile(newPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+		if createErr == nil {
+			resume.replaceTempPath(newPath)
+			return newPath, writer, true, nil
+		}
+		if !errors.Is(createErr, fs.ErrExist) {
+			return "", nil, false, fmt.Errorf("create resume remote upload temporary file: %w", createErr)
+		}
+	}
+	return "", nil, false, errors.New("create resume remote upload temporary file: name collision")
 }
 
 func (f *FileSystem) createRemoteTemporary(remotePath string) (string, io.WriteCloser, error) {

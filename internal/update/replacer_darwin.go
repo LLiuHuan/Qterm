@@ -21,16 +21,12 @@ func (s *Service) launchReplacer(_ context.Context, stagedPath, executable strin
 		)
 		return unsupportedPlatform("not-app-bundle")
 	}
-	script, err := writeHelperScript(s.helperScriptDir(), "qterm-update.sh", darwinReplacerScript())
+	expected, err := s.verifiedUnixUpdateHash(stagedPath)
 	if err != nil {
-		slog.Warn("update replacer script write failed",
-			"event", "update.replace.script_failed",
-			"target", bundle,
-			"error", err,
-		)
-		return installFailed("helper")
+		return err
 	}
-	command := exec.Command("/bin/sh", script, strconv.Itoa(os.Getpid()), bundle, stagedPath)
+
+	command := exec.Command("/bin/sh", "-c", darwinReplacerScript(), "qterm-update", strconv.Itoa(os.Getpid()), bundle, stagedPath, expected)
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	command.Stdin = nil
 	command.Stdout = nil

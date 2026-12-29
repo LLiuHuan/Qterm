@@ -314,6 +314,17 @@ func (m *SessionManager) TransferFileSystemForSize(
 	return worker.openTransferFileSystem(ctx, expectedSize)
 }
 
+func (m *SessionManager) OpenSCPTransfer(
+	ctx context.Context,
+	id string,
+) (SessionTransferFileSystem, error) {
+	worker, err := m.lookup(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return worker.openSCPTransfer(ctx)
+}
+
 func (m *SessionManager) Get(ctx context.Context, id string) (model.Session, error) {
 	worker, err := m.lookup(ctx, id)
 	if err != nil {

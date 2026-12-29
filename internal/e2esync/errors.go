@@ -45,6 +45,8 @@ var (
 
 	ErrBusy = errors.New("e2esync: sync busy")
 
+	ErrLocalChanged = errors.New("e2esync: local state changed during sync")
+
 	ErrResetFailed = errors.New("e2esync: reset local sync state failed")
 )
 
@@ -93,6 +95,8 @@ func ClassifyError(err error) error {
 		return errno.New(errno.CodeStoreFailed, "sync.error.integrity", "")
 	case errors.Is(err, ErrApplyFailed):
 		return errno.New(errno.CodeStoreFailed, "sync.error.applyFailed", "")
+	case errors.Is(err, ErrLocalChanged):
+		return errno.New(errno.CodeUnknown, "sync.error.localChanged", "")
 	case errors.Is(err, ErrBusy):
 		return errno.New(errno.CodeUnknown, "sync.error.busy", "")
 	case errors.Is(err, ErrResetFailed):

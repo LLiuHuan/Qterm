@@ -79,6 +79,20 @@ type ResumableUploadFileSystem interface {
 	DropResumeState(resumeKey string) string
 }
 
+type ResumableDownloadFileSystem interface {
+	DownloadFileParallelResumable(
+		ctx context.Context,
+		remotePath string,
+		localPath string,
+		expectedSize int64,
+		overwrite bool,
+		progress func(int64) error,
+		resumeKey string,
+	) error
+
+	DropDownloadResumeState(resumeKey string) string
+}
+
 type ParallelCapableFileSystem interface {
 	UploadFileParallel(
 		ctx context.Context,
@@ -121,6 +135,10 @@ type transferFileSystemOpener interface {
 
 type fileSystemCapableConnection interface {
 	OpenFileSystem(context.Context) (SessionFileSystem, error)
+}
+
+type scpTransferCapableConnection interface {
+	OpenSCPTransfer(context.Context) (SessionTransferFileSystem, error)
 }
 
 type DockerCommandRunner interface {

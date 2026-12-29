@@ -253,6 +253,7 @@ var (
 	_ latencyCapableConnection      = (*productionSessionConnection)(nil)
 	_ latencyEnabledConnection      = (*productionSessionConnection)(nil)
 	_ fileSystemCapableConnection   = (*productionSessionConnection)(nil)
+	_ scpTransferCapableConnection  = (*productionSessionConnection)(nil)
 
 	_ remoteDeviceProfileDetector = (*productionSessionConnection)(nil)
 	_ remoteOSDetector            = (*productionSessionConnection)(nil)
@@ -643,6 +644,13 @@ func (c *Connector) Connect(
 	}
 	routeStep.OK(routeTraceDetail(route))
 
+	routeAdopted := false
+	defer func() {
+		if !routeAdopted {
+			route.release()
+		}
+	}()
+
 	if detail := routeProxyDetail(route); detail != "" {
 		connecttrace.Mark(ctx, connecttrace.StageProxy, connecttrace.StatusOK, 0, "", detail)
 	}
@@ -690,13 +698,6 @@ func (c *Connector) Connect(
 			}
 		}
 	}
-
-	routeAdopted := false
-	defer func() {
-		if !routeAdopted {
-			route.release()
-		}
-	}()
 
 	var promptCredentialID string
 	promptPassword := false
@@ -1749,6 +1750,12 @@ func (c *productionSessionConnection) OpenFileSystemForConnections(
 		return nil, sftpElevationError(err)
 	}
 	return fileSystem, nil
+}
+
+func (c *productionSessionConnection) OpenSCPTransfer(
+	ctx context.Context,
+) (SessionTransferFileSystem, error) {
+	return c.connection.OpenSCPTransfer(ctx)
 }
 
 func (c *Connector) PendingHostKey(sessionID string) (model.HostKeyPending, bool) {

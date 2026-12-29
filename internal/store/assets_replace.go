@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"changeme/internal/assetdata"
+	"changeme/internal/model"
 )
 
 func (s *Store) ReplaceAssets(ctx context.Context, data assetdata.Snapshot) error {
@@ -208,20 +209,24 @@ func sealAssetHost(codec EncryptedPayloadCodec, host assetdata.Host) ([]byte, er
 		}
 	}
 
-	serialBaud, serialDataBits := host.SerialBaud, host.SerialDataBits
-	if serialBaud <= 0 {
-		serialBaud = 115200
-	}
-	if serialDataBits <= 0 {
-		serialDataBits = 8
-	}
-	serialParity := host.SerialParity
-	if serialParity == "" {
-		serialParity = "none"
-	}
-	serialStopBits := host.SerialStopBits
-	if serialStopBits == "" {
-		serialStopBits = "1"
+	serialBaud, serialDataBits := 0, 0
+	serialParity, serialStopBits := "", ""
+	if host.Protocol == model.ProtocolSerial {
+		serialBaud, serialDataBits = host.SerialBaud, host.SerialDataBits
+		if serialBaud <= 0 {
+			serialBaud = 115200
+		}
+		if serialDataBits <= 0 {
+			serialDataBits = 8
+		}
+		serialParity = host.SerialParity
+		if serialParity == "" {
+			serialParity = "none"
+		}
+		serialStopBits = host.SerialStopBits
+		if serialStopBits == "" {
+			serialStopBits = "1"
+		}
 	}
 	payload := encryptedHostPayload{
 		Icon: host.Icon, Name: host.Name, Protocol: host.Protocol, Address: host.Address,

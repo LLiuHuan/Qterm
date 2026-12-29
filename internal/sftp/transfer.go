@@ -17,6 +17,8 @@ import (
 	"changeme/internal/model"
 )
 
+const resumableTransferThreshold = 4 * 1024 * 1024
+
 var (
 	ErrSFTPTransferManagerClosed      = errors.New("SFTP transfer manager is closed")
 	ErrSFTPTransferNotFound           = errors.New("SFTP transfer not found")
@@ -50,6 +52,10 @@ type SFTPTransferRequest struct {
 	ReportStage func(stage string)
 
 	ReportTotal func(total int64)
+
+	ReportResumable func(resumable bool)
+
+	PauseIntent func() bool
 }
 
 type ArchiveDownloadSpec struct {
@@ -79,6 +85,12 @@ type SFTPTransferManager struct {
 	tasks          map[string]*managedSFTPTransfer
 	closed         bool
 	wg             sync.WaitGroup
+
+	sessionDirectory transferSessionDirectory
+
+	resumeStore *sftpTransferResumeStore
+
+	persistMu sync.Mutex
 }
 
 type transferLimiter struct {
@@ -96,7 +108,13 @@ type managedSFTPTransfer struct {
 	copyDestination bool
 	cancel          context.CancelFunc
 
+	runDone chan struct{}
+
+	cleanupOnce sync.Once
+
 	pauseRequested bool
+
+	hostID string
 }
 
 func NewSFTPTransferManager(executor SFTPTransferExecutor, concurrency int) *SFTPTransferManager {
@@ -166,7 +184,9 @@ func (m *SFTPTransferManager) Enqueue(
 		return model.SFTPTransfer{}, err
 	}
 
-	if request.Direction == model.SFTPTransferUpload && request.SourceSessionID == "" && request.Archive == nil {
+	request.ResumeKey = ""
+	if request.SourceSessionID == "" && request.Archive == nil && request.ArchiveDownload == nil &&
+		request.Total >= resumableTransferThreshold {
 		request.ResumeKey = id
 	}
 	snapshot, err := model.NewSFTPTransfer(
@@ -181,10 +201,18 @@ func (m *SFTPTransferManager) Enqueue(
 	if err != nil {
 		return model.SFTPTransfer{}, err
 	}
+	snapshot.Resumable = request.ResumeKey != ""
 	if request.BatchID == "" {
 		request.BatchID = id
 	}
-	task := &managedSFTPTransfer{snapshot: snapshot, request: request}
+	m.mu.RLock()
+	directory := m.sessionDirectory
+	m.mu.RUnlock()
+	hostID := ""
+	if directory != nil && request.SessionID != "" {
+		hostID = directory.HostIDForSession(ctx, request.SessionID)
+	}
+	task := &managedSFTPTransfer{snapshot: snapshot, request: request, hostID: hostID}
 
 	m.mu.Lock()
 	if m.closed {
@@ -242,25 +270,33 @@ func (m *SFTPTransferManager) Retry(ctx context.Context, id string) (model.SFTPT
 
 const pausedResumeTTL = 24 * time.Hour
 
+const pauseTransitionWait = 2 * time.Second
+
 type resumeCleaner interface {
 	CleanupResume(ctx context.Context, sessionID, resumeKey string) error
 }
 
 func (m *SFTPTransferManager) cleanupResume(task *managedSFTPTransfer) {
-	cleaner, ok := m.executor.(resumeCleaner)
-	if !ok || task == nil {
+	if task == nil {
 		return
 	}
-	task.mu.RLock()
-	resumeKey := task.request.ResumeKey
-	sessionID := task.request.SessionID
-	task.mu.RUnlock()
-	if resumeKey == "" || sessionID == "" {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	_ = cleaner.CleanupResume(ctx, sessionID, resumeKey)
+	task.cleanupOnce.Do(func() {
+		cleaner, ok := m.executor.(resumeCleaner)
+		if !ok {
+			return
+		}
+		task.mu.RLock()
+		resumeKey := task.request.ResumeKey
+		sessionID := task.request.SessionID
+		task.mu.RUnlock()
+		if resumeKey == "" {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_ = cleaner.CleanupResume(ctx, sessionID, resumeKey)
+	})
 }
 
 func (m *SFTPTransferManager) sweepPausedResumes() {
@@ -279,6 +315,7 @@ func (m *SFTPTransferManager) sweepPausedResumes() {
 			tasks = append(tasks, task)
 		}
 		m.mu.RUnlock()
+		changed := false
 		for _, task := range tasks {
 			task.mu.RLock()
 			expired := task.snapshot.State == model.SFTPTransferPaused &&
@@ -288,11 +325,31 @@ func (m *SFTPTransferManager) sweepPausedResumes() {
 				continue
 			}
 			task.mu.Lock()
-			if next, transitionErr := task.snapshot.Transition(model.SFTPTransferCanceled, now); transitionErr == nil {
-				task.snapshot = next
+
+			if task.snapshot.State != model.SFTPTransferPaused ||
+				now.Sub(task.snapshot.UpdatedAt) < pausedResumeTTL {
+				task.mu.Unlock()
+				continue
 			}
+			next, transitionErr := task.snapshot.Transition(model.SFTPTransferCanceled, now)
+			if transitionErr != nil {
+				task.mu.Unlock()
+				continue
+			}
+			task.snapshot = next
+			changed = true
+			done := task.runDone
 			task.mu.Unlock()
-			m.cleanupResume(task)
+
+			go func(task *managedSFTPTransfer, done <-chan struct{}) {
+				if done != nil {
+					<-done
+				}
+				m.cleanupResume(task)
+			}(task, done)
+		}
+		if changed {
+			m.persistPausedResumes()
 		}
 	}
 }
@@ -303,7 +360,7 @@ func (m *SFTPTransferManager) Pause(ctx context.Context, id string) (model.SFTPT
 		return model.SFTPTransfer{}, err
 	}
 	task.mu.Lock()
-	if task.request.ResumeKey == "" || task.request.Direction != model.SFTPTransferUpload {
+	if !task.snapshot.Resumable || task.request.ResumeKey == "" {
 		task.mu.Unlock()
 		return model.SFTPTransfer{}, model.ErrInvalidSFTPTransferTransition
 	}
@@ -314,11 +371,20 @@ func (m *SFTPTransferManager) Pause(ctx context.Context, id string) (model.SFTPT
 	}
 	task.pauseRequested = true
 	cancel := task.cancel
+	done := task.runDone
 	task.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
 
+	if done != nil {
+		timer := time.NewTimer(pauseTransitionWait)
+		defer timer.Stop()
+		select {
+		case <-done:
+		case <-timer.C:
+		}
+	}
 	task.mu.RLock()
 	defer task.mu.RUnlock()
 	return task.snapshot, nil
@@ -329,10 +395,17 @@ func (m *SFTPTransferManager) Resume(ctx context.Context, id string) (model.SFTP
 	if err != nil {
 		return model.SFTPTransfer{}, err
 	}
+	m.mu.RLock()
+	directory := m.sessionDirectory
+	m.mu.RUnlock()
 	task.mu.Lock()
 	if task.snapshot.State != model.SFTPTransferPaused {
 		task.mu.Unlock()
 		return model.SFTPTransfer{}, model.ErrInvalidSFTPTransferTransition
+	}
+	if err := resolveSessionForResumeLocked(ctx, directory, task); err != nil {
+		task.mu.Unlock()
+		return model.SFTPTransfer{}, err
 	}
 	next, transitionErr := task.snapshot.Transition(model.SFTPTransferQueued, m.now())
 	if transitionErr != nil {
@@ -347,6 +420,7 @@ func (m *SFTPTransferManager) Resume(ctx context.Context, id string) (model.SFTP
 	m.mu.Lock()
 	m.startLocked(task)
 	m.mu.Unlock()
+	m.persistPausedResumes()
 	task.mu.RLock()
 	defer task.mu.RUnlock()
 	return task.snapshot, nil
@@ -369,12 +443,22 @@ func (m *SFTPTransferManager) Cancel(ctx context.Context, id string) error {
 	}
 	task.snapshot = next
 	cancel := task.cancel
+	done := task.runDone
 	task.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
 
-	go m.cleanupResume(task)
+	m.persistPausedResumes()
+	if done != nil {
+
+		go func() {
+			<-done
+			m.cleanupResume(task)
+		}()
+	} else {
+		go m.cleanupResume(task)
+	}
 	return nil
 }
 
@@ -396,22 +480,29 @@ func (m *SFTPTransferManager) Shutdown(ctx context.Context) error {
 				task.cancel()
 			}
 			wasPaused := task.snapshot.State == model.SFTPTransferPaused
+
+			keepPaused := wasPaused && task.snapshot.Resumable && task.request.ResumeKey != "" &&
+				task.hostID != "" && m.resumeStore != nil && task.request.Direction == model.SFTPTransferDownload
+			if keepPaused {
+				task.mu.Unlock()
+				continue
+			}
+			shouldCleanup := task.request.ResumeKey != "" &&
+				task.snapshot.State != model.SFTPTransferCompleted
 			if task.snapshot.State != model.SFTPTransferCompleted && task.snapshot.State != model.SFTPTransferCanceled {
 				if next, err := task.snapshot.Transition(model.SFTPTransferCanceled, m.now()); err == nil {
 					task.snapshot = next
 				}
 			}
 
-			if wasPaused && task.request.ResumeKey != "" {
+			if shouldCleanup {
 				cleanup = append(cleanup, task)
 			}
 			task.mu.Unlock()
 		}
 	}
 	m.mu.Unlock()
-	for _, task := range cleanup {
-		m.cleanupResume(task)
-	}
+	m.persistPausedResumes()
 
 	done := make(chan struct{})
 	go func() {
@@ -420,8 +511,18 @@ func (m *SFTPTransferManager) Shutdown(ctx context.Context) error {
 	}()
 	select {
 	case <-done:
+		for _, task := range cleanup {
+			m.cleanupResume(task)
+		}
 		return nil
 	case <-ctx.Done():
+
+		go func() {
+			<-done
+			for _, task := range cleanup {
+				m.cleanupResume(task)
+			}
+		}()
 		return ctx.Err()
 	}
 }
@@ -465,6 +566,8 @@ func (m *SFTPTransferManager) restart(
 	task.snapshot = next
 	task.overwrite = confirmOverwrite
 	task.copyDestination = copyDestination
+
+	task.pauseRequested = false
 	snapshot := task.snapshot
 	task.mu.Unlock()
 	m.startLocked(task)
@@ -474,20 +577,26 @@ func (m *SFTPTransferManager) restart(
 
 func (m *SFTPTransferManager) startLocked(task *managedSFTPTransfer) {
 	runCtx, cancel := context.WithCancel(m.rootCtx)
+
+	done := make(chan struct{})
 	task.mu.Lock()
 	task.cancel = cancel
+	task.runDone = done
 	task.mu.Unlock()
 	m.wg.Add(1)
-	go m.run(runCtx, cancel, task)
+	go m.run(runCtx, cancel, task, done)
 }
 
 func (m *SFTPTransferManager) run(
 	ctx context.Context,
 	cancel context.CancelFunc,
 	task *managedSFTPTransfer,
+	runDone chan struct{},
 ) {
 	defer m.wg.Done()
 	defer cancel()
+
+	defer close(runDone)
 	if !m.limiter.acquire(ctx) {
 		m.finishCanceled(task)
 		return
@@ -565,6 +674,16 @@ func (m *SFTPTransferManager) run(
 			task.snapshot = next
 		}
 	}
+
+	reportResumable := func(resumable bool) {
+		task.mu.Lock()
+		defer task.mu.Unlock()
+		if task.snapshot.Resumable == resumable {
+			return
+		}
+		task.snapshot.Resumable = resumable
+		task.snapshot.UpdatedAt = m.now()
+	}
 	for attempt := 0; attempt < 10000; attempt++ {
 		if err = ctx.Err(); err != nil {
 			break
@@ -575,6 +694,13 @@ func (m *SFTPTransferManager) run(
 
 		candidate.ReportStage = reportStage
 		candidate.ReportTotal = reportTotal
+		candidate.ReportResumable = reportResumable
+
+		candidate.PauseIntent = func() bool {
+			task.mu.RLock()
+			defer task.mu.RUnlock()
+			return task.pauseRequested
+		}
 		if copyDestination {
 			candidate.CopyDestination = true
 			if request.Direction == model.SFTPTransferUpload {
@@ -594,18 +720,49 @@ func (m *SFTPTransferManager) run(
 		}
 	}
 
+	task.mu.RLock()
+	pausedByRequest := task.pauseRequested
+	sessionID := task.request.SessionID
+	task.mu.RUnlock()
+	disconnected := false
+	if err != nil && !pausedByRequest && request.ResumeKey != "" {
+		disconnected = m.transferSessionDisconnected(ctx, sessionID)
+	}
+
 	task.mu.Lock()
-	defer task.mu.Unlock()
 	if task.snapshot.State == model.SFTPTransferCanceled {
+		task.mu.Unlock()
 		return
 	}
 
-	if task.pauseRequested && errors.Is(ctx.Err(), context.Canceled) {
+	if err == nil {
+		task.pauseRequested = false
+		if next, transitionErr := task.snapshot.Transition(model.SFTPTransferCompleted, m.now()); transitionErr == nil {
+			task.snapshot = next
+		}
+		task.mu.Unlock()
+		m.persistPausedResumes()
+		return
+	}
+
+	if task.pauseRequested && errors.Is(ctx.Err(), context.Canceled) && task.snapshot.Resumable {
 
 		task.pauseRequested = false
 		if next, transitionErr := task.snapshot.Transition(model.SFTPTransferPaused, m.now()); transitionErr == nil {
 			task.snapshot = next
 		}
+		task.mu.Unlock()
+		m.persistPausedResumes()
+		return
+	}
+	if disconnected && task.snapshot.Resumable {
+
+		task.pauseRequested = false
+		if next, transitionErr := task.snapshot.Transition(model.SFTPTransferPaused, m.now()); transitionErr == nil {
+			task.snapshot = next
+		}
+		task.mu.Unlock()
+		m.persistPausedResumes()
 		return
 	}
 	state := model.SFTPTransferCompleted
@@ -637,6 +794,8 @@ func (m *SFTPTransferManager) run(
 			}
 		}
 	}
+	task.mu.Unlock()
+	m.persistPausedResumes()
 }
 
 func transferFailureReason(err error) string {

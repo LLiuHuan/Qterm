@@ -52,12 +52,12 @@ function submitCustom(): void {
         :key="option"
         size="sm"
         variant="outline"
-        class="h-7! min-h-7! max-w-full truncate text-xs"
+        class="h-auto min-h-7! max-w-full py-1 text-start text-xs whitespace-normal"
         :disabled="props.disabled"
         :data-ai-question-option="option"
         @click="choose(option)"
       >
-        {{ option }}
+        <span class="min-w-0 wrap-anywhere">{{ option }}</span>
       </QtermButton>
     </div>
     <div class="flex min-w-0 items-center gap-2">

@@ -124,7 +124,7 @@ func (m *Manager) WithRecordingBridge(ctx context.Context, fn func(context.Conte
 		Store:      store,
 		Target:     target,
 		DeviceID:   identity.DeviceID,
-		DeviceName: selfRow.Name,
+		DeviceName: selfRow.effectiveName(),
 		EpochID:    epochID,
 		EpochKey:   append([]byte(nil), epochKey...),
 		LocalKey:   append([]byte(nil), localKey...),

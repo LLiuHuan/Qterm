@@ -143,6 +143,8 @@ func statusForCode(code errno.Code) int {
 		return http.StatusForbidden
 	case errno.CodeSessionClosed, CodeCapabilityUnavailable, CodeBinaryFile:
 		return http.StatusConflict
+	case errno.CodeUnsupported:
+		return http.StatusConflict
 	case errno.CodeConnFailed, errno.CodeTimeout:
 		return http.StatusBadGateway
 	case errno.CodeCancelled:

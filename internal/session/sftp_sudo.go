@@ -111,6 +111,10 @@ func sftpElevationReason(err error) string {
 }
 
 func sftpElevationError(err error) error {
+	if err != nil && errors.Is(err, sshclient.ErrSFTPSubsystemUnavailable) {
+
+		return err
+	}
 	if err != nil {
 		slog.Warn("sftp elevation failed", "event", "sftp.elevation.failed",
 			"reason", sftpElevationReason(err), "error", err)

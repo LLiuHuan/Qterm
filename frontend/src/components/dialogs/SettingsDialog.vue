@@ -2,6 +2,7 @@
 import type { HostRecord } from '@/services/hosts.ts'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
+  Bell,
   DatabaseBackup,
   Highlighter,
   History,
@@ -37,6 +38,7 @@ import PortForwardSettingsPanel from '../../features/forwards/PortForwardSetting
 import HistorySettingsPanel from '../../features/settings/HistorySettingsPanel.vue'
 import ShortcutsSettingsPanel from '../../features/settings/ShortcutsSettingsPanel.vue'
 import KeywordHighlightSettingsPanel from '../../features/settings/KeywordHighlightSettingsPanel.vue'
+import TerminalOutputTriggersSettings from '../../features/settings/TerminalOutputTriggersSettings.vue'
 import CredentialPromptSettingsPanel from '../../features/settings/CredentialPromptSettingsPanel.vue'
 import ApplicationSettingsPanel from '../../features/settings/ApplicationSettingsPanel.vue'
 import RdpSettingsPanel from '../../features/settings/RdpSettingsPanel.vue'
@@ -60,6 +62,7 @@ import type {
   TerminalGutterTimestampFormat,
   TerminalRenderEngine,
 } from '../../features/settings/settingsStore'
+import type { TerminalOutputTriggerRule } from '../../features/settings/terminalOutputTriggers'
 import { DEFAULT_SHORTCUTS, type ShortcutAction, type ShortcutBindings } from '../../features/settings/shortcutStore'
 import type {
   ChangeMasterPasswordInput,
@@ -132,6 +135,16 @@ const props = withDefaults(
 
     confirmMultiLinePaste?: boolean
     cursorBlink?: boolean
+
+    kittyKeyboard?: boolean
+
+    win32InputMode?: boolean
+
+    inlineImages?: boolean
+
+    fontLigatures?: boolean
+
+    detectFileLinks?: boolean
     recordCommandHistory?: boolean
     completionEnabled?: boolean
     historyMinLength?: number
@@ -207,6 +220,7 @@ const props = withDefaults(
     windowRememberPosition?: boolean
     keywordHighlightEnabled?: boolean
     keywordHighlightRules?: KeywordHighlightRule[]
+    terminalOutputTriggers?: TerminalOutputTriggerRule[]
     shortcuts?: ShortcutBindings
     credentialGateway?: CredentialGateway
     credentialPromptRuleGateway?: CredentialPromptRuleGateway
@@ -261,6 +275,11 @@ const props = withDefaults(
     scrollback: 5000,
     confirmMultiLinePaste: true,
     cursorBlink: false,
+    kittyKeyboard: false,
+    win32InputMode: false,
+    inlineImages: false,
+    fontLigatures: false,
+    detectFileLinks: true,
     recordCommandHistory: true,
     completionEnabled: true,
     historyMinLength: 1,
@@ -307,6 +326,7 @@ const props = withDefaults(
     windowRememberPosition: true,
     keywordHighlightEnabled: false,
     keywordHighlightRules: () => [],
+    terminalOutputTriggers: () => [],
     backgroundEnabled: false,
     terminalLightTheme: 'default-light',
     dark: false,
@@ -382,6 +402,11 @@ const emit = defineEmits<{
   'update:scrollback': [value: number]
   'update:confirmMultiLinePaste': [value: boolean]
   'update:cursorBlink': [value: boolean]
+  'update:kittyKeyboard': [value: boolean]
+  'update:win32InputMode': [value: boolean]
+  'update:inlineImages': [value: boolean]
+  'update:fontLigatures': [value: boolean]
+  'update:detectFileLinks': [value: boolean]
   'update:recordCommandHistory': [value: boolean]
   'update:completionEnabled': [value: boolean]
   'update:historyMinLength': [value: number]
@@ -435,6 +460,7 @@ const emit = defineEmits<{
   'update:windowRememberPosition': [value: boolean]
   'update:keywordHighlightEnabled': [value: boolean]
   'update:keywordHighlightRules': [value: KeywordHighlightRule[]]
+  'update:terminalOutputTriggers': [value: TerminalOutputTriggerRule[]]
   'update:shortcut': [action: ShortcutAction, binding: string]
   resetTerminalTypography: []
   setup: [input: SetupMasterPasswordInput]
@@ -448,7 +474,6 @@ const emit = defineEmits<{
   importRecovery: [input: ImportCredentialVaultKeyInput]
   resetVault: [input: ResetCredentialVaultInput]
   lock: []
-  resourcesImported: []
 }>()
 
 interface CategoryItem {
@@ -477,6 +502,7 @@ const CATEGORY_ICONS: Record<SettingsCategory, typeof KeyRound> = {
   terminal: SquareTerminal,
   rdp: Monitor,
   highlight: Highlighter,
+  triggers: Bell,
   credentialPrompt: Lightbulb,
   shortcuts: Keyboard,
   ai: Sparkles,
@@ -516,6 +542,7 @@ const innerScrollLayout = computed(() =>
     'history',
     'recordings',
     'knownHosts',
+    'backup',
   ].includes(props.category),
 )
 
@@ -654,7 +681,7 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
 
             <QtermDialogClose
               v-if="!props.page"
-              class="flex-none"
+              class="flex-none transform-none! [&>svg]:size-[16px]"
               :label="t('settings.close')"
               :disabled="props.locked || props.working"
               @click="close"
@@ -686,7 +713,6 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @open-security="selectCategory('application')"
               />
               <AiSettingsPanel v-else-if="props.category === 'ai'" />
-
               <KnownHostsSettingsPanel v-else-if="props.category === 'knownHosts'" :gateway="knownHostsGateway" />
               <ProxySettingsPanel
                 v-else-if="props.category === 'proxies' && props.proxyGateway"
@@ -843,6 +869,11 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @update:enabled="emit('update:keywordHighlightEnabled', $event)"
                 @update:rules="emit('update:keywordHighlightRules', $event)"
               />
+              <TerminalOutputTriggersSettings
+                v-else-if="props.category === 'triggers'"
+                :rules="props.terminalOutputTriggers ?? []"
+                @update:rules="emit('update:terminalOutputTriggers', $event)"
+              />
               <ShortcutsSettingsPanel
                 v-else-if="props.category === 'shortcuts'"
                 :shortcuts="props.shortcuts"
@@ -852,12 +883,7 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @update:shortcut="(action, binding) => emit('update:shortcut', action, binding)"
                 @update:global-shortcut="emit('update:globalShortcut', $event)"
               />
-              <AboutSettingsPanel
-                v-else-if="props.category === 'about'"
-                :credential-gateway="props.credentialGateway"
-                :locked="props.locked"
-                @resources-imported="emit('resourcesImported')"
-              />
+              <AboutSettingsPanel v-else-if="props.category === 'about'" />
               <BackupSyncSettingsPanel v-else-if="props.category === 'backup'" />
               <TerminalSettingsPanel
                 v-else-if="props.category === 'terminal'"
@@ -882,6 +908,11 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 :scrollback="props.scrollback"
                 :confirm-multi-line-paste="props.confirmMultiLinePaste"
                 :cursor-blink="props.cursorBlink"
+                :kitty-keyboard="props.kittyKeyboard"
+                :win32-input-mode="props.win32InputMode"
+                :inline-images="props.inlineImages"
+                :font-ligatures="props.fontLigatures"
+                :detect-file-links="props.detectFileLinks"
                 :record-command-history="props.recordCommandHistory"
                 :completion-enabled="props.completionEnabled"
                 :history-min-length="props.historyMinLength"
@@ -924,6 +955,11 @@ function restoreDialogFocusAfterEscape(event: KeyboardEvent): void {
                 @update:scrollback="emit('update:scrollback', $event)"
                 @update:confirm-multi-line-paste="emit('update:confirmMultiLinePaste', $event)"
                 @update:cursor-blink="emit('update:cursorBlink', $event)"
+                @update:kitty-keyboard="emit('update:kittyKeyboard', $event)"
+                @update:win32-input-mode="emit('update:win32InputMode', $event)"
+                @update:inline-images="emit('update:inlineImages', $event)"
+                @update:font-ligatures="emit('update:fontLigatures', $event)"
+                @update:detect-file-links="emit('update:detectFileLinks', $event)"
                 @update:record-command-history="emit('update:recordCommandHistory', $event)"
                 @update:completion-enabled="emit('update:completionEnabled', $event)"
                 @update:history-min-length="emit('update:historyMinLength', $event)"

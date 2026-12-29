@@ -18,7 +18,6 @@ import { ScrollArea } from '../../components/common/control-primitives'
 import { useI18n } from '@/locales'
 import { QTERM_DEV_BUILD, QTERM_VERSION } from '../../services/appInfo'
 import { writeClipboardText } from '../../services/clipboard'
-import type { CredentialGateway } from '../../services/credentials'
 import {
   clearDebugLog,
   debugLogMode,
@@ -43,14 +42,7 @@ import {
   type NotificationPermission,
 } from '../../services/aiNotifications'
 import AiMessageText from '../ai/AiMessageText.vue'
-import AssetTransferPanel from './AssetTransferPanel.vue'
 
-const props = defineProps<{
-  credentialGateway?: CredentialGateway
-  locked?: boolean
-}>()
-
-const emit = defineEmits<{ resourcesImported: [] }>()
 const { t, locale } = useI18n()
 const desktopAvailable = diagnosticsAvailable()
 
@@ -535,15 +527,6 @@ async function downloadLog(): Promise<void> {
         </QtermButton>
       </div>
     </section>
-
-    <AssetTransferPanel
-      v-if="props.credentialGateway"
-      :gateway="props.credentialGateway"
-      :disabled="props.locked"
-      :label="t('about.transfer.title')"
-      :description="t('about.transfer.description')"
-      @imported="emit('resourcesImported')"
-    />
 
     <section
       class="settings-card p-4 border border-solid border-qt-border rounded-[8px] [background:color-mix(in_srgb,_var(--qt-panel)_32%,_transparent)] [-webkit-backdrop-filter:blur(16px)_saturate(135%)] [backdrop-filter:blur(16px)_saturate(135%)]"

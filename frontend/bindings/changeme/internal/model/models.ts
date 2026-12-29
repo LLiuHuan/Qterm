@@ -1228,6 +1228,8 @@ export interface SFTPTransfer {
   id: string
   sessionId: string
   direction: SFTPTransferDirection
+
+  resumable: boolean
   localName: string
   remotePath: string
   state: SFTPTransferState

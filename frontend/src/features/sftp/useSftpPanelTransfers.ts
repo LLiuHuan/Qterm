@@ -37,7 +37,10 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
   const legacyOverwriteTransfer = ref<SFTPTransferRecord | null>(null)
   const transfersLoading = ref(false)
   const filePickerBusy = ref(false)
+
+  const pausePendingSnapshots = ref<Record<string, SFTPTransferRecord>>({})
   let transferRequestSequence = 0
+  let refreshQueued = false
   let transferTimer: ReturnType<typeof setInterval> | undefined
 
   const completedTransferIds = new Set<string>()
@@ -56,23 +59,30 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
       .reverse(),
   )
   const progressItems = computed<TransferProgressItem[]>(() =>
-    sessionTransfers.value.map((transfer) => ({
-      id: transfer.id,
-      name: transfer.localName,
-      direction: transfer.direction,
-      progress: transferProgress(transfer),
-      label: transferStateLabel(transfer.state),
-      stage: transfer.stage,
+    sessionTransfers.value.map((transfer) => {
+      const pendingSnapshot = pausePendingSnapshots.value[transfer.id]
+      const pausePending = pendingSnapshot !== undefined && transfer.state === 'running'
+      const display = pausePending ? pendingSnapshot : transfer
 
-      detail: transfer.state === 'failed' ? transfer.error : undefined,
-      speed: transfer.state === 'running' ? transferSpeedText(transfer.rateBytesPerSecond) : undefined,
-      eta:
-        transfer.state === 'running'
-          ? transferEtaText(transfer.total - transfer.transferred, transfer.rateBytesPerSecond)
-          : undefined,
-      action: transferAction(transfer),
-      secondaryAction: transferSecondaryAction(transfer),
-    })),
+      const displayState = pausePending ? 'paused' : display.state
+      return {
+        id: display.id,
+        name: display.localName,
+        direction: display.direction,
+        progress: transferProgress(display),
+        label: transferStateLabel(displayState),
+        stage: pausePending ? undefined : display.stage,
+
+        detail: displayState === 'failed' ? display.error : undefined,
+        speed: displayState === 'running' ? transferSpeedText(display.rateBytesPerSecond) : undefined,
+        eta:
+          displayState === 'running'
+            ? transferEtaText(display.total - display.transferred, display.rateBytesPerSecond)
+            : undefined,
+        action: pausePending ? undefined : transferAction(display),
+        secondaryAction: pausePending ? 'cancel' : transferSecondaryAction(display),
+      }
+    }),
   )
 
   function registerTransferOwnership(
@@ -135,7 +145,12 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
   }
 
   async function refreshTransfers(): Promise<void> {
-    if (!options.available() || transfersLoading.value) return
+    if (!options.available()) return
+
+    if (transfersLoading.value) {
+      refreshQueued = true
+      return
+    }
     const sessionID = options.sessionId()
     const generation = options.sessionGeneration()
     const sequence = ++transferRequestSequence
@@ -144,6 +159,7 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
       const result = await options.gateway().listSFTPTransfers()
       if (!options.isCurrentSessionOperation(generation, sessionID) || sequence !== transferRequestSequence) return
       transfers.value = result
+      prunePausePending(result)
       legacyOverwriteTransfer.value =
         result.find((transfer) => transfer.sessionId === sessionID && transfer.state === 'awaitingOverwrite') ?? null
       let completedNow = false
@@ -158,20 +174,28 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
       else if (completedNow) void options.loadDirectory(options.directory.value)
     } catch {
     } finally {
-      if (sequence === transferRequestSequence) transfersLoading.value = false
+      if (sequence === transferRequestSequence) {
+        transfersLoading.value = false
+        if (refreshQueued) {
+          refreshQueued = false
+          void refreshTransfers()
+        }
+      }
     }
   }
 
-  async function runTransferAction(action: () => Promise<unknown>): Promise<void> {
+  async function runTransferAction(action: () => Promise<unknown>): Promise<boolean> {
     const sessionID = options.sessionId()
     const generation = options.sessionGeneration()
     transferError.value = ''
     try {
       await action()
       if (options.isCurrentSessionOperation(generation, sessionID)) await refreshTransfers()
+      return true
     } catch (reason) {
-      if (!options.isCurrentSessionOperation(generation, sessionID)) return
+      if (!options.isCurrentSessionOperation(generation, sessionID)) return false
       transferError.value = sftpErrorMessage(reason, options.t('sftp.ui.operationFailed'))
+      return false
     }
   }
 
@@ -187,13 +211,39 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
     return transferQueueAction(transfer, options.gateway())
   }
 
+  function markPausePending(transfer: SFTPTransferRecord): void {
+    pausePendingSnapshots.value = {
+      ...pausePendingSnapshots.value,
+      [transfer.id]: { ...transfer },
+    }
+  }
+
+  function clearPausePending(id: string): void {
+    if (pausePendingSnapshots.value[id] === undefined) return
+    const next = { ...pausePendingSnapshots.value }
+    delete next[id]
+    pausePendingSnapshots.value = next
+  }
+
+  function prunePausePending(records: SFTPTransferRecord[]): void {
+    const states = new Map(records.map((record) => [record.id, record.state]))
+    for (const id of Object.keys(pausePendingSnapshots.value)) {
+      if (states.get(id) !== 'running') clearPausePending(id)
+    }
+  }
+
   async function pauseTransfer(transfer: SFTPTransferRecord): Promise<void> {
+    if (pausePendingSnapshots.value[transfer.id] !== undefined) return
     const gateway = options.gateway()
     if (!gateway.pauseSFTPTransfer) return
-    await runTransferAction(() => gateway.pauseSFTPTransfer!(transfer.id))
+    markPausePending(transfer)
+    const succeeded = await runTransferAction(() => gateway.pauseSFTPTransfer!(transfer.id))
+
+    if (!succeeded) clearPausePending(transfer.id)
   }
 
   async function resumeTransfer(transfer: SFTPTransferRecord): Promise<void> {
+    if (pausePendingSnapshots.value[transfer.id] !== undefined) return
     const gateway = options.gateway()
     if (!gateway.resumeSFTPTransfer) return
     await runTransferAction(() => gateway.resumeSFTPTransfer!(transfer.id))
@@ -203,7 +253,10 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
     const transfer = sessionTransfers.value.find((item) => item.id === id)
     if (!transfer) return
 
-    switch (action ?? transferAction(transfer)) {
+    const requestedAction = action ?? transferAction(transfer)
+
+    if (pausePendingSnapshots.value[id] !== undefined && requestedAction !== 'cancel') return
+    switch (requestedAction) {
       case 'retry':
         void retryTransfer(transfer)
         return
@@ -227,6 +280,8 @@ export function useSftpPanelTransfers(options: UseSftpPanelTransfersOptions) {
   function resetForSession(): void {
     transferRequestSequence += 1
     transfers.value = []
+    pausePendingSnapshots.value = {}
+    refreshQueued = false
     legacyOverwriteTransfer.value = null
     transfersLoading.value = false
     transferError.value = ''

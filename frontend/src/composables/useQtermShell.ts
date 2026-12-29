@@ -2,6 +2,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useCredentialState } from './useCredentialState'
 import { autoReconnectWaitSeconds, useSessionState, type SessionOpenOrigin } from './useSessionState'
 import { toast } from '../services/toast'
+import { connectSyncResult } from '../services/syncEvents'
 import { createHostGateway, type GroupRecord, type HostRecord } from '../services/hosts'
 import { openRdpWindow } from '../services/remotedesktop'
 import { hostProtocolDefinition } from '../features/hosts/hostProtocols'
@@ -201,6 +202,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     setTerminalThemeBackgroundScope,
     setKeywordHighlightEnabled,
     setKeywordHighlightRules,
+    setTerminalOutputTriggers,
     resetTerminalTypography,
     shortcuts,
     setShortcut,
@@ -297,6 +299,14 @@ export function useQtermShell(options: QtermShellOptions = {}) {
 
   const terminalConfirmMultiLinePaste = computed(() => settings.terminalConfirmMultiLinePaste ?? true)
   const terminalCursorBlink = computed(() => settings.terminalCursorBlink ?? false)
+
+  const terminalKittyKeyboard = computed(() => settings.terminalKittyKeyboard ?? false)
+  const terminalWin32InputMode = computed(() => settings.terminalWin32InputMode ?? false)
+  const terminalInlineImages = computed(() => settings.terminalInlineImages ?? false)
+
+  const terminalDetectFileLinks = computed(() => settings.terminalDetectFileLinks ?? true)
+
+  const terminalFontLigatures = computed(() => settings.terminalFontLigatures ?? false)
   const terminalRecordCommandHistory = computed(() => settings.terminalRecordCommandHistory ?? true)
   const terminalCompletionEnabled = computed(() => settings.terminalCompletionEnabled ?? true)
   const terminalHistoryMinLength = computed(() => settings.terminalHistoryMinLength ?? 1)
@@ -373,6 +383,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   watch(appLocale, (value) => setLocale(value), { immediate: true })
   const keywordHighlightEnabled = computed(() => settings.keywordHighlightEnabled ?? true)
   const keywordHighlightRules = computed(() => settings.keywordHighlightRules ?? [])
+  const terminalOutputTriggers = computed(() => settings.terminalOutputTriggers ?? [])
   const sidebarWidth = computed(() => settings.layoutSidebarWidth ?? 224)
   const toolPanelWidth = computed(() => settings.layoutToolPanelWidth ?? 360)
   function setSidebarWidth(value: number): void {
@@ -392,6 +403,11 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       | 'terminalConfirmClose'
       | 'terminalConfirmMultiLinePaste'
       | 'terminalCursorBlink'
+      | 'terminalKittyKeyboard'
+      | 'terminalWin32InputMode'
+      | 'terminalInlineImages'
+      | 'terminalDetectFileLinks'
+      | 'terminalFontLigatures'
       | 'terminalRecordCommandHistory'
       | 'terminalCompletionEnabled'
       | 'terminalMacOptionIsMeta'
@@ -703,6 +719,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     recordings: true,
     backup: true,
     highlight: true,
+    triggers: true,
     credentialPrompt: true,
     rdp: true,
     about: true,
@@ -1263,6 +1280,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       }
     }
     if (change.kind === 'credentialPromptRule') {
+      if (change.action === 'invalidate') {
+        void loadCredentialPromptRules()
+        return
+      }
       if ((change.action === 'create' || change.action === 'update') && change.record) {
         credentialPromptRuleRecords.value = upsertCredentialPromptRule(
           credentialPromptRuleRecords.value,
@@ -1278,6 +1299,10 @@ export function useQtermShell(options: QtermShellOptions = {}) {
       }
     }
     if (change.kind === 'proxy') {
+      if (change.action === 'invalidate') {
+        void loadProxies({ silent: true })
+        return
+      }
       if ((change.action === 'create' || change.action === 'update') && change.record) {
         proxies.value = upsertProxy(proxies.value, change.record as ProxyRecord)
         return
@@ -1292,12 +1317,26 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   }
 
   let disposeAssetChange: (() => void) | undefined
+  let disposeSyncResult: (() => void) | undefined
+  let lastSyncConflictCount = 0
   let openHostTimer: number | undefined
 
   let cancelRuntimeRetry: (() => void) | undefined
 
   onMounted(() => {
     disposeAssetChange = connectAssetChanged(handleAssetChange)
+    if (!isSettingsWindowMode()) {
+      disposeSyncResult = connectSyncResult((count) => {
+        if (count === null) return
+        if (count > lastSyncConflictCount) {
+          toast.warning(t('settings.sync.conflicts.title'), {
+            description: t('settings.sync.conflicts.description'),
+            action: { label: t('settings.category.backup'), onClick: () => void openSettings('backup') },
+          })
+        }
+        lastSyncConflictCount = count
+      })
+    }
     void loadCredentialPromptRules()
     void loadRecordingSettings()
     refreshIsMacPlatform()
@@ -1382,6 +1421,7 @@ export function useQtermShell(options: QtermShellOptions = {}) {
   })
 
   onUnmounted(() => {
+    disposeSyncResult?.()
     disposeAssetChange?.()
     disposeAssetChange = undefined
     disposeGlobalShortcutFailed?.()
@@ -1502,6 +1542,8 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     keywordHighlightRules,
     setKeywordHighlightEnabled,
     setKeywordHighlightRules,
+    terminalOutputTriggers,
+    setTerminalOutputTriggers,
 
     shortcuts: computed(() => shortcuts),
     setShortcut,
@@ -1526,6 +1568,11 @@ export function useQtermShell(options: QtermShellOptions = {}) {
     terminalScrollback,
     terminalConfirmMultiLinePaste,
     terminalCursorBlink,
+    terminalKittyKeyboard,
+    terminalWin32InputMode,
+    terminalInlineImages,
+    terminalDetectFileLinks,
+    terminalFontLigatures,
     terminalRecordCommandHistory,
     terminalCompletionEnabled,
     terminalHistoryMinLength,

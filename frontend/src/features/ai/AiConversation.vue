@@ -325,6 +325,7 @@ const backgroundCancel = ref<(() => void) | null>(null)
 const captureCancel = ref<(() => void) | null>(null)
 const scroll = ref<InstanceType<typeof ScrollArea> | null>(null)
 const scrollViewport = ref<HTMLElement | null>(null)
+const scrollTail = ref<HTMLElement | null>(null)
 const conversationRoot = ref<HTMLElement | null>(null)
 const showScrollToLatest = ref(false)
 const isNearBottom = ref(true)
@@ -346,6 +347,9 @@ const forkConfirmIndex = ref<number | null>(null)
 const streamSession = ref<{ stop: () => void } | null>(null)
 let streamGeneration = 0
 let lastScrollTop = 0
+let lastViewportHeight = 0
+let lastMessageHeight = 0
+let hadPendingSteps = false
 let scrollResizeObserver: ResizeObserver | null = null
 let disposed = false
 const launch = useAILaunch()
@@ -606,8 +610,8 @@ function messageMentionSegments(message: ChatMessage): SkillMentionSegment[] {
 
 function mentionSegmentLabel(segment: SkillMentionSegment): string {
   if (segment.type === 'text') return segment.text
-  if (segment.type === 'skill') return `@${segment.name}`
-  return `@${segment.label || segment.id}`
+  if (segment.type === 'skill') return segment.name
+  return segment.label || segment.id
 }
 
 function insertStructuredCommand(command: string): void {
@@ -799,6 +803,14 @@ watch(
   },
 )
 const activeAgentRunId = computed(() => agentTurn.run.value?.id)
+const pendingAgentSteps = computed(() => {
+  const run = agentTurn.run.value
+  if (!run || viewingLegacyHistory.value || !isRunLive(run)) return []
+  if (!messages.value.some((message) => message.agentRun?.id === run.id)) return []
+  return (run.steps ?? []).filter(shouldRenderAgentApproval)
+})
+
+const agentApprovalDisabled = computed(() => !connectionAvailable.value || agentDeciding.value)
 const agentError = computed(() => (agentTurn.error.value ? streamFailureMessage(new Error(agentTurn.error.value)) : ''))
 
 const latestRequestContext = computed<{ breakdown: AIContextBreakdown; mode: 'ask' | 'agent' } | null>(() => {
@@ -1364,18 +1376,63 @@ function readScrollViewport(): HTMLElement | null {
   return root?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]') ?? null
 }
 
+function messageScrollHeight(viewport: HTMLElement): number {
+  return viewport.scrollHeight - (scrollTail.value?.offsetHeight ?? 0)
+}
+
 function updateScrollState(): void {
   const viewport = scrollViewport.value
   if (!viewport) return
-  const distanceFromBottom = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+  const distanceFromBottom = messageScrollHeight(viewport) - viewport.clientHeight - viewport.scrollTop
   isNearBottom.value = distanceFromBottom <= SCROLL_BOTTOM_THRESHOLD
-  showScrollToLatest.value = !isNearBottom.value && viewport.scrollHeight > viewport.clientHeight
+  showScrollToLatest.value = !isNearBottom.value
+}
+
+function retainScrollTop(viewport: HTMLElement, top: number): void {
+  const tail = scrollTail.value
+  if (!tail) return
+  const extra = top > 0 ? Math.max(0, Math.ceil(top + viewport.clientHeight - messageScrollHeight(viewport))) : 0
+  if (tail.offsetHeight !== extra) tail.style.height = extra ? `${extra}px` : ''
+}
+
+function preserveApprovalScroll(viewport: HTMLElement): boolean {
+  const height = viewport.clientHeight
+  const hasPendingSteps = pendingAgentSteps.value.length > 0
+  const approvalResizedViewport = height !== lastViewportHeight && (hasPendingSteps || hadPendingSteps)
+  lastViewportHeight = height
+  hadPendingSteps = hasPendingSteps
+  if (!approvalResizedViewport) return false
+
+  retainScrollTop(viewport, lastScrollTop)
+  if (viewport.scrollTop !== lastScrollTop) viewport.scrollTop = lastScrollTop
+  lastScrollTop = viewport.scrollTop
+  lastMessageHeight = messageScrollHeight(viewport)
+  updateScrollState()
+  return true
+}
+
+function syncMessageScroll(): void {
+  const viewport = scrollViewport.value
+  if (!viewport) return
+  const resized = viewport.clientHeight !== lastViewportHeight
+  if (preserveApprovalScroll(viewport)) return
+
+  const messageHeight = messageScrollHeight(viewport)
+  const messagesResized = messageHeight !== lastMessageHeight
+  lastMessageHeight = messageHeight
+  if (scrollTail.value?.offsetHeight) retainScrollTop(viewport, viewport.scrollTop)
+
+  if ((resized || messagesResized) && isNearBottom.value) scrollToLatest('auto', true)
+  else updateScrollState()
 }
 
 function onScroll(): void {
   const viewport = scrollViewport.value
-  if (!viewport || Math.abs(viewport.scrollTop - lastScrollTop) < 0.5) return
+  if (!viewport) return
+  if ((hadPendingSteps || pendingAgentSteps.value.length > 0) && preserveApprovalScroll(viewport)) return
+  if (Math.abs(viewport.scrollTop - lastScrollTop) < 0.5) return
   lastScrollTop = viewport.scrollTop
+  if (scrollTail.value?.offsetHeight) retainScrollTop(viewport, lastScrollTop)
   updateScrollState()
 }
 
@@ -1391,14 +1448,14 @@ function bindScrollViewport(): void {
   if (!viewport || viewport === scrollViewport.value) return
   unbindScrollViewport()
   scrollViewport.value = viewport
+  lastScrollTop = viewport.scrollTop
+  lastViewportHeight = viewport.clientHeight
+  lastMessageHeight = messageScrollHeight(viewport)
+  hadPendingSteps = pendingAgentSteps.value.length > 0
   viewport.addEventListener('scroll', onScroll, { passive: true })
 
   if (typeof ResizeObserver !== 'undefined') {
-    scrollResizeObserver = new ResizeObserver(() => {
-      if (scrollViewport.value !== viewport) return
-      if (isNearBottom.value) scrollToLatest('auto')
-      else updateScrollState()
-    })
+    scrollResizeObserver = new ResizeObserver(syncMessageScroll)
     scrollResizeObserver.observe(viewport)
     const content = viewport.querySelector('[data-ai-messages]')
     if (content) scrollResizeObserver.observe(content)
@@ -1406,9 +1463,10 @@ function bindScrollViewport(): void {
   updateScrollState()
 }
 
-function scrollToLatest(behavior: ScrollBehavior = 'auto'): void {
+function scrollToLatest(behavior: ScrollBehavior = 'auto', keepScrollTail = false): void {
   const viewport = scrollViewport.value ?? readScrollViewport()
   if (!viewport) return
+  if (!keepScrollTail && scrollTail.value) scrollTail.value.style.height = ''
   viewport.scrollTo({ top: viewport.scrollHeight, behavior })
 
   lastScrollTop = viewport.scrollTop
@@ -1836,10 +1894,7 @@ onBeforeUnmount(() => {
 watch(
   messages,
   () => {
-    void nextTick(() => {
-      if (isNearBottom.value) scrollToLatest('auto')
-      else updateScrollState()
-    })
+    void nextTick(syncMessageScroll)
   },
   { deep: true },
 )
@@ -3275,65 +3330,6 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
                       >{{ t('shell.aiChat.continueRun') }}</QtermButton
                     >
                   </div>
-
-                  <div v-if="message.agentRun" class="mt-2 flex flex-col gap-1" data-ai-agent-pending>
-                    <template v-for="step in message.agentRun?.steps ?? []" :key="`agent-pending-${step.id}`">
-                      <AiUserQuestion
-                        v-if="shouldRenderAgentApproval(step) && isAskUserStep(step)"
-                        class="mt-1"
-                        :step="step"
-                        :disabled="
-                          viewingLegacyHistory ||
-                          !connectionAvailable ||
-                          agentDeciding ||
-                          activeAgentRunId !== message.agentRun?.id
-                        "
-                        @select="(choice) => answerAgentStep(step, choice)"
-                        @cancel="decideAgentStep(step, false)"
-                      />
-                      <AiConfirmation
-                        v-else-if="shouldRenderAgentApproval(step) && isCommandStep(step)"
-                        class="mt-1"
-                        :command="step.command || step.title || ''"
-                        :risk="agentRisk(step)"
-                        :disabled="
-                          viewingLegacyHistory ||
-                          !connectionAvailable ||
-                          agentDeciding ||
-                          activeAgentRunId !== message.agentRun?.id
-                        "
-                        @confirm="decideAgentStep(step, true)"
-                        @cancel="decideAgentStep(step, false)"
-                      />
-                      <AiMcpCallConfirmation
-                        v-else-if="shouldRenderAgentApproval(step) && isMcpCallStep(step)"
-                        class="mt-1"
-                        :step="step"
-                        :disabled="
-                          viewingLegacyHistory ||
-                          !connectionAvailable ||
-                          agentDeciding ||
-                          activeAgentRunId !== message.agentRun?.id
-                        "
-                        @confirm="decideAgentStep(step, true)"
-                        @cancel="decideAgentStep(step, false)"
-                      />
-                      <AiToolConfirmation
-                        v-else-if="shouldRenderAgentApproval(step)"
-                        class="mt-1"
-                        :step="step"
-                        :rememberable="isRememberableTool(step)"
-                        :disabled="
-                          viewingLegacyHistory ||
-                          !connectionAvailable ||
-                          agentDeciding ||
-                          activeAgentRunId !== message.agentRun?.id
-                        "
-                        @confirm="decideAgentStep(step, true, $event)"
-                        @cancel="decideAgentStep(step, false)"
-                      />
-                    </template>
-                  </div>
                   <Task v-if="message.agentRun" :default-open="agentRunLive(message)" class="mt-2">
                     <template #title>
                       {{ agentRunStatus(message) }}
@@ -3615,15 +3611,12 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
               {{ t('shell.aiChat.diagnoseHint') }}
             </p>
           </article>
-          <div v-if="composerBusy" class="flex items-center gap-2 px-1 text-xs text-qt-muted" role="status">
-            <span class="size-1.5 animate-pulse rounded-full bg-qt-accent" aria-hidden="true" />
-            <span>{{ t('shell.aiChat.thinking') }}</span>
-          </div>
           <div v-if="reviewBusy || executing" class="flex items-center gap-2 px-1 text-xs text-qt-muted" role="status">
             <span class="size-1.5 animate-pulse rounded-full bg-qt-accent" aria-hidden="true" />
             <span>{{ t(reviewBusy ? 'shell.aiChat.reviewing' : 'shell.aiChat.executing') }}</span>
           </div>
         </div>
+        <div ref="scrollTail" aria-hidden="true" />
       </ScrollArea>
       <button
         v-if="showScrollToLatest"
@@ -3760,6 +3753,57 @@ async function finalizeStream(target: AIProvider, replyIndex: number, assistantM
           </button>
         </span>
       </div>
+      <div
+        v-if="composerBusy"
+        class="mb-1 flex items-center gap-2 px-1 text-xs text-qt-muted"
+        role="status"
+        data-ai-thinking
+      >
+        <span class="size-1.5 animate-pulse rounded-full bg-qt-accent" aria-hidden="true" />
+        <span>{{ t('shell.aiChat.thinking') }}</span>
+      </div>
+      <ScrollArea
+        v-if="pendingAgentSteps.length"
+        type="hover"
+        :scroll-hide-delay="600"
+        class="mb-2 [&_[data-slot=scroll-area-viewport]]:max-h-[45vh]"
+        data-ai-agent-pending
+      >
+        <div class="flex min-w-0 flex-col gap-1">
+          <template v-for="step in pendingAgentSteps" :key="step.pendingId">
+            <AiUserQuestion
+              v-if="isAskUserStep(step)"
+              :step="step"
+              :disabled="agentApprovalDisabled"
+              @select="(choice) => answerAgentStep(step, choice)"
+              @cancel="decideAgentStep(step, false)"
+            />
+            <AiConfirmation
+              v-else-if="isCommandStep(step)"
+              :command="step.command || step.title || ''"
+              :risk="agentRisk(step)"
+              :disabled="agentApprovalDisabled"
+              @confirm="decideAgentStep(step, true)"
+              @cancel="decideAgentStep(step, false)"
+            />
+            <AiMcpCallConfirmation
+              v-else-if="isMcpCallStep(step)"
+              :step="step"
+              :disabled="agentApprovalDisabled"
+              @confirm="decideAgentStep(step, true)"
+              @cancel="decideAgentStep(step, false)"
+            />
+            <AiToolConfirmation
+              v-else
+              :step="step"
+              :rememberable="isRememberableTool(step)"
+              :disabled="agentApprovalDisabled"
+              @confirm="decideAgentStep(step, true, $event)"
+              @cancel="decideAgentStep(step, false)"
+            />
+          </template>
+        </div>
+      </ScrollArea>
       <div ref="composerAreaRef" class="relative" @keydown.capture="onSlashKeydown">
         <AiSlashMenu
           v-if="slashMenuOpen"

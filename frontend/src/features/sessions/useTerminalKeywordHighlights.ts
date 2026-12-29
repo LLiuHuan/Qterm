@@ -31,20 +31,92 @@ const MAX_KEYWORD_DECORATIONS = 1000
 
 const KEYWORD_COLOR_PATTERN = /^#[\da-f]{6}$/i
 
-const MAX_LOGICAL_LINE_CHARS = 16384
+export const MAX_LOGICAL_LINE_CHARS = 16384
 
-interface KeywordLine {
+export interface KeywordLine {
   length: number
   isWrapped?: boolean
   getCell(x: number): { getChars(): string; getWidth(): number } | undefined
 }
 
-interface LogicalLineSegment {
+export interface LogicalLineSegment {
   lineIndex: number
   line: KeywordLine
   text: string
   columns: number[]
   offset: number
+}
+
+export function keywordLineText(line: {
+  length: number
+  getCell(x: number): { getChars(): string; getWidth(): number } | undefined
+}): { text: string; columns: number[] } {
+  const chars: string[] = []
+  const columns: number[] = []
+  for (let column = 0; column < line.length;) {
+    const cell = line.getCell(column)
+    const width = cell?.getWidth() ?? 1
+    if (width <= 0) {
+      column += 1
+      continue
+    }
+    const value = cell?.getChars() || ' '
+    chars.push(value)
+    for (let offset = 0; offset < value.length; offset += 1) columns.push(column)
+    column += width
+  }
+  return { text: chars.join(''), columns }
+}
+
+export function keywordCellRange(
+  line: { getCell(x: number): { getWidth(): number } | undefined },
+  columns: number[],
+  start: number,
+  length: number,
+): { x: number; width: number } {
+  const x = columns[start] ?? 0
+  const lastColumn = columns[Math.max(start, start + length - 1)] ?? x
+  const lastCell = line.getCell(lastColumn)
+  const width = Math.max(1, lastColumn - x + (lastCell?.getWidth() || 1))
+  return { x, width }
+}
+
+export function logicalLineStart(
+  active: { getLine(index: number): KeywordLine | undefined },
+  lineIndex: number,
+  maxBacktrack: number,
+): number {
+  let start = lineIndex
+  let steps = 0
+  while (start > 0 && steps < maxBacktrack) {
+    const line = active.getLine(start)
+    if (!line?.isWrapped) break
+    start -= 1
+    steps += 1
+  }
+  return start
+}
+
+export function buildLogicalLine(
+  active: { length: number; getLine(index: number): KeywordLine | undefined },
+  start: number,
+): { segments: LogicalLineSegment[]; text: string; lastLineIndex: number } {
+  const segments: LogicalLineSegment[] = []
+  let text = ''
+  let index = start
+  let lastLineIndex = start - 1
+  while (index < active.length) {
+    const line = active.getLine(index)
+    if (!line) break
+    if (index > start && !line.isWrapped) break
+    const output = keywordLineText(line)
+    segments.push({ lineIndex: index, line, text: output.text, columns: output.columns, offset: text.length })
+    text += output.text
+    lastLineIndex = index
+    if (text.length >= MAX_LOGICAL_LINE_CHARS) break
+    index += 1
+  }
+  return { segments, text, lastLineIndex }
 }
 
 export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighlightsOptions) {
@@ -95,78 +167,6 @@ export function useTerminalKeywordHighlights(options: UseTerminalKeywordHighligh
           isKeywordDecorationLive(current) && sameKeywordDecorationDescriptor(current.descriptor, desired[index]!),
       )
     )
-  }
-
-  function keywordLineText(line: {
-    length: number
-    getCell(x: number): { getChars(): string; getWidth(): number } | undefined
-  }): { text: string; columns: number[] } {
-    const chars: string[] = []
-    const columns: number[] = []
-    for (let column = 0; column < line.length;) {
-      const cell = line.getCell(column)
-      const width = cell?.getWidth() ?? 1
-      if (width <= 0) {
-        column += 1
-        continue
-      }
-      const value = cell?.getChars() || ' '
-      chars.push(value)
-      for (let offset = 0; offset < value.length; offset += 1) columns.push(column)
-      column += width
-    }
-    return { text: chars.join(''), columns }
-  }
-
-  function keywordCellRange(
-    line: { getCell(x: number): { getWidth(): number } | undefined },
-    columns: number[],
-    start: number,
-    length: number,
-  ): { x: number; width: number } {
-    const x = columns[start] ?? 0
-    const lastColumn = columns[Math.max(start, start + length - 1)] ?? x
-    const lastCell = line.getCell(lastColumn)
-    const width = Math.max(1, lastColumn - x + (lastCell?.getWidth() || 1))
-    return { x, width }
-  }
-
-  function logicalLineStart(
-    active: { getLine(index: number): KeywordLine | undefined },
-    lineIndex: number,
-    maxBacktrack: number,
-  ): number {
-    let start = lineIndex
-    let steps = 0
-    while (start > 0 && steps < maxBacktrack) {
-      const line = active.getLine(start)
-      if (!line?.isWrapped) break
-      start -= 1
-      steps += 1
-    }
-    return start
-  }
-
-  function buildLogicalLine(
-    active: { length: number; getLine(index: number): KeywordLine | undefined },
-    start: number,
-  ): { segments: LogicalLineSegment[]; text: string; lastLineIndex: number } {
-    const segments: LogicalLineSegment[] = []
-    let text = ''
-    let index = start
-    let lastLineIndex = start - 1
-    while (index < active.length) {
-      const line = active.getLine(index)
-      if (!line) break
-      if (index > start && !line.isWrapped) break
-      const output = keywordLineText(line)
-      segments.push({ lineIndex: index, line, text: output.text, columns: output.columns, offset: text.length })
-      text += output.text
-      lastLineIndex = index
-      if (text.length >= MAX_LOGICAL_LINE_CHARS) break
-      index += 1
-    }
-    return { segments, text, lastLineIndex }
   }
 
   function renderKeywordHighlights(): void {

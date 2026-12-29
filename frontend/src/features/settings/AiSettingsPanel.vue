@@ -41,6 +41,7 @@ import {
 import AiProviderDialog from '../../components/dialogs/AiProviderDialog.vue'
 import AiCommandRules from './AiCommandRules.vue'
 import AiMcpSettings from './AiMcpSettings.vue'
+import McpAccessSettings from './McpAccessSettings.vue'
 import AiPromptLibrarySettings from './AiPromptLibrarySettings.vue'
 import AiMemorySettings from './AiMemorySettings.vue'
 import AiAutomationSettings from './AiAutomationSettings.vue'
@@ -539,6 +540,7 @@ function providerLabel(provider: AIProvider): string {
     <AiCommandRules class="mt-2" />
 
     <AiMcpSettings />
+    <McpAccessSettings class="mt-2" />
 
     <AiPromptLibrarySettings />
 

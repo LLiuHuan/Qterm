@@ -29,6 +29,7 @@ type pendingJoinRecord struct {
 	InviteeKeyFingerprint string `json:"inviteeKeyFingerprint"`
 	TargetFingerprint     string `json:"targetFingerprint"`
 	CreatedAt             string `json:"createdAt"`
+	DisplayName           string `json:"displayName,omitempty"`
 }
 
 func (m *Manager) pendingJoinPath() string {
@@ -60,7 +61,8 @@ func newPendingJoinRecord(pairID, inviterDeviceID string, invitee deviceIdentity
 }
 
 func (rec pendingJoinRecord) validShape() bool {
-	if rec.Version != pendingJoinVersion || !validPairID(rec.PairID) || !isValidDeviceID(rec.InviterDeviceID) || !isValidDeviceID(rec.InviteeDeviceID) || rec.InviteeKeyFingerprint == "" || rec.TargetFingerprint == "" {
+	if rec.Version != pendingJoinVersion || !validPairID(rec.PairID) || !isValidDeviceID(rec.InviterDeviceID) || !isValidDeviceID(rec.InviteeDeviceID) || rec.InviteeKeyFingerprint == "" || rec.TargetFingerprint == "" ||
+		(rec.DisplayName != "" && !validDeviceName(rec.DisplayName)) {
 		return false
 	}
 	_, err := time.Parse(time.RFC3339Nano, rec.CreatedAt)
@@ -131,7 +133,7 @@ func (m *Manager) CreateSyncInvite(ctx context.Context, deviceName string) (Invi
 		return invite, ErrInvalidInput
 	}
 	name := strings.TrimSpace(deviceName)
-	if !validDeviceName(name) {
+	if deviceName != "" && !validDeviceName(name) {
 		return invite, ErrInvalidInput
 	}
 	if !m.opMu.TryLock() {
@@ -204,6 +206,10 @@ func (m *Manager) CreateSyncInvite(ctx context.Context, deviceName string) (Invi
 	inviteeIdentity, err := newDeviceIdentity()
 	if err != nil {
 		return invite, err
+	}
+
+	if name == "" {
+		name = "Device " + inviteeIdentity.DeviceID[:8]
 	}
 	now := m.now().UTC()
 	inviteeRecord, err := newDeviceRecord(inviteeIdentity, name, now, identity.DeviceID, ed25519.PrivateKey(identity.SigningKey))
@@ -385,6 +391,14 @@ func decodeInviteCandidate(candidate remoteCandidate, pairID string, secret []by
 }
 
 func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
+	return m.JoinSyncWithDeviceName(ctx, code, "")
+}
+
+func (m *Manager) JoinSyncWithDeviceName(ctx context.Context, code, deviceName string) (Status, error) {
+	name := strings.TrimSpace(deviceName)
+	if name != "" && !validDeviceName(name) {
+		return Status{}, ErrInvalidInput
+	}
 	if ctx == nil {
 		return Status{}, ErrInvalidInput
 	}
@@ -484,10 +498,32 @@ func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
 			return Status{}, pendingErr
 		}
 		pendingMatched = hasPending && pending.matches(pairID, payload.InviterRecord.DeviceID, inviteeIdentity, payload.TargetFingerprint)
+		if pendingMatched {
+
+			name = pending.DisplayName
+		}
 	}
 
 	if err := checkInviteFreshness(ctx, remote, freshListing, payload.InviterRecord, payload.DeviceRecord, payload.Keyring, pairID, pendingMatched); err != nil {
 		return Status{}, err
+	}
+
+	inviteeRecord, err := withDeviceDisplayName(payload.DeviceRecord, inviteeIdentity, name)
+	if err != nil {
+		return Status{}, err
+	}
+
+	if !remote.BranchMode() {
+		existing, found, lookupErr := remoteDeviceRecord(ctx, remote, freshListing, inviteeIdentity.DeviceID)
+		if lookupErr != nil {
+			return Status{}, lookupErr
+		}
+		if found {
+			if !sameDeviceApproval(existing, payload.DeviceRecord) || verifyDeviceRecord(existing, payload.InviterRecord.SigningKey) != nil {
+				return Status{}, ErrIntegrity
+			}
+			inviteeRecord = existing
+		}
 	}
 
 	if remote.BranchMode() && !pendingMatched {
@@ -495,11 +531,12 @@ func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
 		if recErr != nil {
 			return Status{}, recErr
 		}
+		pendingRec.DisplayName = name
 		if saveErr := m.savePendingJoin(localKey, pendingRec); saveErr != nil {
 			return Status{}, saveErr
 		}
 	}
-	deviceRaw, err := json.Marshal(payload.DeviceRecord)
+	deviceRaw, err := json.Marshal(inviteeRecord)
 	if err != nil {
 		return Status{}, fmt.Errorf("encode sync device record: %w", err)
 	}
@@ -550,7 +587,7 @@ func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
 		Enabled:            true,
 		IncludeCredentials: payload.IncludeCredentials,
 		AutoSync:           true,
-		DeviceName:         payload.DeviceRecord.Name,
+		DeviceName:         inviteeRecord.effectiveName(),
 		TargetFingerprint:  payload.TargetFingerprint,
 		TargetKind:         string(target.Kind),
 	}
@@ -574,6 +611,7 @@ func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
 	inviterRow := deviceRow{
 		DeviceID:    payload.InviterRecord.DeviceID,
 		Name:        payload.InviterRecord.Name,
+		DisplayName: payload.InviterRecord.DisplayName,
 		SigningKey:  payload.InviterRecord.SigningKey,
 		WrappingKey: payload.InviterRecord.WrappingKey,
 		ApprovedBy:  payload.InviterRecord.ApprovedBy,
@@ -581,7 +619,8 @@ func (m *Manager) JoinSync(ctx context.Context, code string) (Status, error) {
 	}
 	inviteeRow := deviceRow{
 		DeviceID:    payload.DeviceRecord.DeviceID,
-		Name:        payload.DeviceRecord.Name,
+		Name:        inviteeRecord.Name,
+		DisplayName: inviteeRecord.DisplayName,
 		SigningKey:  payload.DeviceRecord.SigningKey,
 		WrappingKey: payload.DeviceRecord.WrappingKey,
 		ApprovedBy:  payload.DeviceRecord.ApprovedBy,

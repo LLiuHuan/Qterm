@@ -45,7 +45,8 @@ func checkInviteFreshness(ctx context.Context, remote syncRemote, listing *remot
 		}
 	}
 	current, found := remoteRecords[inviter.DeviceID]
-	if !found || current != inviter {
+	if !found || !sameDeviceApproval(current, inviter) ||
+		(inviter.DisplayName != "" && (current.DisplayName != inviter.DisplayName || current.DisplayNameSignature != inviter.DisplayNameSignature)) {
 
 		return ErrInviteExpired
 	}

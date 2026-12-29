@@ -45,7 +45,7 @@ export function useAssetState(hostGateway: HostGateway) {
       if (!disposed && version === loadVersion)
         hostLoadError.value = hostErrorMessage(error, t('shell.error.loadHosts'))
     } finally {
-      if (!silent && !disposed && version === loadVersion) loadingHosts.value = false
+      if (!disposed && version === loadVersion) loadingHosts.value = false
     }
   }
 

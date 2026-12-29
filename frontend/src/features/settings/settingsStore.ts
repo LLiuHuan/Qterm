@@ -10,6 +10,7 @@ import { TERMINAL_THEMES, type TerminalThemeId } from '../sessions/terminalTheme
 import { getPreference, PREFERENCE_KEYS, readCachedPreference, setPreference } from '../../services/preferences'
 import { isSupportedLocale, type AppLocale } from '@/locales'
 import { KEYWORD_HIGHLIGHT_PRESETS } from './keywordHighlightPresets'
+import { normalizeTerminalOutputTriggerRules, type TerminalOutputTriggerRule } from './terminalOutputTriggers'
 import { normalizeToolRailOrderSetting, type ToolRailOrder } from './toolRailOrder'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -172,6 +173,16 @@ export interface QtermSettings {
   terminalConfirmMultiLinePaste?: boolean
   terminalCursorBlink?: boolean
 
+  terminalKittyKeyboard?: boolean
+
+  terminalWin32InputMode?: boolean
+
+  terminalInlineImages?: boolean
+
+  terminalDetectFileLinks?: boolean
+
+  terminalFontLigatures?: boolean
+
   terminalRecordCommandHistory?: boolean
   terminalCompletionEnabled?: boolean
   terminalHistoryMinLength?: number
@@ -201,6 +212,8 @@ export interface QtermSettings {
   localShellWorkingDirectory?: string
   keywordHighlightEnabled?: boolean
   keywordHighlightRules?: KeywordHighlightRule[]
+
+  terminalOutputTriggers?: TerminalOutputTriggerRule[]
 
   webSearchEngines?: WebSearchEngineConfig[]
 
@@ -334,6 +347,11 @@ export const DEFAULT_SETTINGS: QtermSettings = {
   terminalScrollback: 5000,
   terminalConfirmMultiLinePaste: true,
   terminalCursorBlink: false,
+  terminalKittyKeyboard: true,
+  terminalWin32InputMode: false,
+  terminalInlineImages: false,
+  terminalDetectFileLinks: true,
+  terminalFontLigatures: false,
   terminalRecordCommandHistory: true,
   terminalCompletionEnabled: true,
   terminalHistoryMinLength: 1,
@@ -356,6 +374,7 @@ export const DEFAULT_SETTINGS: QtermSettings = {
 
   keywordHighlightEnabled: true,
   keywordHighlightRules: DEFAULT_KEYWORD_HIGHLIGHT_RULES,
+  terminalOutputTriggers: [],
 
   webSearchEngines: createDefaultWebSearchEngines(),
   layoutSidebarWidth: 224,
@@ -706,6 +725,11 @@ export function normalizeSettings(value: unknown): QtermSettings {
     'terminalScrollback',
     'terminalConfirmMultiLinePaste',
     'terminalCursorBlink',
+    'terminalKittyKeyboard',
+    'terminalWin32InputMode',
+    'terminalInlineImages',
+    'terminalDetectFileLinks',
+    'terminalFontLigatures',
     'terminalRecordCommandHistory',
     'terminalCompletionEnabled',
     'terminalHistoryMinLength',
@@ -793,6 +817,27 @@ export function normalizeSettings(value: unknown): QtermSettings {
           typeof candidate.terminalCursorBlink === 'boolean'
             ? candidate.terminalCursorBlink
             : DEFAULT_SETTINGS.terminalCursorBlink,
+
+        terminalKittyKeyboard:
+          typeof candidate.terminalKittyKeyboard === 'boolean'
+            ? candidate.terminalKittyKeyboard
+            : DEFAULT_SETTINGS.terminalKittyKeyboard,
+        terminalWin32InputMode:
+          typeof candidate.terminalWin32InputMode === 'boolean'
+            ? candidate.terminalWin32InputMode
+            : DEFAULT_SETTINGS.terminalWin32InputMode,
+        terminalInlineImages:
+          typeof candidate.terminalInlineImages === 'boolean'
+            ? candidate.terminalInlineImages
+            : DEFAULT_SETTINGS.terminalInlineImages,
+        terminalDetectFileLinks:
+          typeof candidate.terminalDetectFileLinks === 'boolean'
+            ? candidate.terminalDetectFileLinks
+            : DEFAULT_SETTINGS.terminalDetectFileLinks,
+        terminalFontLigatures:
+          typeof candidate.terminalFontLigatures === 'boolean'
+            ? candidate.terminalFontLigatures
+            : DEFAULT_SETTINGS.terminalFontLigatures,
         terminalRecordCommandHistory:
           typeof candidate.terminalRecordCommandHistory === 'boolean'
             ? candidate.terminalRecordCommandHistory
@@ -1030,6 +1075,7 @@ export function normalizeSettings(value: unknown): QtermSettings {
         ? candidate.keywordHighlightEnabled
         : DEFAULT_SETTINGS.keywordHighlightEnabled,
     keywordHighlightRules: normalizeKeywordHighlightRules(candidate.keywordHighlightRules),
+    terminalOutputTriggers: normalizeTerminalOutputTriggerRules(candidate.terminalOutputTriggers),
     ...layoutDimensions,
     ...rdpDisplay,
     ...rdpTimeouts,

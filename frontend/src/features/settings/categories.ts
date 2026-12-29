@@ -13,6 +13,7 @@ export type SettingsCategory =
   | 'recordings'
   | 'backup'
   | 'highlight'
+  | 'triggers'
   | 'credentialPrompt'
   | 'rdp'
   | 'about'
@@ -41,7 +42,7 @@ export const SETTINGS_CATEGORY_GROUPS: readonly SettingsCategoryGroup[] = [
   },
   {
     id: 'preference',
-    items: ['application', 'appearance', 'terminal', 'rdp', 'highlight', 'shortcuts', 'ai', 'about'],
+    items: ['application', 'appearance', 'terminal', 'rdp', 'highlight', 'triggers', 'shortcuts', 'ai', 'about'],
   },
 ]
 

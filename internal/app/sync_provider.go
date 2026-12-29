@@ -23,7 +23,8 @@ type syncKnownHostsSource interface {
 }
 
 type appSyncProvider struct {
-	service *Service
+	service        *Service
+	onAssetChanges func([]string)
 
 	knownHosts syncKnownHostsSource
 }
@@ -111,13 +112,19 @@ func (p *appSyncProvider) CaptureState(ctx context.Context, includeCredentials b
 
 	p.service.stateMu.RLock()
 	defer p.service.stateMu.RUnlock()
+	p.service.assetMu.RLock()
+	defer p.service.assetMu.RUnlock()
+	return p.captureStateLocked(ctx, includeCredentials, scope)
+}
+
+func (p *appSyncProvider) captureStateLocked(ctx context.Context, includeCredentials bool, scope []string) (e2esync.StateSnapshot, error) {
 	selection := resolveAppSyncScope(scope, includeCredentials)
 	var assets assetdata.Snapshot
 	var prefs map[string]string
 	needBackupCapture := selection.anyAssetCategory() || selection.credentials ||
 		selection.preferences || selection.ai
 	if needBackupCapture {
-		captured, capturedPrefs, err := p.backup().captureBackupLocked(ctx, includeCredentials)
+		captured, capturedPrefs, err := p.backup().captureBackupWithAssetLock(ctx, includeCredentials)
 		if err != nil {
 			return e2esync.StateSnapshot{}, err
 		}
@@ -189,6 +196,14 @@ func (p *appSyncProvider) CaptureState(ctx context.Context, includeCredentials b
 }
 
 func (p *appSyncProvider) ApplyState(ctx context.Context, state e2esync.StateSnapshot, includeCredentials bool, scope []string) error {
+	return p.applyState(ctx, state, includeCredentials, scope, nil)
+}
+
+func (p *appSyncProvider) ApplyStateIfUnchanged(ctx context.Context, state e2esync.StateSnapshot, includeCredentials bool, scope []string, unchanged func(e2esync.StateSnapshot) (bool, error)) error {
+	return p.applyState(ctx, state, includeCredentials, scope, unchanged)
+}
+
+func (p *appSyncProvider) applyState(ctx context.Context, state e2esync.StateSnapshot, includeCredentials bool, scope []string, unchanged func(e2esync.StateSnapshot) (bool, error)) error {
 	if p == nil || p.service == nil {
 		return errors.New("sync provider is not ready")
 	}
@@ -230,13 +245,37 @@ func (p *appSyncProvider) ApplyState(ctx context.Context, state e2esync.StateSna
 	touchesPreferences := selection.preferences || selection.ai
 
 	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
+	s.assetMu.Lock()
+	var changedKinds []string
+	var applied bool
+	defer func() {
+		s.assetMu.Unlock()
+		s.stateMu.Unlock()
+
+		if applied && len(changedKinds) != 0 && p.onAssetChanges != nil {
+			p.onAssetChanges(changedKinds)
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if unchanged != nil {
+		current, err := p.captureStateLocked(ctx, includeCredentials, scope)
+		if err != nil {
+			return err
+		}
+		same, err := unchanged(current)
+		current.Assets.Clear()
+		if err != nil {
+			return err
+		}
+		if !same {
+			return e2esync.ErrLocalChanged
+		}
+	}
 	var previousAssets assetdata.Snapshot
 	if touchesAssets || touchesPreferences {
-		previousAssets, _, err = p.backup().captureBackupLocked(ctx, true)
+		previousAssets, _, err = p.backup().captureBackupWithAssetLock(ctx, true)
 		if err != nil {
 			return err
 		}
@@ -316,7 +355,7 @@ func (p *appSyncProvider) ApplyState(ctx context.Context, state e2esync.StateSna
 			}
 		}
 		if touchesAssets {
-			if err := p.backup().restoreBackupLocked(rollbackCtx, previousAssets, nil, true); err != nil {
+			if err := p.backup().restoreBackupWithAssetLock(rollbackCtx, previousAssets, nil, true); err != nil {
 				rollbackErrs = append(rollbackErrs, err)
 			}
 		}
@@ -332,7 +371,8 @@ func (p *appSyncProvider) ApplyState(ctx context.Context, state e2esync.StateSna
 			return mergeErr
 		}
 		defer merged.Clear()
-		if err := p.backup().restoreBackupLocked(ctx, merged, nil, true); err != nil {
+		changedKinds = syncAssetChangeKinds(previousAssets, merged)
+		if err := p.backup().restoreBackupWithAssetLock(ctx, merged, nil, true); err != nil {
 			return err
 		}
 	}
@@ -357,6 +397,7 @@ func (p *appSyncProvider) ApplyState(ctx context.Context, state e2esync.StateSna
 			return rollback(err)
 		}
 	}
+	applied = true
 	return nil
 }
 

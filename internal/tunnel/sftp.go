@@ -15,6 +15,8 @@ import (
 
 var (
 	ErrFileSystemNotReady = errors.New("SSH file system is not ready")
+
+	ErrSFTPSubsystemUnavailable = errors.New("SFTP subsystem is unavailable")
 )
 
 type FileSystem struct {

@@ -485,6 +485,36 @@ func (s *managedSession) openTransferFileSystem(ctx context.Context, expectedSiz
 	return transferFileSystem, nil
 }
 
+func (s *managedSession) openSCPTransfer(ctx context.Context) (SessionTransferFileSystem, error) {
+	if ctx == nil {
+		return nil, errors.New("SCP transfer context is nil")
+	}
+	select {
+	case <-s.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	s.mu.RLock()
+	if s.snapshot.State != model.SessionStateConnected || s.connection == nil {
+		s.mu.RUnlock()
+		return nil, ErrSessionNotConnected
+	}
+	connection, ok := s.connection.(scpTransferCapableConnection)
+	s.mu.RUnlock()
+	if !ok {
+		return nil, ErrSessionFileSystemUnsupported
+	}
+	fileSystem, err := connection.OpenSCPTransfer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if fileSystem == nil {
+		return nil, ErrSessionFileSystemUnsupported
+	}
+	return fileSystem, nil
+}
+
 func (s *managedSession) planTransferConnections(
 	ctx context.Context,
 	connection fileSystemCapableConnection,

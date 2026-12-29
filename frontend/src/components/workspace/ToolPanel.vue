@@ -22,6 +22,7 @@ import {
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import SftpPanel from '../../features/sftp/SftpPanel.vue'
+import type { SftpRevealRequest } from '../../features/sftp/sftpReveal'
 import DockerPanel from '../../features/docker/DockerPanel.vue'
 import DockerDiskUsageBadge from '../../features/docker/DockerDiskUsageBadge.vue'
 import { emptyDiskUsageState, type DockerDiskUsageState } from '../../features/docker/diskUsage'
@@ -91,6 +92,8 @@ const props = defineProps<{
 
   dockerGateway: DockerGateway
   sftpAvailable: boolean
+
+  sftpRevealRequest?: SftpRevealRequest | null
 
   availableHosts?: Array<{ id: string; name: string; address?: string }>
   dark?: boolean
@@ -189,6 +192,8 @@ const emit = defineEmits<{
   updateTerminalTheme: [kind: 'light' | 'dark', id: TerminalThemeId]
 
   'focus-terminal': []
+
+  sftpRevealHandled: []
 }>()
 
 const dockerDiskUsage = ref<DockerDiskUsageState>(emptyDiskUsageState())
@@ -1109,6 +1114,8 @@ function handleAssetsImported(): void {
         :show-hidden-files="props.activeHost?.sftpShowHiddenFiles || 'inherit'"
         :default-directory="props.activeHost?.sftpDefaultDirectory || ''"
         :sudo-user="props.activeSession?.sftpSudoUser"
+        :reveal-request="props.sftpRevealRequest ?? null"
+        @reveal-handled="emit('sftpRevealHandled')"
         hide-modified-column
       />
 

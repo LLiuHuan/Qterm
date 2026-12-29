@@ -1,7 +1,6 @@
 package tunnel
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -42,8 +41,6 @@ func (c *Connector) ProbeHostKeys(
 			_ = relays[index].Close()
 		}
 	}()
-
-	accepted := make(map[string]ssh.PublicKey, len(legs))
 	total := len(legs)
 	for index := 0; index <= total; index++ {
 		segment := target
@@ -69,14 +66,12 @@ func (c *Connector) ProbeHostKeys(
 		if err := collect(hopIndex, label, address, key, known); err != nil {
 			return err
 		}
-		if index == total {
+		if index == total || !known {
+
 			break
 		}
-		if !known {
-			accepted[address] = key
-		}
 
-		relay, err := c.probeRelay(segmentCtx, legs[index], dial, accepted, verify)
+		relay, err := c.probeRelay(segmentCtx, legs[index], dial, verify)
 		if err != nil {
 			return HopConnectError(err, index)
 		}
@@ -137,9 +132,9 @@ func (c *Connector) probeHostKey(
 
 				hostKeyErr.Challenge.HopIndex = hopIndex
 				hostKeyErr.Challenge.HopLabel = label
-				if hostKeyErr.Challenge.Issue == HostKeyIssueChanged {
-					verifyFailure = hostKeyErr
+				if hostKeyErr.Challenge.Issue == HostKeyIssueChanged || hopIndex > 0 {
 
+					verifyFailure = hostKeyErr
 					return hostKeyErr
 				}
 
@@ -179,25 +174,20 @@ func (c *Connector) probeRelay(
 	ctx context.Context,
 	leg Hop,
 	dial DialerFunc,
-	accepted map[string]ssh.PublicKey,
 	verify ssh.HostKeyCallback,
 ) (*Connection, error) {
 	callback := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-		if expected, ok := accepted[hostname]; ok && publicKeysEqual(expected, key) {
-			return nil
+		err := verify(hostname, remote, key)
+		var challenge *HostKeyError
+		if errors.As(err, &challenge) {
+			hop := connecttrace.HopFrom(ctx)
+			challenge.Challenge.HopIndex = hop.Index
+			challenge.Challenge.HopLabel = hop.Label
 		}
-		return verify(hostname, remote, key)
+		return err
 	}
-
 	relay := &Connector{dialContext: c.dialContext, hostKey: callback, timeout: c.timeout}
 	return relay.connectOver(ctx, leg.Target, leg.Auth, dial)
-}
-
-func publicKeysEqual(left, right ssh.PublicKey) bool {
-	if left == nil || right == nil {
-		return false
-	}
-	return bytes.Equal(left.Marshal(), right.Marshal())
 }
 
 func probeSegmentFailure(err error, index, total int) error {

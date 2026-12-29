@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
-import { Copy, ExternalLink, FileArchive, Globe, Terminal } from '@lucide/vue'
+import { Copy, ExternalLink, FileArchive, FolderOpen, Globe, Terminal } from '@lucide/vue'
 import type { TerminalActionLinkAction, TerminalActionLinkActionId } from './terminalActionLinkActions'
 import { useI18n } from '../../locales'
 
@@ -29,6 +29,8 @@ const ICONS: Record<TerminalActionLinkActionId, Component> = {
   openInBrowser: Globe,
   copyIpv4: Copy,
   copyArchive: FileArchive,
+  openFile: FolderOpen,
+  copyFilePath: Copy,
 }
 
 const items = computed(() =>

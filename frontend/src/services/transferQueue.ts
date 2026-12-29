@@ -9,7 +9,8 @@ export function transferQueueAction(
 ): TransferQueueAction | undefined {
   if (transfer.state === 'failed') return 'retry'
   if (transfer.state === 'paused') return gateway.resumeSFTPTransfer ? 'resume' : 'cancel'
-  if (transfer.state === 'running' && transfer.direction === 'upload' && gateway.pauseSFTPTransfer) return 'pause'
+  const resumable = transfer.resumable ?? transfer.direction === 'upload'
+  if (transfer.state === 'running' && resumable && gateway.pauseSFTPTransfer) return 'pause'
   if (transfer.state === 'queued' || transfer.state === 'running') return 'cancel'
   return undefined
 }

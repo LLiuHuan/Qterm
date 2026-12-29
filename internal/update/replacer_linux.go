@@ -12,16 +12,12 @@ import (
 )
 
 func (s *Service) launchReplacer(_ context.Context, stagedPath, executable string) error {
-	script, err := writeHelperScript(s.helperScriptDir(), "qterm-update.sh", linuxReplacerScript())
+	expected, err := s.verifiedUnixUpdateHash(stagedPath)
 	if err != nil {
-		slog.Warn("update replacer script write failed",
-			"event", "update.replace.script_failed",
-			"target", executable,
-			"error", err,
-		)
-		return installFailed("helper")
+		return err
 	}
-	command := exec.Command("/bin/sh", script, strconv.Itoa(os.Getpid()), executable, stagedPath)
+
+	command := exec.Command("/bin/sh", "-c", linuxReplacerScript(), "qterm-update", strconv.Itoa(os.Getpid()), executable, stagedPath, expected)
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := command.Start(); err != nil {
 		slog.Warn("update replacer spawn failed",

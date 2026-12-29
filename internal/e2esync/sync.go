@@ -1,7 +1,6 @@
 package e2esync
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -66,8 +65,8 @@ func (m *Manager) SyncNow(ctx context.Context) (SyncResult, error) {
 	if m == nil || providersMissing(m.provider, m.targets) {
 		return SyncResult{}, ErrInvalidInput
 	}
-	if !m.opMu.TryLock() {
-		return SyncResult{}, ErrBusy
+	if err := m.waitForOperation(ctx); err != nil {
+		return SyncResult{}, err
 	}
 	defer m.opMu.Unlock()
 
@@ -98,9 +97,14 @@ func (m *Manager) SyncNow(ctx context.Context) (SyncResult, error) {
 const syncConcurrentAttempts = 4
 
 func (m *Manager) runSyncWithConcurrentRetry(ctx context.Context, ss *stateStore, cfg Config) (result SyncResult, err error) {
+	defer func() {
+		if m.syncResultHook != nil && ctx.Err() == nil {
+			m.syncResultHook(result, err)
+		}
+	}()
 	for attempt := 0; attempt < syncConcurrentAttempts; attempt++ {
 		result, err = m.runSync(ctx, ss, cfg)
-		if err == nil || ctx.Err() != nil || !errors.Is(err, backup.ErrTargetConcurrentUpdate) {
+		if err == nil || ctx.Err() != nil || (!errors.Is(err, backup.ErrTargetConcurrentUpdate) && !errors.Is(err, ErrLocalChanged)) {
 			return result, err
 		}
 		reloaded, configured, loadErr := ss.loadConfig(ctx)
@@ -228,7 +232,57 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 	}
 	dirty := make(map[string]bool)
 
+	priorGroups := make(map[string]*primaryRow)
+	for key, row := range rows {
+		if (row.Collection == collectionGroup || row.Collection == collectionSnippetGrp) && !row.Deleted {
+			priorGroups[key] = row
+		}
+	}
+
 	pendingOps := make([]outboxEntry, 0)
+	enqueueLocal := func(key, coll, id string, data []byte, deleted bool, seen map[string]uint64) error {
+		vv := incrementVV(seen, selfID)
+		if hlcCursor+1 > nowMillis {
+			hlcCursor++
+		} else {
+			hlcCursor = nowMillis
+		}
+		seq := nextSeq
+		nextSeq++
+		op, err := sealOp(opRecord{
+			Format:  opFormat,
+			Epoch:   epochID,
+			Origin:  selfID,
+			Seq:     seq,
+			Record:  recordHash(coll, id),
+			HLC:     hlcCursor,
+			Version: vv,
+			Deleted: deleted,
+		}, epochKey, opPlaintext{Version: 1, Collection: coll, RecordID: id, Data: data})
+		if err != nil {
+			return err
+		}
+		rawOp, err := json.Marshal(op)
+		if err != nil {
+			return fmt.Errorf("encode sync operation: %w", err)
+		}
+		remoteKey := opObjectKey(selfID, seq)
+		pendingOps = append(pendingOps, outboxEntry{Seq: seq, Key: remoteKey, Raw: rawOp})
+		rows[key] = &primaryRow{
+			Key:        key,
+			Collection: coll,
+			RecordID:   id,
+			Data:       data,
+			Deleted:    deleted,
+			HLC:        hlcCursor,
+			VV:         vv,
+			SeenVV:     cloneVV(vv),
+			Origin:     selfID,
+			OpSeq:      seq,
+		}
+		dirty[key] = true
+		return nil
+	}
 	for _, key := range sortedSyncKeys(captured, rows) {
 		row, exists := rows[key]
 		record, inCapture := captured[key]
@@ -244,7 +298,7 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 		}
 		changed := false
 		if inCapture {
-			if !exists || row.Deleted || !bytes.Equal(row.Data, record.Data) {
+			if !exists || row.Deleted || !equalSyncRecordData(record.Collection, row.Data, record.Data) {
 				changed = true
 			}
 		} else if exists && !row.Deleted {
@@ -266,54 +320,8 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 		if exists {
 			seen = cloneVV(row.SeenVV)
 		}
-		vv := incrementVV(seen, selfID)
-		if hlcCursor+1 > nowMillis {
-			hlcCursor++
-		} else {
-			hlcCursor = nowMillis
-		}
-		seq := nextSeq
-		nextSeq++
-		op, err := sealOp(opRecord{
-			Format:  opFormat,
-			Epoch:   epochID,
-			Origin:  selfID,
-			Seq:     seq,
-			Record:  recordHash(coll, id),
-			HLC:     hlcCursor,
-			Version: vv,
-			Deleted: deleted,
-		}, epochKey, opPlaintext{Version: 1, Collection: coll, RecordID: id, Data: data})
-		if err != nil {
+		if err := enqueueLocal(key, coll, id, data, deleted, seen); err != nil {
 			return result, err
-		}
-		rawOp, err := json.Marshal(op)
-		if err != nil {
-			return result, fmt.Errorf("encode sync operation: %w", err)
-		}
-		remoteKey := opObjectKey(selfID, seq)
-		pendingOps = append(pendingOps, outboxEntry{Seq: seq, Key: remoteKey, Raw: rawOp})
-		rows[key] = &primaryRow{
-			Key:        key,
-			Collection: coll,
-			RecordID:   id,
-			Data:       data,
-			Deleted:    deleted,
-			HLC:        hlcCursor,
-			VV:         vv,
-			SeenVV:     cloneVV(vv),
-			Origin:     selfID,
-			OpSeq:      seq,
-		}
-		dirty[key] = true
-	}
-
-	if err := branchPreflightOps(listing, identity, pendingOps); err != nil {
-		return result, err
-	}
-	for _, entry := range pendingOps {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO outbox(seq, remote_key, op_json) VALUES(?,?,?)`, entry.Seq, entry.Key, entry.Raw); err != nil {
-			return result, fmt.Errorf("enqueue sync operation: %w", err)
 		}
 	}
 
@@ -366,7 +374,8 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 		if winnerIncoming {
 			winner, loser = incoming, current
 		}
-		if concurrent && !loser.Deleted {
+
+		if concurrent && !loser.Deleted && (winner.Deleted || !equalSyncConflictContent(winner.Collection, winner.RecordID, winner.Data, loser.Data)) {
 			conflicts = append(conflicts, conflictRow{
 				ID:         conflictIdentifier(winner.Key, loser.Origin, loser.OpSeq),
 				RecordKey:  winner.Key,
@@ -386,6 +395,76 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 		dirty[winner.Key] = true
 	}
 
+	for _, key := range sortedSyncKeys(nil, rows) {
+		row := rows[key]
+		repaired, groupKey, err := repairDeletedGroupReference(row, rows, selection)
+		if err != nil {
+			return result, err
+		}
+		if repaired == nil {
+			continue
+		}
+		conflicted, err := hasUnresolvedRecordConflict(ctx, tx, row, conflicts)
+		if err != nil {
+			return result, err
+		}
+		if conflicted {
+
+			prior := priorGroups[groupKey]
+			deletedGroup := rows[groupKey]
+			groupConflicted, err := hasUnresolvedRecordConflict(ctx, tx, deletedGroup, conflicts)
+			if err != nil {
+				return result, err
+			}
+			if prior == nil || groupConflicted {
+				return result, ErrApplyFailed
+			}
+			if err := enqueueLocal(groupKey, prior.Collection, prior.RecordID, prior.Data, false, vvUnion(deletedGroup.SeenVV, deletedGroup.VV)); err != nil {
+				return result, err
+			}
+			continue
+		}
+		if err := enqueueLocal(key, row.Collection, row.RecordID, repaired, false, vvUnion(row.SeenVV, row.VV)); err != nil {
+			return result, err
+		}
+	}
+
+	cycleRoots, err := groupHierarchyCycleRoots(rows, selection)
+	if err != nil {
+		return result, err
+	}
+	for _, key := range cycleRoots {
+		row := rows[key]
+		conflicted, err := hasUnresolvedRecordConflict(ctx, tx, row, conflicts)
+		if err != nil {
+			return result, err
+		}
+		if conflicted {
+			return result, ErrApplyFailed
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(row.Data, &fields); err != nil {
+			return result, ErrIntegrity
+		}
+		delete(fields, "parentId")
+		repaired, err := json.Marshal(fields)
+		if err != nil {
+			return result, err
+		}
+		if err := enqueueLocal(key, row.Collection, row.RecordID, repaired, false, vvUnion(row.SeenVV, row.VV)); err != nil {
+			return result, err
+		}
+	}
+
+	if err := branchPreflightOps(listing, identity, pendingOps); err != nil {
+		return result, err
+	}
+	for _, entry := range pendingOps {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO outbox(seq, remote_key, op_json) VALUES(?,?,?)`, entry.Seq, entry.Key, entry.Raw); err != nil {
+			return result, fmt.Errorf("enqueue sync operation: %w", err)
+		}
+	}
+
 	finalRecords := make(map[string]syncRecord, len(rows))
 	for key, row := range rows {
 		if row.Deleted {
@@ -400,8 +479,8 @@ func (m *Manager) runSync(ctx context.Context, ss *stateStore, cfg Config) (resu
 		if err != nil {
 			return result, fmt.Errorf("%w: %v", ErrApplyFailed, err)
 		}
-		if err := m.provider.ApplyState(ctx, state, cfg.IncludeCredentials, cfg.Scope); err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if err := m.applyIfUnchanged(ctx, state, cfg.IncludeCredentials, cfg.Scope, captured); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrLocalChanged) {
 				return result, err
 			}
 			return result, fmt.Errorf("%w: %v", ErrApplyFailed, err)
@@ -490,6 +569,10 @@ func (m *Manager) captureCanonical(ctx context.Context, includeCredentials bool,
 	if err != nil {
 		return nil, err
 	}
+	return canonicalStateRecords(state, includeCredentials, scope)
+}
+
+func canonicalStateRecords(state StateSnapshot, includeCredentials bool, scope []string) (map[string]syncRecord, error) {
 	records, err := recordsFromStateScope(state, includeCredentials, scope)
 	if err != nil {
 		return nil, err
@@ -503,6 +586,32 @@ func (m *Manager) captureCanonical(ctx context.Context, includeCredentials bool,
 		records[key] = rec
 	}
 	return records, nil
+}
+
+func (m *Manager) applyIfUnchanged(ctx context.Context, state StateSnapshot, includeCredentials bool, scope []string, expected map[string]syncRecord) error {
+	check := func(current StateSnapshot) (bool, error) {
+		records, err := canonicalStateRecords(current, includeCredentials, scope)
+		if err != nil {
+			return false, err
+		}
+		return equalRecordMaps(records, expected), nil
+	}
+	if provider, ok := m.provider.(conditionalStateProvider); ok {
+		return provider.ApplyStateIfUnchanged(ctx, state, includeCredentials, scope, check)
+	}
+
+	current, err := m.provider.CaptureState(ctx, includeCredentials, scope)
+	if err != nil {
+		return err
+	}
+	same, err := check(current)
+	if err != nil {
+		return err
+	}
+	if !same {
+		return ErrLocalChanged
+	}
+	return m.provider.ApplyState(ctx, state, includeCredentials, scope)
 }
 
 func (m *Manager) pushOutbox(ctx context.Context, ss *stateStore, remote syncRemote, identity deviceIdentity) (pushed, pending int, err error) {
@@ -863,7 +972,7 @@ func equalRecordMaps(a, b map[string]syncRecord) bool {
 	}
 	for key, rec := range a {
 		other, ok := b[key]
-		if !ok || rec.Collection != other.Collection || rec.RecordID != other.RecordID || !bytes.Equal(rec.Data, other.Data) {
+		if !ok || rec.Collection != other.Collection || rec.RecordID != other.RecordID || !equalSyncRecordData(rec.Collection, rec.Data, other.Data) {
 			return false
 		}
 	}

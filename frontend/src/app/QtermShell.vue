@@ -60,6 +60,9 @@ import type { RdpWorkspaceTab, WorkspaceTabOrderEntry } from '../components/work
 import { IconButton, ResizeHandle, SessionOverlay } from '../components/common'
 import { PanelTop, SquareTerminal } from '@lucide/vue'
 import SftpWorkspace from '../features/sftp/SftpWorkspace.vue'
+import type { SftpRevealRequest } from '../features/sftp/sftpReveal'
+import { copyTerminalFilePath } from '../features/sessions/terminalActionLinkActions'
+import type { TerminalFileLinkTarget } from '../features/sessions/terminalActionLinks'
 import { useTransferState } from '../composables/useTransferState'
 import { claimSession, claimTransfer, currentOwnership, filterOwnedItems } from '../services/transferOwnership'
 import { useSessionWindowHandover } from '../composables/useSessionWindowHandover'
@@ -81,6 +84,7 @@ import RemoteAuthDialog from '../components/dialogs/RemoteAuthDialog.vue'
 import { stashHostCredential, dropHostCredential } from '../features/remotedesktop/pendingHostCredential'
 import AiChatDialog from '../components/dialogs/AiChatDialog.vue'
 import AiReminderToaster from '../features/ai/AiReminderToaster.vue'
+import McpApprovalPrompt from '../features/settings/McpApprovalPrompt.vue'
 import ImportConfigDialog from '../components/dialogs/ImportConfigDialog.vue'
 import ExportConfigDialog from '../components/dialogs/ExportConfigDialog.vue'
 import {
@@ -322,6 +326,11 @@ const {
   terminalScrollback,
   terminalConfirmMultiLinePaste,
   terminalCursorBlink,
+  terminalKittyKeyboard,
+  terminalWin32InputMode,
+  terminalInlineImages,
+  terminalDetectFileLinks,
+  terminalFontLigatures,
   terminalRecordCommandHistory,
   terminalCompletionEnabled,
   terminalHistoryMinLength,
@@ -377,6 +386,8 @@ const {
   keywordHighlightRules,
   setKeywordHighlightEnabled,
   setKeywordHighlightRules,
+  terminalOutputTriggers,
+  setTerminalOutputTriggers,
   shortcuts,
   setShortcut,
   sidebarWidth,
@@ -2042,6 +2053,9 @@ function toggleAssetLibrary(): void {
 
 const renderedTool = ref<ToolPanel>('sftp')
 
+const sftpRevealRequest = ref<SftpRevealRequest | null>(null)
+let sftpRevealSequence = 0
+
 const suppressToolTransition = ref(false)
 
 const toolStateMap = ref<Record<string, ToolPanel | null>>({})
@@ -2112,6 +2126,8 @@ watch([terminalHistoryMinLength, terminalHistoryMaxLength], ([min, max]) => setC
 watch(
   activeSessionId,
   (newId, oldId) => {
+    sftpRevealRequest.value = null
+
     activeSftpTabId.value = null
     activeRdpTabId.value = null
     if (oldId) rememberToolState(oldId, activeTool.value)
@@ -2184,6 +2200,22 @@ async function openSftpForSession(sessionId?: string): Promise<void> {
   sftpTabs.value.push(tab)
   activeRdpTabId.value = null
   activeSftpTabId.value = tab.id
+}
+
+function revealSftpFile(sessionId: string, target: TerminalFileLinkTarget): void {
+  const session = sessions.value.find((item) => item.id === sessionId)
+  const canReveal =
+    sessionId === activeSessionId.value &&
+    session?.kind === 'ssh' &&
+    session.state === 'connected' &&
+    sftpAvailable.value &&
+    !workspaceSplit.value
+  if (!canReveal) {
+    void copyTerminalFilePath(target.path)
+    return
+  }
+  activeTool.value = 'sftp'
+  sftpRevealRequest.value = { id: ++sftpRevealSequence, sessionId, path: target.path }
 }
 
 registerSnippetCreator((content) => {
@@ -2873,6 +2905,11 @@ onBeforeUnmount(() => {
           :terminal-mac-option-is-meta="terminalMacOptionIsMeta"
           :terminal-cursor-blink="terminalCursorBlink"
           :terminal-cursor-style="terminalCursorStyle"
+          :terminal-kitty-keyboard="terminalKittyKeyboard"
+          :terminal-win32-input-mode="terminalWin32InputMode"
+          :terminal-inline-images="terminalInlineImages"
+          :terminal-detect-file-links="terminalDetectFileLinks"
+          :terminal-font-ligatures="terminalFontLigatures"
           :terminal-right-click-behavior="terminalRightClickBehavior"
           :terminal-modifier-right-click-behavior="terminalModifierRightClickBehavior"
           :modifier-key-label="modifierKeyLabel"
@@ -2884,6 +2921,7 @@ onBeforeUnmount(() => {
           :tab-double-click-behavior="tabDoubleClickBehavior"
           :keyword-highlight-enabled="keywordHighlightEnabled"
           :keyword-highlight-rules="keywordHighlightRules"
+          :terminal-output-triggers="terminalOutputTriggers"
           :credential-prompt-rules="credentialPromptRules"
           :credentials="credentialPromptOptions"
           :type-credential="typeCredentialIntoSession"
@@ -2936,6 +2974,7 @@ onBeforeUnmount(() => {
           @select-sftp="selectSftpTab"
           @close-sftp="closeSftpTab"
           @open-sftp="openSftpForSession"
+          @reveal-file="revealSftpFile"
           @ai-analyze="analyzeWithAI"
           @split-change="onSplitChange"
         >
@@ -3051,12 +3090,14 @@ onBeforeUnmount(() => {
           @manage-credentials="openOtpManagement"
           @manage-forwards="openPortForwardManagement"
           :sftp-available="sftpAvailable"
+          :sftp-reveal-request="sftpRevealRequest"
           :directory-follow-mode="sftpDirectoryFollowMode"
           :auto-directory-follow="sftpAutoDirectoryFollow"
           :dark="isDark"
           :terminal-light-theme="terminalLightTheme"
           :terminal-dark-theme="terminalDarkTheme"
           @close="closeActiveTool"
+          @sftp-reveal-handled="sftpRevealRequest = null"
           @update:forwards="setPortForwards"
           @update:forward-groups="setPortForwardGroups"
           @update:otp-entries="setOtpEntries"
@@ -3274,6 +3315,11 @@ onBeforeUnmount(() => {
       :scrollback="terminalScrollback"
       :confirm-multi-line-paste="terminalConfirmMultiLinePaste"
       :cursor-blink="terminalCursorBlink"
+      :kitty-keyboard="terminalKittyKeyboard"
+      :win32-input-mode="terminalWin32InputMode"
+      :inline-images="terminalInlineImages"
+      :detect-file-links="terminalDetectFileLinks"
+      :font-ligatures="terminalFontLigatures"
       :record-command-history="terminalRecordCommandHistory"
       :completion-enabled="terminalCompletionEnabled"
       :history-min-length="terminalHistoryMinLength"
@@ -3322,6 +3368,7 @@ onBeforeUnmount(() => {
       :window-remember-position="windowRememberPosition"
       :keyword-highlight-enabled="keywordHighlightEnabled"
       :keyword-highlight-rules="keywordHighlightRules"
+      :terminal-output-triggers="terminalOutputTriggers"
       :local-shell-path="localShellPath"
       :local-shell-working-directory="localShellWorkingDirectory"
       :shortcuts="shortcuts"
@@ -3387,6 +3434,11 @@ onBeforeUnmount(() => {
       @update:scrollback="setTerminalScrollback($event)"
       @update:confirm-multi-line-paste="setTerminalSetting('terminalConfirmMultiLinePaste', $event)"
       @update:cursor-blink="setTerminalSetting('terminalCursorBlink', $event)"
+      @update:kitty-keyboard="setTerminalSetting('terminalKittyKeyboard', $event)"
+      @update:win32-input-mode="setTerminalSetting('terminalWin32InputMode', $event)"
+      @update:inline-images="setTerminalSetting('terminalInlineImages', $event)"
+      @update:detect-file-links="setTerminalSetting('terminalDetectFileLinks', $event)"
+      @update:font-ligatures="setTerminalSetting('terminalFontLigatures', $event)"
       @update:record-command-history="setTerminalSetting('terminalRecordCommandHistory', $event)"
       @update:completion-enabled="setTerminalSetting('terminalCompletionEnabled', $event)"
       @update:history-min-length="setTerminalNumberSetting('terminalHistoryMinLength', $event)"
@@ -3432,6 +3484,7 @@ onBeforeUnmount(() => {
       @update:window-remember-position="setAppSetting('windowRememberPosition', $event)"
       @update:keyword-highlight-enabled="setKeywordHighlightEnabled"
       @update:keyword-highlight-rules="setKeywordHighlightRules"
+      @update:terminal-output-triggers="setTerminalOutputTriggers"
       @update:shortcut="setShortcut"
       @setup="setupMasterPassword"
       @unlock="unlockWithPassword"
@@ -3446,7 +3499,6 @@ onBeforeUnmount(() => {
       @lock="lockCredentialVault"
       @update:forwards="setPortForwards"
       @update:forward-groups="setPortForwardGroups"
-      @resources-imported="resourcesImported"
     />
     <SnippetsSettingsPanel ref="standaloneSnippetPanel" standalone />
     <GroupEditorDialog
@@ -3529,6 +3581,8 @@ onBeforeUnmount(() => {
     <TransferConflictDialog />
     <SftpTransferConflicts :gateway="sftpGateway" :primary-window="isMainWindow" />
     <AiReminderToaster />
+
+    <McpApprovalPrompt v-if="isMainWindow" />
 
     <QtermToaster
       v-if="toastEngine === 'sonner'"
