@@ -196,7 +196,7 @@ sudo apt update
 sudo apt install ./qterm-linux-amd64.deb
 ```
 
-Lancez-le depuis le menu des applications ou avec `qterm` dans un terminal. Pour mettre à niveau, téléchargez le nouveau DEB et répétez la même commande.
+Lancez-le depuis le menu des applications ou avec `lliuhuan-qterm` dans un terminal. Pour les mises à niveau suivantes, téléchargez le nouveau DEB et répétez la même commande. Le nom interne est désormais `lliuhuan-qterm` ; le paquet Debian `qterm` est un autre client BBS. Avant de migrer depuis un ancien DEB officiel, vérifiez son identité selon les [instructions de migration](README.en.md#linux). Ne supprimez pas le paquet `qterm` sans cette vérification.
 
 **Famille Fedora / RHEL : paquet RPM**
 

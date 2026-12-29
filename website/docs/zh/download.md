@@ -22,7 +22,9 @@ Apple Silicon Mac 选择 ARM64，Intel Mac 选择 x64（amd64）。Windows / Lin
 
 ## Linux
 
-需要图形桌面与匹配的 GTK 4 / WebKitGTK 6.0 运行库。按发行版选择 DEB、RPM、AppImage 或 tar.gz。较旧发行版不保证兼容；AppImage 也可能需要 FUSE。具体要求与操作见[官方安装说明](https://github.com/LLiuHuan/Qterm/blob/v0.0.16/README.md#安装)。
+需要图形桌面与匹配的 GTK 4 / WebKitGTK 6.0 运行库。按发行版选择 DEB、RPM、AppImage 或 tar.gz。较旧发行版不保证兼容；AppImage 也可能需要 FUSE。具体要求与操作见[官方安装说明](https://github.com/LLiuHuan/Qterm/blob/master/README.md#linux)。
+
+DEB 新版使用独立包名 `lliuhuan-qterm`，文件名仍为 `qterm-linux-<架构>.deb`。不要从 Debian 仓库直接安装同名 `qterm`（这是另一款 BBS 客户端）。如果此前安装过官方旧 DEB，请先按安装说明核实旧包身份并迁移；不要盲目删除旧包。
 
 ## 校验与升级
 

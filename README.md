@@ -244,7 +244,9 @@ sudo apt update
 sudo apt install ./qterm-linux-amd64.deb
 ```
 
-安装后从应用菜单启动，或在终端执行 `qterm`。升级时下载新版 DEB，并重复安装命令。
+安装后从应用菜单启动，或在终端执行 `lliuhuan-qterm`。新版 DEB 内部包名为 `lliuhuan-qterm`，下载文件名不变；不要用 `apt install qterm` 安装本项目，因为 Debian 的同名包是另一个 BBS 客户端。以后升级下载新版 DEB 并重复安装命令。
+
+**旧官方 DEB 迁移（仅首次）：** 先退出应用、备份应用数据，并用 `dpkg-query -W -f='${Status} ${Package} ${Version} ${Homepage}\n' qterm` 核对旧包身份。如果确认状态为 `install ok installed` 且 Homepage 为 `https://github.com/LLiuHuan/Qterm`，先运行 `apt-get -s remove qterm` 查看移除计划；确认不会移除其它需要的软件包后，才运行 `sudo apt remove qterm` 移除旧官方程序包（不要 purge，也不要删除用户数据目录），再安装新版 DEB。若 Homepage 不匹配、缺失或无法确认，**不要移除 qterm**；无关的 Debian BBS 包可以保留。
 
 **Fedora / RHEL 系：RPM 包**
 

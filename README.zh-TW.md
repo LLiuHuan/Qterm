@@ -196,7 +196,7 @@ sudo apt update
 sudo apt install ./qterm-linux-amd64.deb
 ```
 
-安裝後從應用程式選單啟動，或在終端執行 `qterm`。升級時下載新版 DEB，再次執行安裝命令。
+安裝後從應用程式選單啟動，或在終端執行 `lliuhuan-qterm`。後續升級時下載新版 DEB，再次執行安裝命令。新版內部套件名稱為 `lliuhuan-qterm`；Debian 的同名 `qterm` 套件是另一款 BBS 用戶端。從舊官方 DEB 遷移前請依照[遷移說明](README.md#linux)核對舊套件的身分，未確認前不要移除 `qterm`。
 
 **Fedora / RHEL 系列：RPM 套件**
 

@@ -196,7 +196,7 @@ sudo apt update
 sudo apt install ./qterm-linux-amd64.deb
 ```
 
-アプリケーションメニューから起動するか、ターミナルで `qterm` を実行してください。更新時は新しい DEB をダウンロードし、同じインストールコマンドを実行します。
+アプリケーションメニューから起動するか、ターミナルで `lliuhuan-qterm` を実行してください。以降の更新時は新しい DEB をダウンロードし、同じインストールコマンドを実行します。新しい内部パッケージ名は `lliuhuan-qterm` です。Debian の `qterm` は別の BBS クライアントです。旧公式 DEB からの移行時は [移行手順](README.en.md#linux) に従い、パッケージの識別情報を確認するまで `qterm` を削除しないでください。
 
 **Fedora / RHEL 系：RPM パッケージ**
 

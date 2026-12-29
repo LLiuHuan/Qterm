@@ -196,7 +196,9 @@ sudo apt update
 sudo apt install ./qterm-linux-amd64.deb
 ```
 
-Launch it from the application menu or run `qterm` in a terminal. Download the new DEB and repeat the same install command to upgrade.
+Launch it from the application menu or run `lliuhuan-qterm` in a terminal. The new DEB uses the internal package name `lliuhuan-qterm`; the download filename is unchanged. Do not use `apt install qterm` for this project: Debian's package with that name is an unrelated BBS client. For subsequent upgrades, download the new DEB and repeat the same install command.
+
+**One-time migration from the old official DEB:** Quit the app, back up application data, and check the old package identity with `dpkg-query -W -f='${Status} ${Package} ${Version} ${Homepage}\n' qterm`. Only if its status is `install ok installed` and Homepage is `https://github.com/LLiuHuan/Qterm`, preview the removal plan with `apt-get -s remove qterm`. If no other packages you need would be removed, run `sudo apt remove qterm` to remove the old official program package (do not purge or remove the user data directory), then install the new DEB. If Homepage differs, is missing or cannot be confirmed, **do not remove qterm**; the unrelated Debian BBS package can remain installed.
 
 **Fedora / RHEL family: RPM package**
 

@@ -22,7 +22,9 @@ Use the setup EXE or extract the complete ZIP and run `qterm.exe`. Portable ZIPs
 
 ## Linux
 
-Requires a graphical desktop and compatible GTK 4 / WebKitGTK 6.0 libraries. Choose DEB, RPM, AppImage or tar.gz for your distribution. Older distributions are not guaranteed compatible; AppImage may also require FUSE. See the [official installation guide](https://github.com/LLiuHuan/Qterm/blob/v0.0.16/README.en.md#installation).
+Requires a graphical desktop and compatible GTK 4 / WebKitGTK 6.0 libraries. Choose DEB, RPM, AppImage or tar.gz for your distribution. Older distributions are not guaranteed compatible; AppImage may also require FUSE. See the [official installation guide](https://github.com/LLiuHuan/Qterm/blob/master/README.en.md#linux).
+
+New DEBs use the distinct internal name `lliuhuan-qterm`; the download filename remains `qterm-linux-<arch>.deb`. Do not install the unrelated Debian BBS client named `qterm`. If you installed an older official DEB, follow the identity check and migration steps in the installation guide before upgrading; do not blindly remove the old package.
 
 ## Verification and upgrades
 
